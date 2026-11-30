@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import { db } from "./db";
-import { hashPassword, obtenerUsuarioActual } from "./auth";
+import { cambiarContrasenaPropia, hashPassword, obtenerUsuarioActual } from "./auth";
 import * as mapa from "./mapeo";
 import { cargarHistoricoAntesDe, type Historico } from "./cargar-datos";
 import { fechaLarga, hoyEnColombia } from "@/lib/fechas";
@@ -510,7 +510,7 @@ export async function crearUsuario(entrada: EntradaUsuario): Promise<Resultado<U
         rol: z.enum(ROLES),
         cargo: texto("el cargo", 120),
         minaId: z.string().optional(),
-        password: z.string().min(10, "La contraseña debe tener al menos 10 caracteres.").max(200),
+        password: contrasenaNueva,
       })
       .parse(entrada);
     if (d.rol === "SUPERADMIN" && u.rol !== "SUPERADMIN") {
@@ -532,6 +532,45 @@ export async function crearUsuario(entrada: EntradaUsuario): Promise<Resultado<U
       `Ya existe un usuario con el correo ${d.email}.`,
     );
     return mapa.aUsuario(fila);
+  });
+}
+
+const contrasenaNueva = z
+  .string()
+  .min(10, "La contraseña debe tener al menos 10 caracteres.")
+  .max(72, "La contraseña es demasiado larga (máximo 72 caracteres).");
+
+/** Cualquier usuario cambia su propia contraseña. Sus otras sesiones abiertas se cierran. */
+export async function cambiarMiContrasena(actual: string, nueva: string): Promise<Resultado<true>> {
+  return conPermiso(
+    () => true,
+    async (u) => {
+      const a = z.string().min(1, "Escriba su contraseña actual.").max(200).parse(actual);
+      const n = contrasenaNueva.parse(nueva);
+      const error = await cambiarContrasenaPropia(u.id, a, n);
+      if (error) throw new ErrorDeAccion(error);
+      return true as const;
+    },
+  );
+}
+
+/** El administrador asigna una contraseña nueva a otro usuario (por ejemplo, si la olvidó). Cierra todas sus sesiones. */
+export async function restablecerContrasena(usuarioId: string, nueva: string): Promise<Resultado<true>> {
+  return conPermiso(puedeGestionarUsuarios, async (u) => {
+    const n = contrasenaNueva.parse(nueva);
+    if (usuarioId === u.id) throw new ErrorDeAccion("Para su propia contraseña use «Cambiar contraseña», arriba a la derecha.");
+    const destino = await db.usuario.findUnique({ where: { id: usuarioId } });
+    if (!destino) throw new ErrorDeAccion("El usuario no existe.");
+    if (destino.rol === "SUPERADMIN" && u.rol !== "SUPERADMIN") {
+      throw new ErrorDeAccion("Solo un superadministrador puede cambiar a otro superadministrador.");
+    }
+    await db.$transaction([
+      db.usuario.update({ where: { id: usuarioId }, data: { passwordHash: await hashPassword(n) } }),
+      db.sesion.deleteMany({ where: { usuarioId } }),
+      // Si estaba bloqueado por intentos fallidos, ya puede entrar con la nueva.
+      db.intentoIngreso.deleteMany({ where: { clave: `correo:${destino.email}` } }),
+    ]);
+    return true as const;
   });
 }
 

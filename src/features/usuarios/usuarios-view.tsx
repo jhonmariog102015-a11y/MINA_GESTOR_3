@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { KeyRound, Plus } from "lucide-react";
+import { RestablecerContrasenaDialog } from "@/components/contrasena-dialogs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,6 +29,7 @@ export function UsuariosView() {
   const { usuario: yo } = useSesion();
   const avisar = useAviso();
   const [nuevo, setNuevo] = useState(false);
+  const [restablecer, setRestablecer] = useState<{ id: string; nombre: string } | null>(null);
 
   async function alternarActivo(id: string, nombre: string, activo: boolean) {
     if (await datos.cambiarActivoUsuario(id, activo)) {
@@ -58,6 +60,9 @@ export function UsuariosView() {
               <Th>Mina asignada</Th>
               <Th>Último ingreso</Th>
               <Th>Estado</Th>
+              <Th>
+                <span className="sr-only">Contraseña</span>
+              </Th>
             </tr>
           </thead>
           <tbody>
@@ -89,6 +94,13 @@ export function UsuariosView() {
                       {u.activo ? "Activo" : "Desactivado"}
                     </label>
                   </Td>
+                  <Td>
+                    {!bloqueado && (
+                      <Button variante="fantasma" tamano="sm" onClick={() => setRestablecer({ id: u.id, nombre: u.nombre })}>
+                        <KeyRound className="size-4" aria-hidden /> Restablecer contraseña
+                      </Button>
+                    )}
+                  </Td>
                 </tr>
               );
             })}
@@ -97,6 +109,7 @@ export function UsuariosView() {
       </Card>
 
       {nuevo && <NuevoUsuarioDialog esSuperadmin={yo.rol === "SUPERADMIN"} onClose={() => setNuevo(false)} />}
+      {restablecer && <RestablecerContrasenaDialog usuario={restablecer} onClose={() => setRestablecer(null)} />}
     </Restringido>
   );
 }
@@ -167,7 +180,7 @@ function NuevoUsuarioDialog({ esSuperadmin, onClose }: { esSuperadmin: boolean; 
             )}
           </Field>
         )}
-        <Field etiqueta="Contraseña inicial" ayuda="Mínimo 10 caracteres.">
+        <Field etiqueta="Contraseña inicial" ayuda="Mínimo 10 caracteres. La persona puede cambiarla después con el ícono de la llave, arriba a la derecha.">
           {(id) => (
             <Input id={id} type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
           )}

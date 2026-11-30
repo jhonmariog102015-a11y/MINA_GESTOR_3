@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Info } from "lucide-react";
 
 interface Aviso {
@@ -15,6 +15,17 @@ let siguienteId = 1;
 export function AvisoProvider({ children }: { children: React.ReactNode }) {
   const [avisos, setAvisos] = useState<Aviso[]>([]);
 
+  // Los diálogos (<dialog> modal) se dibujan en la "capa superior" del navegador, encima de todo.
+  // Los avisos también van en esa capa (popover) y se vuelven a mostrar con cada aviso nuevo para quedar
+  // encima del diálogo abierto; si no, un error dentro de un diálogo quedaría oculto detrás.
+  const capa = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const c = capa.current;
+    if (!c?.showPopover) return;
+    if (c.matches(":popover-open")) c.hidePopover();
+    if (avisos.length > 0) c.showPopover();
+  }, [avisos]);
+
   const avisar = useCallback((texto: string) => {
     const id = siguienteId++;
     setAvisos((a) => [...a, { id, texto }]);
@@ -25,8 +36,10 @@ export function AvisoProvider({ children }: { children: React.ReactNode }) {
     <AvisoContext.Provider value={avisar}>
       {children}
       <div
+        ref={capa}
+        popover="manual"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-6"
+        className="pointer-events-none fixed inset-x-0 top-auto bottom-20 z-50 m-0 h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 px-4 open:flex lg:bottom-6"
       >
         {avisos.map((a) => (
           <div

@@ -99,6 +99,28 @@ export async function obtenerUsuarioActual(): Promise<UsuarioSesion | null> {
   return { id: u.id, nombre: u.nombre, email: u.email, rol: u.rol as Rol, cargo: u.cargo, minaId: u.minaId };
 }
 
+/**
+ * Cambia la contraseña del propio usuario: exige la actual (con el mismo límite de intentos que el inicio
+ * de sesión) y cierra las demás sesiones abiertas, por si alguien más conocía la contraseña vieja.
+ */
+export async function cambiarContrasenaPropia(usuarioId: string, actual: string, nueva: string): Promise<string | null> {
+  const usuario = await db.usuario.findUnique({ where: { id: usuarioId } });
+  if (!usuario) return "Su sesión terminó. Vuelva a iniciar sesión.";
+  const claveCorreo = `correo:${usuario.email}`;
+  if (await estaBloqueado([claveCorreo])) return "Demasiados intentos fallidos. Espere 10 minutos e intente de nuevo.";
+  if (!(await bcrypt.compare(actual, usuario.passwordHash))) {
+    await registrarFallo(claveCorreo, MAX_FALLOS_CORREO);
+    return "La contraseña actual no es correcta.";
+  }
+  if (await bcrypt.compare(nueva, usuario.passwordHash)) return "La contraseña nueva debe ser distinta de la actual.";
+  const token = (await cookies()).get(COOKIE_SESION)?.value;
+  await db.$transaction([
+    db.usuario.update({ where: { id: usuarioId }, data: { passwordHash: await hashPassword(nueva) } }),
+    db.sesion.deleteMany({ where: { usuarioId, ...(token ? { tokenHash: { not: hashToken(token) } } : {}) } }),
+  ]);
+  return null;
+}
+
 /** Borra la sesión actual (en la base y en la cookie). */
 export async function cerrarSesionActual() {
   const almacen = await cookies();

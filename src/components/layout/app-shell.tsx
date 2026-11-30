@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { Building2, LogOut } from "lucide-react";
+import { Building2, KeyRound, LogOut } from "lucide-react";
+import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
 import { useSesion } from "@/lib/datos/sesion";
 import { ETIQUETA_ROL, puedeEditarEmpresa } from "@/lib/permisos";
 import { cerrarSesion } from "@/server/acciones-sesion";
@@ -15,6 +17,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { usuario, rol } = useSesion();
   const items = navDeRol(rol);
+  const [cambiarClave, setCambiarClave] = useState(false);
 
   return (
     <div className="min-h-dvh lg:pl-64">
@@ -68,6 +71,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
               <p className="truncate text-xs text-tinta-suave">{ETIQUETA_ROL[rol]}</p>
             </div>
+            <button
+              type="button"
+              onClick={() => setCambiarClave(true)}
+              aria-label="Cambiar contraseña"
+              title="Cambiar contraseña"
+              className="grid size-9 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta"
+            >
+              <KeyRound className="size-[18px]" aria-hidden />
+            </button>
             <form
               action={async () => {
                 await cerrarSesion();
@@ -91,6 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-28 sm:px-6 lg:pb-10">{children}</main>
+      {cambiarClave && <CambiarContrasenaDialog onClose={() => setCambiarClave(false)} />}
 
       {/* Barra inferior (celular) */}
       <nav

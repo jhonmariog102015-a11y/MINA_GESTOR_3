@@ -30,5 +30,7 @@ export const puedeVerFinanzas = puedeConsultar;
 export const puedeEditarEmpresa = puedeEditar;
 /** Registrar requerimientos de la ANM y cambiar su estado. */
 export const puedeGestionarRequerimientos = puedeEditar;
+/** Registro de actividad: quién entró y quién cambió qué. */
+export const puedeVerActividad = puedeGestionarUsuarios;
 /** Ajustar el precio base UPME con que se calculan las regalías en pesos. */
 export const puedeEditarPrecioBase = puedeEditar;

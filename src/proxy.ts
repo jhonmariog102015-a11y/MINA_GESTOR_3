@@ -22,5 +22,6 @@ export const config = {
     "/margen/:path*",
     "/usuarios/:path*",
     "/empresa/:path*",
+    "/actividad/:path*",
   ],
 };

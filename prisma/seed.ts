@@ -49,6 +49,7 @@ async function main() {
       await db.$transaction([
         db.sesion.deleteMany(),
         db.intentoIngreso.deleteMany(),
+        db.actividad.deleteMany(),
         db.cambioRegistro.deleteMany(),
         db.usuario.deleteMany(),
         db.requerimientoANM.deleteMany(),

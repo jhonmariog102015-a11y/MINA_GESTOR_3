@@ -59,6 +59,19 @@ model IntentoIngreso {
   actualizado    DateTime  @updatedAt
 }
 
+/// Registro de actividad: quién hizo qué y cuándo (inicios de sesión y cambios). Solo se agrega; nunca se edita ni se borra desde la página.
+model Actividad {
+  id        String   @id @default(cuid())
+  fecha     DateTime @default(now())
+  /// Vacío en los intentos fallidos de inicio de sesión (no hay usuario).
+  usuarioId String?
+  usuario   String
+  accion    String
+  detalle   String
+
+  @@index([fecha])
+}
+
 /// Sesión iniciada. En la cookie va un token aleatorio; aquí solo su hash SHA-256.
 model Sesion {
   id        String   @id @default(cuid())

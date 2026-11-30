@@ -8,6 +8,7 @@ import { db } from "./db";
 import { cambiarContrasenaPropia, hashPassword, obtenerUsuarioActual } from "./auth";
 import * as mapa from "./mapeo";
 import { cargarHistoricoAntesDe, type Historico } from "./cargar-datos";
+import { anotar, nombreMina } from "./actividad";
 import { fechaLarga, hoyEnColombia } from "@/lib/fechas";
 import { describirCambios } from "@/lib/revisiones";
 import {
@@ -63,12 +64,33 @@ function codigoPrisma(e: unknown): string | undefined {
   return typeof e === "object" && e !== null && "code" in e ? String((e as { code: unknown }).code) : undefined;
 }
 
-async function conPermiso<T>(permiso: (rol: Rol) => boolean, fn: (u: UsuarioSesion) => Promise<T>): Promise<Resultado<T>> {
+/** Qué anotar en el registro de actividad cuando la acción sale bien. */
+interface Nota<T> {
+  accion: string;
+  detalle?: (dato: T) => string | Promise<string>;
+}
+
+async function conPermiso<T>(
+  permiso: (rol: Rol) => boolean,
+  fn: (u: UsuarioSesion) => Promise<T>,
+  nota?: Nota<T>,
+): Promise<Resultado<T>> {
   try {
     const usuario = await obtenerUsuarioActual();
     if (!usuario) return { ok: false, error: "Su sesión terminó. Vuelva a iniciar sesión." };
     if (!permiso(usuario.rol)) return { ok: false, error: "Su usuario no tiene permiso para esta acción." };
-    return { ok: true, dato: await fn(usuario) };
+    const dato = await fn(usuario);
+    if (nota) {
+      // El cambio ya quedó guardado: un fallo al describirlo no debe convertirse en un error para el usuario.
+      let detalle = "";
+      try {
+        detalle = nota.detalle ? await nota.detalle(dato) : "";
+      } catch (e) {
+        console.error("[actividad]", e);
+      }
+      await anotar(usuario, nota.accion, detalle);
+    }
+    return { ok: true, dato };
   } catch (e) {
     if (e instanceof ErrorDeAccion) return { ok: false, error: e.message };
     if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? "Revise los datos del formulario." };
@@ -174,7 +196,7 @@ export async function registrarProduccion(entrada: EntradaProduccion): Promise<R
       `Ya hay un registro del turno ${d.turno} del ${fechaLarga(d.fecha)} en esta mina. Si tiene un error, pida que lo corrijan.`,
     );
     return mapa.aProduccion(fila, await historialDe("PRODUCCION", fila.id));
-  });
+  }, { accion: "Registró producción", detalle: async (p) => `${await nombreMina(p.minaId)}, turno ${p.turno} del ${p.fecha}: ${p.cochesCarbon} coches de carbón y ${p.cochesPena} de peña` });
 }
 
 const esquemaDespacho = z.object({
@@ -203,7 +225,7 @@ export async function registrarDespacho(entrada: EntradaDespacho): Promise<Resul
       return creado;
     });
     return mapa.aDespacho(fila, await historialDe("DESPACHO", fila.id));
-  });
+  }, { accion: "Registró despacho", detalle: async (d) => `${await nombreMina(d.minaId)}, ${d.fecha}: ${d.viajes} viajes, ${d.toneladas} t, cenizas ${d.cenizasPct} %` });
 }
 
 // ── Correcciones (suben el número de revisión) ────────────────────────
@@ -224,7 +246,7 @@ export async function corregirProduccion(registroId: string, cambios: { cochesCa
       }),
     ]);
     return mapa.aProduccion(fila, await historialDe("PRODUCCION", registroId));
-  });
+  }, { accion: "Corrigió producción", detalle: async (p) => `${await nombreMina(p.minaId)}, turno ${p.turno} del ${p.fecha} (revisión ${p.revision}): ${p.historial.at(-1)?.descripcion ?? ""}` });
 }
 
 export async function corregirDespacho(registroId: string, cambios: { viajes: number; toneladas: number; cenizasPct: number }, motivoCrudo: string): Promise<Resultado<Despacho>> {
@@ -245,7 +267,7 @@ export async function corregirDespacho(registroId: string, cambios: { viajes: nu
       }),
     ]);
     return mapa.aDespacho(fila, await historialDe("DESPACHO", registroId));
-  });
+  }, { accion: "Corrigió despacho", detalle: async (d) => `${await nombreMina(d.minaId)}, ${d.fecha} (revisión ${d.revision}): ${d.historial.at(-1)?.descripcion ?? ""}` });
 }
 
 export async function corregirRegalia(registroId: string, cambios: { toneladasDeclaradas: number }, motivoCrudo: string): Promise<Resultado<Regalia>> {
@@ -264,7 +286,7 @@ export async function corregirRegalia(registroId: string, cambios: { toneladasDe
       }),
     ]);
     return mapa.aRegalia(fila, await historialDe("REGALIA", registroId));
-  });
+  }, { accion: "Corrigió regalía", detalle: async (r) => `${await nombreMina(r.minaId)}, ${r.mes}/${r.anio} (revisión ${r.revision}): ${r.historial.at(-1)?.descripcion ?? ""}` });
 }
 
 // ── Metas, nómina y margen ────────────────────────────────────────────
@@ -284,7 +306,7 @@ export async function guardarMeta(entrada: EntradaMeta): Promise<Resultado<MetaP
       update: { periodo: d.periodo, toneladas: d.toneladas, actualizadoPor: u.nombre },
     });
     return mapa.aMeta(fila);
-  });
+  }, { accion: "Cambió la meta de producción", detalle: async (m) => `${await nombreMina(m.minaId)}: ${m.toneladas} t, ${m.periodo.toLowerCase()}` });
 }
 
 export async function subirNomina(entrada: EntradaNomina): Promise<Resultado<NominaMes>> {
@@ -321,14 +343,14 @@ export async function subirNomina(entrada: EntradaNomina): Promise<Resultado<Nom
           return creada;
         });
     return mapa.aNomina(fila, await historialDe("NOMINA", fila.id));
-  });
+  }, { accion: "Cargó nómina", detalle: async (n) => `${await nombreMina(n.minaId)}, ${n.mes}/${n.anio}: ${n.trabajadores} trabajadores, $ ${n.totalPesos} (${n.archivo})` });
 }
 
 export async function cambiarPrecioTonelada(minaId: string, precio: number): Promise<Resultado<Mina>> {
   return conPermiso(puedeGestionarNomina, async () => {
     const p = entero("El precio por tonelada", 100_000_000).positive("El precio debe ser mayor que cero.").parse(precio);
     return mapa.aMina(await db.mina.update({ where: { id: minaId }, data: { precioTonelada: p } }));
-  });
+  }, { accion: "Cambió el precio por tonelada", detalle: (m) => `${m.nombre}: $ ${m.precioTonelada}` });
 }
 
 export async function agregarAjuste(entrada: EntradaAjuste): Promise<Resultado<AjusteMargen>> {
@@ -344,14 +366,21 @@ export async function agregarAjuste(entrada: EntradaAjuste): Promise<Resultado<A
       .parse(entrada);
     const a = await db.ajusteMargen.create({ data: d });
     return { id: a.id, minaId: a.minaId, anio: a.anio, mes: a.mes, concepto: a.concepto, valor: a.valor };
-  });
+  }, { accion: "Agregó un ajuste al margen", detalle: async (a) => `${await nombreMina(a.minaId)}, ${a.mes}/${a.anio}: ${a.concepto}, $ ${a.valor}` });
 }
 
 export async function quitarAjuste(ajusteId: string): Promise<Resultado<string>> {
-  return conPermiso(puedeGestionarNomina, async () => {
-    await db.ajusteMargen.delete({ where: { id: ajusteId } });
-    return ajusteId;
-  });
+  // Lo borrado se describe antes de borrarlo, para que quede en el registro de actividad.
+  let descripcion = "";
+  return conPermiso(
+    puedeGestionarNomina,
+    async () => {
+      const a = await db.ajusteMargen.delete({ where: { id: ajusteId } });
+      descripcion = `${await nombreMina(a.minaId)}, ${a.mes}/${a.anio}: ${a.concepto}, $ ${a.valor}`;
+      return ajusteId;
+    },
+    { accion: "Quitó un ajuste del margen", detalle: () => descripcion },
+  );
 }
 
 // ── Regalías: precio base UPME ────────────────────────────────────────
@@ -366,7 +395,7 @@ export async function cambiarPrecioBase(anio: number, trimestre: number, precio:
       update: { precio: p, confirmado: true, fuente: `Ajustado por ${u.nombre} el ${hoyEnColombia()}` },
     });
     return mapa.aPrecioBase(fila);
-  });
+  }, { accion: "Cambió el precio base de regalías", detalle: (p) => `Trimestre ${p.trimestre} de ${p.anio}: $ ${p.precio}` });
 }
 
 // ── Requerimientos de la ANM ──────────────────────────────────────────
@@ -388,14 +417,14 @@ export async function agregarRequerimiento(entrada: EntradaRequerimiento): Promi
       data: { ...d, minaId: d.minaId || null, norma: d.norma || null, vence: d.vence || null, estado: "PENDIENTE" },
     });
     return mapa.aRequerimiento(fila);
-  });
+  }, { accion: "Agregó un requerimiento de la ANM", detalle: (r) => `${r.acto}: ${r.descripcion}` });
 }
 
 export async function cambiarEstadoRequerimiento(requerimientoId: string, estado: EstadoRequerimiento): Promise<Resultado<RequerimientoANM>> {
   return conPermiso(puedeGestionarRequerimientos, async () => {
     const e: EstadoRequerimiento = z.enum(ESTADOS_REQUERIMIENTO).parse(estado);
     return mapa.aRequerimiento(await db.requerimientoANM.update({ where: { id: requerimientoId }, data: { estado: e } }));
-  });
+  }, { accion: "Cambió el estado de un requerimiento", detalle: (r) => `${r.acto}: ${r.estado}` });
 }
 
 // ── Empresa ───────────────────────────────────────────────────────────
@@ -421,7 +450,7 @@ export async function actualizarEmpresa(cambios: Partial<Empresa>): Promise<Resu
       .partial()
       .parse(cambios);
     return mapa.aEmpresa(await db.empresa.update({ where: { id: 1 }, data: d }));
-  });
+  }, { accion: "Cambió los datos de la empresa", detalle: () => `Campos: ${Object.keys(cambios).join(", ")}` });
 }
 
 // ── Títulos, minas y personal ─────────────────────────────────────────
@@ -441,7 +470,7 @@ export async function crearTitulo(entrada: EntradaTitulo): Promise<Resultado<Tit
       `Ya existe un título con el código ${d.codigo}.`,
     );
     return mapa.aTitulo(fila);
-  });
+  }, { accion: "Creó un título minero", detalle: (t) => `Título ${t.codigo}, ${t.municipio}` });
 }
 
 const esquemaMina = z.object({
@@ -461,7 +490,7 @@ export async function crearMina(tituloId: string, entrada: EntradaMina): Promise
       data: { ...d, tituloId, precioTonelada: 300_000, encargado: "Por asignar", direccion: d.direccion || "Por confirmar" },
     });
     return mapa.aMina(fila);
-  });
+  }, { accion: "Creó una mina", detalle: (m) => m.nombre });
 }
 
 export async function editarMina(minaId: string, entrada: Partial<EntradaMina>): Promise<Resultado<Mina>> {
@@ -469,7 +498,7 @@ export async function editarMina(minaId: string, entrada: Partial<EntradaMina>):
     const d = esquemaMina.partial().parse(entrada);
     // Cambiar la capacidad del coche aplica desde hoy: los registros anteriores guardan la que tenían.
     return mapa.aMina(await db.mina.update({ where: { id: minaId }, data: d }));
-  });
+  }, { accion: "Editó una mina", detalle: (m) => `${m.nombre}: ${Object.keys(entrada).join(", ")}` });
 }
 
 export async function agregarTrabajador(entrada: EntradaTrabajador): Promise<Resultado<Trabajador>> {
@@ -489,14 +518,14 @@ export async function agregarTrabajador(entrada: EntradaTrabajador): Promise<Res
       `Ya existe un trabajador con la cédula ${d.cedula}.`,
     );
     return mapa.aTrabajador(fila);
-  });
+  }, { accion: "Agregó un trabajador", detalle: async (t) => `${t.nombre} (cédula ${t.cedula}), ${await nombreMina(t.minaId)}` });
 }
 
 export async function cambiarEstadoTrabajador(trabajadorId: string, estado: EstadoTrabajador): Promise<Resultado<Trabajador>> {
   return conPermiso(puedeEditar, async () => {
     const e: EstadoTrabajador = z.enum(ESTADOS_TRABAJADOR).parse(estado);
     return mapa.aTrabajador(await db.trabajador.update({ where: { id: trabajadorId }, data: { estado: e } }));
-  });
+  }, { accion: "Cambió el estado de un trabajador", detalle: (t) => `${t.nombre}: ${t.estado}` });
 }
 
 // ── Usuarios ──────────────────────────────────────────────────────────
@@ -532,7 +561,7 @@ export async function crearUsuario(entrada: EntradaUsuario): Promise<Resultado<U
       `Ya existe un usuario con el correo ${d.email}.`,
     );
     return mapa.aUsuario(fila);
-  });
+  }, { accion: "Creó un usuario", detalle: (u) => `${u.nombre} (${u.email}), rol ${u.rol}` });
 }
 
 const contrasenaNueva = z
@@ -551,6 +580,7 @@ export async function cambiarMiContrasena(actual: string, nueva: string): Promis
       if (error) throw new ErrorDeAccion(error);
       return true as const;
     },
+    { accion: "Cambió su contraseña" },
   );
 }
 
@@ -571,7 +601,7 @@ export async function restablecerContrasena(usuarioId: string, nueva: string): P
       db.intentoIngreso.deleteMany({ where: { clave: `correo:${destino.email}` } }),
     ]);
     return true as const;
-  });
+  }, { accion: "Restableció la contraseña de otro usuario", detalle: async () => (await db.usuario.findUnique({ where: { id: usuarioId }, select: { nombre: true } }))?.nombre ?? usuarioId });
 }
 
 export async function cambiarActivoUsuario(usuarioId: string, activo: boolean): Promise<Resultado<Usuario>> {
@@ -589,5 +619,5 @@ export async function cambiarActivoUsuario(usuarioId: string, activo: boolean): 
       ...(a ? [] : [db.sesion.deleteMany({ where: { usuarioId } })]),
     ]);
     return mapa.aUsuario(fila);
-  });
+  }, { accion: "Cambió el acceso de un usuario", detalle: (u) => `${u.nombre}: ${u.activo ? "activado" : "desactivado"}` });
 }

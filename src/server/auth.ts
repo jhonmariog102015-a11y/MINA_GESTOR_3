@@ -23,7 +23,7 @@ const MAX_FALLOS_IP = 20;
 const BLOQUEO_MS = 10 * 60 * 1000;
 
 /** IP de quien inicia sesión. En el hosting llega en x-forwarded-for, que pone el proxy de entrada. */
-async function ipDelCliente() {
+export async function ipDelCliente() {
   const h = await headers();
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim() || "desconocida";
 }

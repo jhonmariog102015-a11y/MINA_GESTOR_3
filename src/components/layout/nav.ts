@@ -1,9 +1,10 @@
-import { Building2, ClipboardPenLine, FileSpreadsheet, LayoutDashboard, Mountain, Users, Wallet } from "lucide-react";
+import { Building2, ClipboardPenLine, FileSpreadsheet, History, LayoutDashboard, Mountain, Users, Wallet } from "lucide-react";
 import {
   puedeConsultar,
   puedeEditarEmpresa,
   puedeGestionarUsuarios,
   puedeRegistrar,
+  puedeVerActividad,
   puedeVerFinanzas,
 } from "@/lib/permisos";
 import type { Rol } from "@/lib/types";
@@ -20,6 +21,7 @@ export const NAV = [
   { href: "/margen", etiqueta: "Resumen y margen", corta: "Margen", icono: Wallet, visible: puedeVerFinanzas, soloEscritorio: false },
   { href: "/usuarios", etiqueta: "Usuarios", corta: "Usuarios", icono: Users, visible: puedeGestionarUsuarios, soloEscritorio: true },
   { href: "/empresa", etiqueta: "Empresa", corta: "Empresa", icono: Building2, visible: puedeEditarEmpresa, soloEscritorio: true },
+  { href: "/actividad", etiqueta: "Actividad", corta: "Actividad", icono: History, visible: puedeVerActividad, soloEscritorio: true },
 ] as const;
 
 export function navDeRol(rol: Rol) {

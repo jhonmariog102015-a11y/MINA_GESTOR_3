@@ -22,7 +22,7 @@ Las mismas cuentas están definidas en `prisma/usuarios-de-prueba.ts`.
 Para borrar todo lo que se haya registrado en la base local y volver a cargar los datos de ejemplo y estas cuentas:
 
 ```bash
-npm run db:seed -- --reiniciar
+npm run db:reiniciar
 ```
 
 Después de 5 intentos fallidos con un mismo correo, ese correo queda bloqueado 10 minutos.

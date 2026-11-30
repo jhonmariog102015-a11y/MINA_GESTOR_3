@@ -1,7 +1,7 @@
 // Llena la base de datos de DESARROLLO con los datos de ejemplo y los usuarios de prueba.
 //
 //   npm run db:seed                  → solo si la base está vacía
-//   npm run db:seed -- --reiniciar   → borra todo lo de la base local y la vuelve a llenar
+//   npm run db:reiniciar            → borra todo lo de la base local y la vuelve a llenar
 //
 // Nunca se ejecuta en producción.
 
@@ -42,7 +42,7 @@ async function main() {
     if ((await db.usuario.count()) > 0) {
       if (!reiniciar) {
         console.log("La base ya tiene datos; no se cambió nada.");
-        console.log("Para borrarla y volver a llenarla: npm run db:seed -- --reiniciar");
+        console.log("Para borrarla y volver a llenarla: npm run db:reiniciar");
         return;
       }
       console.log("Borrando los datos de la base local…");

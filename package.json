@@ -13,7 +13,8 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:reiniciar": "prisma db seed -- --reiniciar"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",

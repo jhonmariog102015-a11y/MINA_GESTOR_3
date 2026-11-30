@@ -40,6 +40,7 @@ Para borrar lo registrado y volver a los datos de ejemplo: `npm run db:seed -- -
 | `/margen` | Resumen y margen por mina y por mes (ingresos − nómina + ajustes) |
 | `/empresa` | Datos de la empresa, logo y títulos (titular u operador) |
 | `/usuarios` | Usuarios y roles |
+| `/actividad` | Registro de actividad: quién entró y quién cambió qué (administradores) |
 
 ## Estructura
 
@@ -104,13 +105,20 @@ Probado el 30 de noviembre de 2026 con MySQL 9.5 en local: migraciones, datos de
 
 Para probar MySQL en este PC sin tocar nada instalado: crear una base vacía en un MySQL local, poner su dirección `mysql://root@127.0.0.1:PUERTO/mina_gestor` en el `.env` de una copia del proyecto, seguir los pasos 1 y 2 y correr `npm run db:seed`.
 
+## Funciones agregadas
+
+- **Contraseñas:** cada usuario cambia la suya con el ícono de la llave (arriba a la derecha); el administrador restablece la de otro desde Usuarios. Ambas cierran las sesiones abiertas del usuario.
+- **Registro del encargado:** propone el turno que falta y muestra lo ya registrado ese día.
+- **Registro sin señal:** si no hay conexión al enviar, el registro se guarda en el celular (`src/lib/datos/pendientes.ts`) y se envía solo cuando vuelve la señal. Funciona si la página ya estaba abierta; abrir la página sin señal todavía no es posible.
+- **Tablero:** avisa qué minas no han registrado producción hoy y el último día hábil.
+- **Exportar:** Excel (cada tabla visible es una hoja, con los filtros de la pantalla) y PDF (impresión del navegador, sin menú ni botones).
+- **Actividad** (`/actividad`, administradores): inicios de sesión, intentos fallidos y cada cambio, con quién y cuándo.
+- **Soportes de regalías:** PDF de hasta 5 MB por mes, guardados en la base (tabla `SoporteRegalia`); se descargan desde la pestaña Regalías de la mina.
+- **Categoría de metano** (Decreto 1886 de 2015): se muestra en la mina y se elige al crearla o editarla. El resumen de cada categoría es orientativo; las exigencias exactas están en el decreto.
+- **Carga por período:** al entrar se cargan los últimos 6 meses de producción y despachos; el histórico anterior se pide al servidor solo al elegir "Todo el histórico".
+
 ## Pendiente
 
-1. Exportar a Excel y PDF (los botones avisan que viene en la próxima versión).
-2. Subir y abrir soportes en PDF (regalías) y leer nóminas en Excel (hoy se lee CSV).
-3. Cambio de contraseña por el propio usuario y recuperación por correo.
-4. ~~Paginar los datos por período~~ Hecho: al entrar se cargan los últimos 6 meses de producción y despachos (`inicioCargaInicial` en `src/lib/fechas.ts`); el histórico anterior se pide al servidor solo cuando alguien elige "Todo el histórico" (acción `cargarHistorico`). Regalías, nóminas y ajustes se cargan completos porque son pocos registros al mes.
-
-## Fase 2
-
-- **Seguridad minera por mina:** categoría de metano (Decreto 1886 de 2015) y lo que exige cada categoría. La columna `categoriaMetano` ya existe en la base y la semilla la llena (Canales y El Mortiño: categoría III), pero no se muestra ni se edita en la fase 1.
+1. Leer nóminas en Excel (hoy se lee CSV; con un Excel se usan los salarios de referencia).
+2. Recuperar la contraseña por correo y avisos de la ANM por correo o WhatsApp: necesitan un servicio de envío (por ejemplo, el correo del hosting).
+3. Abrir la página sin señal (hoy solo se guardan sin señal los registros hechos con la página ya abierta).

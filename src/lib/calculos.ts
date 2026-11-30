@@ -3,6 +3,7 @@
 import { diaSemana, diasEntre, diasHabilesDelMes, enRango, finDeMes, rangoDePeriodo, sumarDias, type Rango } from "@/lib/fechas";
 import type {
   AjusteMargen,
+  CategoriaMetano,
   Despacho,
   EstadoMina,
   EstadoTrabajador,
@@ -240,6 +241,18 @@ export function valorRegalia(toneladas: number, precioBase: number | null, tasa:
 export function trimestreDeMes(mes: number): 1 | 2 | 3 | 4 {
   return Math.ceil(mes / 3) as 1 | 2 | 3 | 4;
 }
+
+// ── Seguridad minera ──────────────────────────────────────────────────
+
+/**
+ * Resumen orientativo de la categoría de metano (Decreto 1886 de 2015). No reemplaza la norma:
+ * las exigencias exactas de cada categoría deben verificarse en el decreto.
+ */
+export const DESCRIPCION_CATEGORIA_METANO: Record<CategoriaMetano, string> = {
+  I: "Categoría I según el Decreto 1886 de 2015: menor presencia de metano. Verifique en el decreto las exigencias de ventilación y monitoreo.",
+  II: "Categoría II según el Decreto 1886 de 2015: presencia intermedia de metano. Verifique en el decreto las exigencias de ventilación y monitoreo.",
+  III: "Categoría III según el Decreto 1886 de 2015: obliga, entre otras cosas, a voladura en húmedo y monitoreo continuo de metano y oxígeno.",
+};
 
 // ── Registro diario pendiente ─────────────────────────────────────────
 

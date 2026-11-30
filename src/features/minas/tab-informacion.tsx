@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import { Pencil, Target } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
-import { DESCRIPCION_CATEGORIA_METANO } from "@/lib/calculos";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Segmented } from "@/components/ui/fields";
 import { useAviso } from "@/components/ui/toast";
@@ -75,20 +73,6 @@ export function TabInformacion({ mina, tituloCodigo }: { mina: Mina; tituloCodig
             <Dato etiqueta="Nombre" valor={mina.nombre} />
             <Dato etiqueta="Capacidad del coche" valor={`${fmtUno(mina.capacidadCocheTon)} toneladas`} destacado />
             <Dato etiqueta="Precio por tonelada" valor={fmtPesos(mina.precioTonelada)} />
-            <Dato
-              etiqueta="Categoría de metano"
-              valor={
-                mina.categoriaMetano ? (
-                  <span title={DESCRIPCION_CATEGORIA_METANO[mina.categoriaMetano]}>
-                    <Badge tono={mina.categoriaMetano === "III" ? "peligro" : mina.categoriaMetano === "II" ? "acopio" : "info"}>
-                      Categoría {mina.categoriaMetano}
-                    </Badge>
-                  </span>
-                ) : (
-                  <span className="text-tinta-suave">Sin clasificar</span>
-                )
-              }
-            />
             <Dato etiqueta="Dirección" valor={mina.direccion} />
             <Dato etiqueta="Encargado" valor={mina.encargado} />
           </dl>

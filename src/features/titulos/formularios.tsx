@@ -7,8 +7,7 @@ import { Field, Input, Select } from "@/components/ui/fields";
 import { useAviso } from "@/components/ui/toast";
 import { useDatos } from "@/lib/datos/store";
 import type { EntradaMina, EntradaTitulo } from "@/lib/entradas";
-import { DESCRIPCION_CATEGORIA_METANO } from "@/lib/calculos";
-import type { CategoriaMetano, EstadoMina } from "@/lib/types";
+import type { EstadoMina } from "@/lib/types";
 
 export function NuevoTituloDialog({ onClose }: { onClose: () => void }) {
   const datos = useDatos();
@@ -136,25 +135,6 @@ export function MinaDialog({
             />
           )}
         </Field>
-        <div className="sm:col-span-2">
-          <Field
-            etiqueta="Categoría de metano"
-            ayuda={form.categoriaMetano ? DESCRIPCION_CATEGORIA_METANO[form.categoriaMetano] : "Según el Decreto 1886 de 2015. Déjela sin clasificar si no se conoce."}
-          >
-            {(id) => (
-              <Select
-                id={id}
-                value={form.categoriaMetano ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, categoriaMetano: (e.target.value || null) as CategoriaMetano | null }))}
-              >
-                <option value="">Sin clasificar</option>
-                <option value="I">Categoría I</option>
-                <option value="II">Categoría II</option>
-                <option value="III">Categoría III</option>
-              </Select>
-            )}
-          </Field>
-        </div>
         <div className="sm:col-span-2">
         <Field etiqueta="Dirección o vereda">
           {(id) => <Input id={id} value={form.direccion} onChange={(e) => setForm((f) => ({ ...f, direccion: e.target.value }))} />}

@@ -94,10 +94,15 @@ Next.js 16 (App Router, Cache Components, Server Actions), React 19, TypeScript,
 
 ## Pasar a producción (Hostinger con MySQL)
 
-1. En `prisma/schema.prisma`, cambiar `provider = "sqlite"` por `provider = "mysql"` y volver a generar las migraciones.
-2. Instalar `@prisma/adapter-mariadb` y `mariadb`, y en `src/server/db.ts` cambiar `PrismaBetterSqlite3` por `PrismaMariaDb`.
-3. Poner `DATABASE_URL` de MySQL en las variables de entorno del hosting y ejecutar `npx prisma migrate deploy`.
-4. Crear los usuarios reales (la semilla de ejemplo no corre en producción).
+Probado el 30 de noviembre de 2026 con MySQL 9.5 en local: migraciones, datos de ejemplo, inicio de sesión, registro, tablero, histórico, margen y regalías funcionan igual que con SQLite.
+
+1. `node scripts/preparar-mysql.mjs` — cambia el motor del esquema a MySQL y da tipo `TEXT`/`MEDIUMTEXT` a los textos largos (logo, observaciones, descripciones). Sin esto MySQL los corta a 191 caracteres y falla al guardar.
+2. Borrar `prisma/migrations` (son de SQLite) y crear las de MySQL contra una base de pruebas: `npx prisma migrate dev --name inicial`, y después `npx prisma generate`.
+3. Nada que cambiar en el código: `src/server/adaptador.ts` usa SQLite o MySQL según empiece `DATABASE_URL` (`file:` o `mysql://`).
+4. En el hosting, poner `DATABASE_URL="mysql://USUARIO:CONTRASEÑA@HOST:3306/BASE"` y ejecutar `npx prisma migrate deploy`.
+5. Crear los usuarios reales (la semilla de ejemplo no corre en producción ni contra una base que no sea local).
+
+Para probar MySQL en este PC sin tocar nada instalado: crear una base vacía en un MySQL local, poner su dirección `mysql://root@127.0.0.1:PUERTO/mina_gestor` en el `.env` de una copia del proyecto, seguir los pasos 1 y 2 y correr `npm run db:seed`.
 
 ## Pendiente
 

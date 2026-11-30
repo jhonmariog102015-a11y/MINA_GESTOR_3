@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { ClipboardList, FileSpreadsheet, Info, OctagonAlert, Truck, Users, Wallet } from "lucide-react";
 import { Tabs } from "@/components/ui/tabs";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
@@ -9,20 +8,25 @@ import { useDatos } from "@/lib/datos/store";
 import { NoEncontrado } from "@/components/layout/no-encontrado";
 import { fmtUno } from "@/lib/formato";
 import { puedeConsultar } from "@/lib/permisos";
-import { TabInformacion } from "./tab-informacion";
+import { useParametro } from "@/lib/use-parametro";
+import { useTituloDePestana } from "@/lib/use-titulo-pestana";
+import { TabResumen } from "./tab-resumen";
 import { TabProduccion } from "./tab-produccion";
 import { TabDespachos } from "./tab-despachos";
 import { TabPersonal } from "./tab-personal";
 import { TabRegalias } from "./tab-regalias";
 import { TabNominaMargen } from "./tab-nomina-margen";
 
-type Pestana = "informacion" | "produccion" | "despachos" | "personal" | "regalias" | "nomina";
+type Pestana = "resumen" | "produccion" | "despachos" | "personal" | "regalias" | "nomina";
+const PESTANAS: readonly Pestana[] = ["resumen", "produccion", "despachos", "personal", "regalias", "nomina"];
 
 export function MinaView({ minaId }: { minaId: string }) {
-  const [pestana, setPestana] = useState<Pestana>("informacion");
+  // La pestaña queda en la dirección (?pestana=produccion): se conserva al recargar y se puede compartir.
+  const [pestana, setPestana] = useParametro<Pestana>("pestana", "resumen", PESTANAS);
   const datos = useDatos();
   const mina = datos.minas.find((m) => m.id === minaId);
   const titulo = mina && datos.titulos.find((t) => t.id === mina.tituloId);
+  useTituloDePestana(mina?.nombre);
   if (!mina || !titulo) return <NoEncontrado que="la mina" volver={{ href: "/titulos", etiqueta: "Ver títulos y minas" }} />;
 
   return (
@@ -46,7 +50,7 @@ export function MinaView({ minaId }: { minaId: string }) {
           <OctagonAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <p>
             <strong>Labores suspendidas por la autoridad minera.</strong> No se registra producción mientras la medida
-            siga vigente. Vea los requerimientos en la pestaña Información.
+            siga vigente. Vea los requerimientos en la pestaña Resumen.
           </p>
         </div>
       )}
@@ -56,7 +60,7 @@ export function MinaView({ minaId }: { minaId: string }) {
         activa={pestana}
         onChange={setPestana}
         pestanas={[
-          { valor: "informacion", etiqueta: "Información", icono: <Info className="size-4" aria-hidden /> },
+          { valor: "resumen", etiqueta: "Resumen", icono: <Info className="size-4" aria-hidden /> },
           { valor: "produccion", etiqueta: "Producción", icono: <ClipboardList className="size-4" aria-hidden /> },
           { valor: "despachos", etiqueta: "Despachos", icono: <Truck className="size-4" aria-hidden /> },
           { valor: "personal", etiqueta: "Personal", icono: <Users className="size-4" aria-hidden /> },
@@ -66,7 +70,7 @@ export function MinaView({ minaId }: { minaId: string }) {
       />
 
       <div className="mt-5">
-        {pestana === "informacion" && <TabInformacion mina={mina} tituloCodigo={titulo.codigo} />}
+        {pestana === "resumen" && <TabResumen mina={mina} tituloCodigo={titulo.codigo} />}
         {pestana === "produccion" && <TabProduccion mina={mina} />}
         {pestana === "despachos" && <TabDespachos mina={mina} />}
         {pestana === "personal" && <TabPersonal mina={mina} />}
@@ -76,3 +80,4 @@ export function MinaView({ minaId }: { minaId: string }) {
     </Restringido>
   );
 }
+

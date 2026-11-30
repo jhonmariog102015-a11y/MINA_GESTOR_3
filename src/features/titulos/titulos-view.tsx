@@ -23,10 +23,10 @@ export function TitulosView() {
     <Restringido permitido={puedeConsultar}>
       <PageHeader
         titulo="Títulos y minas"
-        descripcion="Cada título minero es un área con una o varias minas. Toque un título para ver sus minas."
+        descripcion="Cada título minero es un área con una o varias minas. Toque una mina para ver su detalle, o el título para ver sus datos."
         acciones={
           <SoloSi permitido={puedeEditar}>
-            <Button onClick={() => setNuevo(true)}>
+            <Button variante="secundario" onClick={() => setNuevo(true)}>
               <Plus className="size-4" aria-hidden /> Nuevo título
             </Button>
           </SoloSi>

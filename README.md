@@ -34,7 +34,7 @@ Para borrar lo registrado y volver a los datos de ejemplo: `npm run db:reiniciar
 | `/tablero` | Resumen general con filtros por período, título y mina; quincena actual por defecto |
 | `/titulos` | Los títulos mineros y sus minas |
 | `/titulos/[id]` | Minas de un título |
-| `/minas/[id]` | Información, producción, despachos, personal y regalías de una mina |
+| `/minas/[id]` | Resumen, producción, despachos, personal, regalías y nómina de una mina (`?pestana=`) |
 | `/registro` | Formulario rápido del encargado (producción por turno y despacho en acopio) |
 | `/regalias` | Consolidado por título: minas × meses y totales por trimestre |
 | `/margen` | Resumen y margen por mina y por mes (ingresos − nómina + ajustes) |
@@ -53,13 +53,14 @@ src/
     calculos.ts   Reglas de negocio puras (toneladas, rendimiento, conteos)
     fechas.ts     Períodos (quincena, mes, etc.) sobre fechas ISO
     permisos.ts   Qué puede hacer cada rol
-    datos/        Datos en el navegador: sesión, almacén (llama a las acciones) y consultas
-    semilla/      Generador de datos de ejemplo para la base de desarrollo
+    datos/        Datos en el navegador: sesión, almacén (llama a las acciones y se actualiza solo) y consultas
+    use-parametro.ts  Filtros y pestañas guardados en la dirección de la página
   server/         Solo servidor: base de datos, sesiones, carga de datos por rol y acciones
   proxy.ts        Devuelve al inicio de sesión a quien entra sin cookie de sesión
 prisma/
   schema.prisma   Modelo de la base de datos
   seed.ts         Llena la base de desarrollo
+  datos-ejemplo.ts  Generador de datos de ejemplo para la semilla
 ```
 
 ## Seguridad
@@ -114,6 +115,9 @@ Para probar MySQL en este PC sin tocar nada instalado: crear una base vacía en 
 - **Exportar:** Excel (cada tabla visible es una hoja, con los filtros de la pantalla) y PDF (impresión del navegador, sin menú ni botones).
 - **Actividad** (`/actividad`, administradores): inicios de sesión, intentos fallidos y cada cambio, con quién y cuándo.
 - **Soportes de regalías:** PDF de hasta 5 MB por mes, guardados en la base (tabla `SoporteRegalia`); se descargan desde la pestaña Regalías de la mina.
+- **Datos al día:** lo que registran otros aparece sin recargar: los datos se actualizan cada 5 minutos con la página a la vista y al volver a la pestaña; arriba se ve "Actualizado hace…" y se puede tocar para actualizar ya.
+- **Filtros en la dirección:** el período, el título, la mina, el mes y la pestaña de la mina quedan en la dirección (`?periodo=mes-anterior&pestana=produccion`): se conservan al recargar o volver atrás y se pueden compartir con un enlace.
+- **Celular:** los filtros se pliegan en una línea; el comparativo de minas se ve como tarjetas; "Más" en la barra inferior lleva a Empresa, Usuarios, Actividad, la contraseña y la salida. Los encargados no tienen barra inferior y el botón Enviar queda fijo abajo.
 - **Carga por período:** al entrar se cargan los últimos 6 meses de producción y despachos; el histórico anterior se pide al servidor solo al elegir "Todo el histórico".
 
 ## Pendiente

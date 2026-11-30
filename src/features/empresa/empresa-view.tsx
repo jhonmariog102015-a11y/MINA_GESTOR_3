@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ImageUp, Trash2, Users } from "lucide-react";
+import { ImageUp, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -13,8 +13,7 @@ import { LogoEmpresa } from "@/components/layout/logo-empresa";
 import { Logotipo } from "@/components/layout/logotipo";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
-import { useSesion } from "@/lib/datos/sesion";
-import { puedeEditarEmpresa, puedeGestionarUsuarios } from "@/lib/permisos";
+import { puedeEditarEmpresa } from "@/lib/permisos";
 import type { Empresa } from "@/lib/types";
 
 const PORTADAS = [
@@ -33,7 +32,6 @@ const CAMPOS: { clave: keyof Omit<Empresa, "logoUrl" | "portadaUrl">; etiqueta: 
 
 export function EmpresaView() {
   const datos = useDatos();
-  const { rol } = useSesion();
   const avisar = useAviso();
   const [form, setForm] = useState(datos.empresa);
   const cambio = CAMPOS.some((c) => form[c.clave] !== datos.empresa[c.clave]);
@@ -43,13 +41,6 @@ export function EmpresaView() {
       <PageHeader
         titulo="Empresa"
         descripcion="Datos de la empresa, logo y títulos mineros. Lo marcado «por confirmar» debe completarlo el cliente."
-        acciones={
-          puedeGestionarUsuarios(rol) && (
-            <Link href="/usuarios" className={buttonClass("secundario", "md", "lg:hidden")}>
-              <Users className="size-4" aria-hidden /> Usuarios
-            </Link>
-          )
-        }
       />
 
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { Lock } from "lucide-react";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Select } from "@/components/ui/fields";
@@ -17,14 +16,17 @@ import { mesAnterior, mesesRecientes, nombreMes } from "@/lib/fechas";
 import { fmtEntero, fmtMillones, fmtPct, fmtTon } from "@/lib/formato";
 import { puedeGestionarNomina, puedeVerFinanzas } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
+import { useParametro } from "@/lib/use-parametro";
 
 /** Resumen y margen por mina: ingresos por despachos − nómina + ajustes, mes a mes. */
 export function MargenView() {
   const datos = useDatos();
   const { rol } = useSesion();
   const cerrado = mesAnterior(datos.hoy);
-  const [mesSel, setMesSel] = useState(`${cerrado.anio}-${cerrado.mes}`);
-  const [tituloId, setTituloId] = useState("todos");
+  const meses = mesesRecientes(datos.hoy).map((x) => `${x.anio}-${x.mes}`);
+  const [mesSel, setMesSel] = useParametro<string>("mes", `${cerrado.anio}-${cerrado.mes}`, meses);
+  const [tituloCrudo, setTituloId] = useParametro<string>("titulo", "todos");
+  const tituloId = datos.titulos.some((t) => t.id === tituloCrudo) ? tituloCrudo : "todos";
   const [anio, mes] = mesSel.split("-").map(Number);
 
   const filas = datos.minas

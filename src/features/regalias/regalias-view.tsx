@@ -17,6 +17,7 @@ import { mesCorto } from "@/lib/fechas";
 import { fmtEntero, fmtMillones, fmtPesos } from "@/lib/formato";
 import { puedeConsultar, puedeEditarPrecioBase } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
+import { useParametro } from "@/lib/use-parametro";
 
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 type Unidad = "toneladas" | "pesos";
@@ -26,7 +27,9 @@ export function RegaliasView() {
   const datos = useDatos();
   const ANIO = Number(datos.hoy.slice(0, 4));
   const conRegalias = (tid: string) => datos.minas.some((m) => m.tituloId === tid && datos.regalias.some((r) => r.minaId === m.id));
-  const [tituloId, setTituloId] = useState(() => datos.titulos.find((t) => conRegalias(t.id))?.id ?? datos.titulos[0]?.id ?? "");
+  const porDefecto = datos.titulos.find((t) => conRegalias(t.id))?.id ?? datos.titulos[0]?.id ?? "";
+  const [tituloCrudo, setTituloId] = useParametro<string>("titulo", porDefecto);
+  const tituloId = datos.titulos.some((t) => t.id === tituloCrudo) ? tituloCrudo : porDefecto;
   const [unidad, setUnidad] = useState<Unidad>("toneladas");
   const titulo = datos.titulos.find((t) => t.id === tituloId);
   const minas = datos.minas.filter((m) => m.tituloId === tituloId && datos.regalias.some((r) => r.minaId === m.id));

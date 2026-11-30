@@ -17,6 +17,7 @@ import { EstadoMinaBadge } from "./estado-mina";
 import { Badge } from "@/components/ui/badge";
 import { RequerimientosCard } from "@/features/requerimientos/requerimientos-card";
 import { NuevaMinaDialog } from "./formularios";
+import { useTituloDePestana } from "@/lib/use-titulo-pestana";
 
 export function TituloDetalleView({ tituloId }: { tituloId: string }) {
   const datos = useDatos();
@@ -24,6 +25,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
   const titulo = datos.titulos.find((t) => t.id === tituloId);
   const minas = datos.minas.filter((m) => m.tituloId === tituloId);
   const rango = rangoDePeriodo("quincena", datos.hoy);
+  useTituloDePestana(titulo && `Título ${titulo.codigo}`);
   if (!titulo) return <NoEncontrado que="el título" volver={{ href: "/titulos", etiqueta: "Ver títulos y minas" }} />;
 
   return (
@@ -46,7 +48,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
         }
         acciones={
           <SoloSi permitido={puedeEditar}>
-            <Button onClick={() => setNueva(true)}>
+            <Button variante="secundario" onClick={() => setNueva(true)}>
               <Plus className="size-4" aria-hidden /> Agregar mina
             </Button>
           </SoloSi>

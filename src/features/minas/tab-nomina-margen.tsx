@@ -16,6 +16,7 @@ import { fechaCorta, mesAnterior, mesesRecientes, nombreMes } from "@/lib/fechas
 import { fmtEntero, fmtMillones, fmtPct, fmtPesos, fmtTon } from "@/lib/formato";
 import { puedeGestionarNomina } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
+import { useParametro } from "@/lib/use-parametro";
 import type { Mina } from "@/lib/types";
 import { SubirNominaDialog } from "./subir-nomina-dialog";
 
@@ -23,7 +24,8 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
   const datos = useDatos();
   const { rol } = useSesion();
   const cerrado = mesAnterior(datos.hoy);
-  const [mesSel, setMesSel] = useState(`${cerrado.anio}-${cerrado.mes}`);
+  const meses = mesesRecientes(datos.hoy).map((x) => `${x.anio}-${x.mes}`);
+  const [mesSel, setMesSel] = useParametro<string>("mes", `${cerrado.anio}-${cerrado.mes}`, meses);
   const [subir, setSubir] = useState(false);
   const [anio, mes] = mesSel.split("-").map(Number);
   const admin = puedeGestionarNomina(rol);

@@ -1,9 +1,27 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { Select } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
-import { PERIODOS, fechaCorta, rangoDePeriodo, type Periodo } from "@/lib/fechas";
+import { useParametro } from "@/lib/use-parametro";
+import { PERIODOS, VALORES_PERIODO, fechaCorta, rangoDePeriodo, type Periodo } from "@/lib/fechas";
+import { cn } from "@/lib/cn";
+
+/** Período elegido, guardado en la dirección (`?periodo=`). Por defecto, la quincena actual. */
+export function usePeriodo(): [Periodo, (p: Periodo) => void] {
+  return useParametro<Periodo>("periodo", "quincena", VALORES_PERIODO);
+}
+
+/** Título y mina del filtro, guardados en la dirección. Un id que ya no existe vuelve a "todos". */
+export function useFiltroTituloMina() {
+  const { titulos, minas } = useDatos();
+  const [tituloCrudo, setTituloId] = useParametro<string>("titulo", "todos");
+  const [minaCrudo, setMinaId] = useParametro<string>("mina", "todas");
+  const tituloId = titulos.some((t) => t.id === tituloCrudo) ? tituloCrudo : "todos";
+  const mina = minas.find((m) => m.id === minaCrudo && (tituloId === "todos" || m.tituloId === tituloId));
+  return { tituloId, minaId: mina ? mina.id : "todas", setTituloId, setMinaId };
+}
 
 export function SelectorPeriodo({ valor, onChange }: { valor: Periodo; onChange: (p: Periodo) => void }) {
   const { hoy, cargadoDesde, cargarHistorico, cargandoHistorico } = useDatos();
@@ -50,33 +68,56 @@ export function FiltrosTablero({
 }) {
   const datos = useDatos();
   const minas = datos.minas.filter((m) => tituloId === "todos" || m.tituloId === tituloId);
+  // En el celular los filtros se pliegan en una sola línea que dice qué se está viendo.
+  const [abierto, setAbierto] = useState(false);
+  const resumen = [
+    PERIODOS.find((p) => p.valor === periodo)?.etiqueta,
+    minaId !== "todas"
+      ? datos.minas.find((m) => m.id === minaId)?.nombre
+      : tituloId !== "todos"
+        ? `Título ${datos.titulos.find((t) => t.id === tituloId)?.codigo}`
+        : "Todas las minas",
+  ].join(" · ");
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-      <SelectorPeriodo valor={periodo} onChange={onPeriodo} />
-      <Select
-        aria-label="Título minero"
-        value={tituloId}
-        onChange={(e) => {
-          onTitulo(e.target.value);
-          onMina("todas");
-        }}
-        className="sm:w-44"
+    <div>
+      <button
+        type="button"
+        onClick={() => setAbierto((a) => !a)}
+        aria-expanded={abierto}
+        className="flex w-full items-center gap-2 text-left text-sm font-medium sm:hidden"
       >
-        <option value="todos">Todos los títulos</option>
-        {datos.titulos.map((t) => (
-          <option key={t.id} value={t.id}>
-            Título {t.codigo}
-          </option>
-        ))}
-      </Select>
-      <Select aria-label="Mina" value={minaId} onChange={(e) => onMina(e.target.value)} className="sm:w-56">
-        <option value="todas">Todas las minas</option>
-        {minas.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.nombre}
-          </option>
-        ))}
-      </Select>
+        <SlidersHorizontal className="size-4 shrink-0 text-tinta-suave" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{resumen}</span>
+        <span className="text-xs text-tinta-suave">{abierto ? "Cerrar" : "Cambiar"}</span>
+        <ChevronDown className={cn("size-4 shrink-0 text-tinta-suave transition-transform", abierto && "rotate-180")} aria-hidden />
+      </button>
+      <div className={cn("flex-col gap-3 sm:flex sm:flex-row sm:items-start", abierto ? "mt-3 flex" : "hidden")}>
+        <SelectorPeriodo valor={periodo} onChange={onPeriodo} />
+        <Select
+          aria-label="Título minero"
+          value={tituloId}
+          onChange={(e) => {
+            onTitulo(e.target.value);
+            onMina("todas");
+          }}
+          className="sm:w-44"
+        >
+          <option value="todos">Todos los títulos</option>
+          {datos.titulos.map((t) => (
+            <option key={t.id} value={t.id}>
+              Título {t.codigo}
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="Mina" value={minaId} onChange={(e) => onMina(e.target.value)} className="sm:w-56">
+          <option value="todas">Todas las minas</option>
+          {minas.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.nombre}
+            </option>
+          ))}
+        </Select>
+      </div>
     </div>
   );
 }

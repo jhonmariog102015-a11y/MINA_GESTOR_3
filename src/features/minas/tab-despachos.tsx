@@ -7,12 +7,12 @@ import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { CorregirDialog } from "@/components/corregir-dialog";
 import { ExportButtons } from "@/components/export-buttons";
-import { SelectorPeriodo } from "@/components/filtros";
+import { SelectorPeriodo, usePeriodo } from "@/components/filtros";
 import { RevisionBadge } from "@/components/revision";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { totalesDespacho } from "@/lib/calculos";
-import { enRango, fechaCorta, rangoDePeriodo, type Periodo } from "@/lib/fechas";
+import { enRango, fechaCorta, rangoDePeriodo } from "@/lib/fechas";
 import { fmtEntero, fmtPct, fmtTon, fmtUno } from "@/lib/formato";
 import { puedeCorregir } from "@/lib/permisos";
 import type { Despacho, Mina } from "@/lib/types";
@@ -21,7 +21,7 @@ export function TabDespachos({ mina }: { mina: Mina }) {
   const datos = useDatos();
   const { rol } = useSesion();
   const avisar = useAviso();
-  const [periodo, setPeriodo] = useState<Periodo>("quincena");
+  const [periodo, setPeriodo] = usePeriodo();
   const [corrigiendo, setCorrigiendo] = useState<Despacho | null>(null);
   const rango = rangoDePeriodo(periodo, datos.hoy);
   const registros = datos.despachos

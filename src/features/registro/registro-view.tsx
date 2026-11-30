@@ -32,6 +32,7 @@ export function RegistroView() {
   const [tipo, setTipo] = useState<Tipo>(tipos[0]);
   const [enviado, setEnviado] = useState<{ texto: string; pendiente: boolean } | null>(null);
   const alEnviar = (texto: string, pendiente: boolean) => setEnviado({ texto, pendiente });
+  const nombreConTitulo = useNombreConTitulo();
 
   // Producción: no en depósitos ni minas suspendidas. Despachos: cualquier mina salvo depósitos.
   const propias = (m: Mina) => usuario.rol !== "OPERADOR" || !usuario.minaId || m.id === usuario.minaId;
@@ -47,7 +48,7 @@ export function RegistroView() {
             usuario.rol === "OPERADOR"
               ? esAcopio
                 ? "Registre los despachos del acopio."
-                : `Registre la producción y los despachos de ${datos.minas[0]?.nombre ?? "su mina"}.`
+                : `Registre la producción y los despachos de ${nombreConTitulo(datos.minas[0])}.`
               : "Formulario rápido para los encargados de mina y de acopio."
           }
         />
@@ -102,6 +103,15 @@ export function RegistroView() {
   );
 }
 
+function useNombreConTitulo() {
+  const { titulos } = useDatos();
+  return (mina: Mina | undefined) => {
+    if (!mina) return "su mina";
+    const titulo = titulos.find((t) => t.id === mina.tituloId);
+    return titulo ? `${mina.nombre} (título ${titulo.codigo})` : mina.nombre;
+  };
+}
+
 /** Aviso de registros guardados en el celular que aún no se han enviado. */
 function Pendientes() {
   const { pendientes, enviarPendientes } = useDatos();
@@ -141,19 +151,22 @@ function SinMinas({ texto }: { texto: string }) {
   return <Card className="p-8 text-center text-sm text-tinta-suave">{texto}</Card>;
 }
 
+/**
+ * En el celular el botón de enviar queda fijo abajo (encima de la barra de navegación, si la hay),
+ * para no tener que bajar hasta el final del formulario.
+ */
+function BarraEnviar({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="sticky bottom-[var(--alto-barra,0px)] z-10 -mx-4 -mb-4 rounded-b-xl border-t border-linea bg-panel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+      {children}
+    </div>
+  );
+}
+
+/** Con una sola mina no hay nada que elegir: el nombre ya está en el encabezado. */
 function SelectMina({ minas, valor, onChange }: { minas: Mina[]; valor: string; onChange: (v: string) => void }) {
   const datos = useDatos();
-  if (minas.length === 1) {
-    const titulo = datos.titulos.find((t) => t.id === minas[0].tituloId);
-    return (
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">Mina</span>
-        <p className="rounded-lg bg-stone-50 px-3 py-2.5 text-sm font-medium">
-          {minas[0].nombre} <span className="font-normal text-tinta-suave">· Título {titulo?.codigo}</span>
-        </p>
-      </div>
-    );
-  }
+  if (minas.length === 1) return null;
   return (
     <Field etiqueta="Mina">
       {(id) => (
@@ -296,9 +309,11 @@ function FormProduccion({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: 
         <Field etiqueta="Observaciones (opcional)">
           {(id) => <Textarea id={id} rows={2} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={500} />}
         </Field>
-        <Button type="submit" tamano="lg" disabled={(carbon === 0 && pena === 0) || yaRegistrado || guardando}>
-          {guardando ? "Guardando…" : "Enviar registro"}
-        </Button>
+        <BarraEnviar>
+          <Button type="submit" tamano="lg" className="w-full" disabled={(carbon === 0 && pena === 0) || yaRegistrado || guardando}>
+            {guardando ? "Guardando…" : "Enviar registro"}
+          </Button>
+        </BarraEnviar>
       </form>
     </Card>
   );
@@ -406,9 +421,11 @@ function FormDespacho({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: st
         <Field etiqueta="Destino">
           {(id) => <Input id={id} placeholder="Ej. Termoeléctrica" value={destino} onChange={(e) => setDestino(e.target.value)} required />}
         </Field>
-        <Button type="submit" tamano="lg" disabled={!valido || guardando}>
-          {guardando ? "Guardando…" : "Enviar despacho"}
-        </Button>
+        <BarraEnviar>
+          <Button type="submit" tamano="lg" className="w-full" disabled={!valido || guardando}>
+            {guardando ? "Guardando…" : "Enviar despacho"}
+          </Button>
+        </BarraEnviar>
       </form>
     </Card>
   );

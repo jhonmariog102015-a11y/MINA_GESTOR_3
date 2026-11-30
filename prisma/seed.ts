@@ -9,7 +9,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { crearAdaptador } from "../src/server/adaptador";
-import * as ejemplo from "../src/lib/semilla/datos-ejemplo";
+import * as ejemplo from "./datos-ejemplo";
 import type { Revisable } from "../src/lib/types";
 import { USUARIOS_DE_PRUEBA } from "./usuarios-de-prueba";
 

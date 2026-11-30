@@ -8,13 +8,13 @@ import { Segmented } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { PorTituloChart, ProduccionDiariaChart, type Unidad } from "@/components/charts";
 import { ExportButtons } from "@/components/export-buttons";
-import { FiltrosTablero } from "@/components/filtros";
+import { FiltrosTablero, useFiltroTituloMina, usePeriodo } from "@/components/filtros";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
-import { avanceDeMina, idsDeMinas, margenDeMina, metaDelMes, metricas } from "@/lib/datos/consultas";
+import { avanceDeMina, idsDeMinas, metaDelMes, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { diaSemana, fechaLarga, mesAnterior, mesCorto, nombreMes, rangoDePeriodo, type Periodo } from "@/lib/fechas";
-import { fmtDos, fmtEntero, fmtMillones, fmtPct, fmtTon } from "@/lib/formato";
+import { diaSemana, fechaLarga, nombreMes, rangoDePeriodo } from "@/lib/fechas";
+import { fmtDos, fmtEntero, fmtPct, fmtTon } from "@/lib/formato";
 import { puedeConsultar, puedeVerFinanzas } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
 import { diaHabilAnterior, minasSinRegistro, situacionPlazo } from "@/lib/calculos";
@@ -23,14 +23,12 @@ import { PlazoBadge } from "@/features/requerimientos/requerimientos-card";
 export function TableroView() {
   const datos = useDatos();
   const { rol } = useSesion();
-  const [periodo, setPeriodo] = useState<Periodo>("quincena");
-  const [tituloId, setTituloId] = useState("todos");
-  const [minaId, setMinaId] = useState("todas");
+  const [periodo, setPeriodo] = usePeriodo();
+  const { tituloId, minaId, setTituloId, setMinaId } = useFiltroTituloMina();
   const [unidad, setUnidad] = useState<Unidad>("toneladas");
   const finanzas = puedeVerFinanzas(rol);
 
   const rango = rangoDePeriodo(periodo, datos.hoy);
-  const mesCerrado = mesAnterior(datos.hoy);
   const tituloPorId = (id: string) => datos.titulos.find((t) => t.id === id);
   const ids = idsDeMinas(datos.minas, tituloId, minaId);
   // Los datos de ejemplo son pocos: se calculan en cada render sin memorizar.
@@ -46,14 +44,13 @@ export function TableroView() {
       mina: x,
       m: metricas(datos, [x.id], rango),
       avance: avanceDeMina(datos, x.id),
-      margen: margenDeMina(datos, x.id, mesCerrado.anio, mesCerrado.mes),
     }));
 
   return (
     <Restringido permitido={puedeConsultar}>
       <PageHeader
         titulo="Tablero general"
-        descripcion="Resumen de todas las minas. Por defecto muestra la quincena actual."
+        descripcion="Producción, despachos y personal de las minas en el período elegido."
         acciones={<ExportButtons que="el resumen" />}
       />
 
@@ -101,8 +98,9 @@ export function TableroView() {
         <Card className="mt-3 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm text-tinta-suave">
-              Meta de {nombreMes(Number(rango.hasta.slice(5, 7)))} ·{" "}
-              {metaMes.minasConMeta} {metaMes.minasConMeta === 1 ? "mina" : "minas"} con meta
+              <span className="mr-1.5 rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-tinta">Mes en curso</span>
+              Meta de {nombreMes(Number(datos.hoy.slice(5, 7)))} · {metaMes.minasConMeta}{" "}
+              {metaMes.minasConMeta === 1 ? "mina" : "minas"} con meta
             </p>
             <p className="text-sm tabular-nums">
               <strong className="text-lg">{fmtTon(metaMes.logrado)}</strong>{" "}
@@ -112,7 +110,10 @@ export function TableroView() {
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-stone-100" role="progressbar" aria-label="Avance de la meta del mes" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(metaMes.avance * 100))}>
             <div className="h-full rounded-full bg-marca" style={{ width: `${Math.min(100, metaMes.avance * 100)}%` }} />
           </div>
-          <p className="mt-1.5 text-xs text-tinta-suave">Las metas diarias y quincenales se suman en su equivalente del mes.</p>
+          <p className="mt-1.5 text-xs text-tinta-suave">
+            Siempre muestra el mes en curso, sin importar el período elegido arriba. Las metas diarias y quincenales se suman
+            en su equivalente del mes.
+          </p>
         </Card>
       )}
 
@@ -149,11 +150,50 @@ export function TableroView() {
       </div>
 
       <Card className="mt-5">
-        <CardHeader titulo="Comparativo de minas" descripcion="Toque una mina para ver su detalle" />
-        <TableWrap titulo="Comparativo de minas">
+        <CardHeader
+          titulo="Comparativo de minas"
+          descripcion="Toque una mina para ver su detalle"
+          accion={
+            finanzas && (
+              <Link href="/margen" className="text-sm font-medium text-marca-fuerte hover:underline">
+                Ver margen por mina
+              </Link>
+            )
+          }
+        />
+        {/* Celular: una tarjeta por mina con lo esencial. La tabla completa sigue en la página (oculta) para el Excel. */}
+        <ul className="divide-y divide-linea sm:hidden">
+          {filasMinas.map(({ mina, m: mm, avance }) => (
+            <li key={mina.id}>
+              <Link href={`/minas/${mina.id}`} className="block px-4 py-3 active:bg-stone-50">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate font-medium text-marca-fuerte">{mina.nombre}</span>
+                  <span className="shrink-0 font-mono text-xs text-tinta-suave">{tituloPorId(mina.tituloId)?.codigo}</span>
+                </span>
+                <span className="mt-1.5 grid grid-cols-3 gap-2 text-xs text-tinta-suave tabular-nums">
+                  <span>
+                    Carbón
+                    <strong className="block text-sm text-tinta">{fmtTon(mm.produccion.tonCarbon)}</strong>
+                  </span>
+                  <span>
+                    Despachado
+                    <strong className="block text-sm text-tinta">{fmtTon(mm.despacho.toneladas)}</strong>
+                  </span>
+                  <span>
+                    Avance meta
+                    <strong className={cn("block text-sm", avance ? (avance.atrasada ? "text-amber-700" : "text-emerald-700") : "text-tinta")}>
+                      {avance ? `${fmtEntero(avance.avance * 100)} %` : "—"}
+                    </strong>
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <TableWrap titulo="Comparativo de minas" className="hidden sm:block">
           <thead>
             <tr>
-              <Th>Mina</Th>
+              <Th className="left-0 z-20">Mina</Th>
               <Th>Título</Th>
               <Th num>Carbón</Th>
               <Th num>Peña</Th>
@@ -161,14 +201,18 @@ export function TableroView() {
               <Th num>Cenizas</Th>
               <Th num>Bajo tierra</Th>
               <Th num>Rend. por hombre</Th>
-              <Th num>Meta</Th>
-              {finanzas && <Th num>Margen {mesCorto(mesCerrado.mes)}.</Th>}
+              <Th num title="Avance de la meta de cada mina en su propio período (día, quincena o mes)">
+                Avance meta
+              </Th>
             </tr>
           </thead>
           <tbody>
-            {filasMinas.map(({ mina, m: mm, avance, margen }) => (
-              <tr key={mina.id} className="hover:bg-stone-50">
-                <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
+            {filasMinas.map(({ mina, m: mm, avance }) => (
+              <tr key={mina.id} className="group hover:bg-stone-50">
+                <th
+                  scope="row"
+                  className="sticky left-0 border-b border-linea bg-panel px-3 py-2.5 text-left font-medium whitespace-nowrap group-hover:bg-stone-50"
+                >
                   <Link href={`/minas/${mina.id}`} className="text-marca-fuerte hover:underline">
                     {mina.nombre}
                   </Link>
@@ -185,17 +229,6 @@ export function TableroView() {
                 <Td num className={cn(avance && (avance.atrasada ? "text-amber-700" : "text-emerald-700"), "font-medium")}>
                   {avance ? `${fmtEntero(avance.avance * 100)} %` : "—"}
                 </Td>
-                {finanzas && (
-                  <Td num>
-                    {margen.margen === null ? (
-                      <span className="text-tinta-suave">Sin nómina</span>
-                    ) : (
-                      <span className={margen.margen < 0 ? "text-rose-700" : undefined}>
-                        {fmtMillones(margen.margen)} <span className="text-tinta-suave">({fmtPct(margen.margenPct)})</span>
-                      </span>
-                    )}
-                  </Td>
-                )}
               </tr>
             ))}
           </tbody>
@@ -265,7 +298,10 @@ function AlertasRequerimientos({ minaIds }: { minaIds: string[] }) {
     <Card className="mt-3 border-amber-200">
       <CardHeader
         titulo="Requerimientos de la autoridad minera por atender"
-        descripcion={`${alertas.filter((a) => a.situacion === "VENCIDO").length} vencidos · ${alertas.filter((a) => a.situacion === "POR_VENCER").length} vencen en los próximos 15 días`}
+        descripcion={resumenAlertas(
+          alertas.filter((a) => a.situacion === "VENCIDO").length,
+          alertas.filter((a) => a.situacion === "POR_VENCER").length,
+        )}
       />
       <ul className="divide-y divide-linea">
         {alertas.map(({ r, situacion }) => {
@@ -292,4 +328,12 @@ function AlertasRequerimientos({ minaIds }: { minaIds: string[] }) {
       </ul>
     </Card>
   );
+}
+
+/** "1 vencido · 2 vencen en los próximos 15 días", con singular y plural correctos y sin partes en cero. */
+function resumenAlertas(vencidos: number, porVencer: number): string {
+  const partes: string[] = [];
+  if (vencidos > 0) partes.push(vencidos === 1 ? "1 vencido" : `${vencidos} vencidos`);
+  if (porVencer > 0) partes.push(porVencer === 1 ? "1 vence en los próximos 15 días" : `${porVencer} vencen en los próximos 15 días`);
+  return partes.join(" · ");
 }

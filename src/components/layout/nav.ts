@@ -10,8 +10,8 @@ import {
 import type { Rol } from "@/lib/types";
 
 /**
- * Menú principal. Los ítems con `soloEscritorio` no van en la barra inferior del celular
- * (no caben); Empresa queda en el ícono de la barra superior y Usuarios dentro de Empresa.
+ * Menú principal. Los ítems con `soloEscritorio` no caben en la barra inferior del celular:
+ * allí van dentro de "Más" (ver MenuMas), junto con la contraseña y la salida.
  */
 export const NAV = [
   { href: "/tablero", etiqueta: "Tablero", corta: "Tablero", icono: LayoutDashboard, visible: puedeConsultar, soloEscritorio: false },
@@ -24,7 +24,9 @@ export const NAV = [
   { href: "/actividad", etiqueta: "Actividad", corta: "Actividad", icono: History, visible: puedeVerActividad, soloEscritorio: true },
 ] as const;
 
-export function navDeRol(rol: Rol) {
+export type ItemNav = (typeof NAV)[number];
+
+export function navDeRol(rol: Rol): ItemNav[] {
   return NAV.filter((n) => n.visible(rol));
 }
 

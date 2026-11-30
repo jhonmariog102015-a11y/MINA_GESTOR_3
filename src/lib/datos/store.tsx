@@ -110,6 +110,34 @@ interface Historico {
   cargandoHistorico: boolean;
 }
 
+interface Actualizacion {
+  /** Vuelve a pedir los datos al servidor para ver lo que otros registraron. */
+  actualizar: () => Promise<void>;
+  actualizando: boolean;
+  /** Hora (ms) de la última vez que llegaron los datos del servidor. */
+  actualizadoEn: number;
+}
+
+/** Cada cuánto se actualizan solos los datos mientras la página está a la vista. */
+const CADA_CUANTO_ACTUALIZAR = 5 * 60_000;
+/** Al volver a la pestaña, se actualiza si los datos tienen más de esto. */
+const ANTIGUEDAD_PARA_ACTUALIZAR = 60_000;
+
+/**
+ * Une los datos recién llegados con lo que ya estaba: si se había pedido el histórico,
+ * se conservan los registros anteriores a la carga nueva (que solo trae los últimos meses).
+ */
+function unirConHistorico(actual: DatosApp, nuevo: DatosApp): DatosApp {
+  if (actual.cargadoDesde >= nuevo.cargadoDesde) return nuevo;
+  const viejos = <T extends { fecha: string }>(lista: T[]) => lista.filter((x) => x.fecha < nuevo.cargadoDesde);
+  return {
+    ...nuevo,
+    cargadoDesde: actual.cargadoDesde,
+    produccion: [...viejos(actual.produccion), ...nuevo.produccion],
+    despachos: [...viejos(actual.despachos), ...nuevo.despachos],
+  };
+}
+
 interface SinSenal {
   /** Registros guardados en el celular que aún no llegan al servidor. */
   pendientes: Pendiente[];
@@ -117,7 +145,7 @@ interface SinSenal {
   enviarPendientes: () => Promise<void>;
 }
 
-const DatosContext = createContext<(DatosApp & Acciones & Historico & SinSenal) | null>(null);
+const DatosContext = createContext<(DatosApp & Acciones & Historico & SinSenal & Actualizacion) | null>(null);
 
 export function DatosProvider({ inicial, children }: { inicial: DatosApp; children: React.ReactNode }) {
   const [datos, setDatos] = useState<DatosApp>(inicial);
@@ -165,6 +193,53 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     if (!ok) pedido.current = false; // se puede reintentar al volver a elegir el período
     setCargandoHistorico(false);
   }, [datos.cargadoDesde, ejecutar]);
+
+  // ── Actualización automática ─────────────────────────────────────────
+  // Los datos llegan una vez al entrar. Para que el tablero no se quede viejo mientras está abierto,
+  // se vuelven a pedir cada pocos minutos (solo con la página a la vista) y al volver a la pestaña.
+  const [actualizadoEn, setActualizadoEn] = useState(() => Date.now());
+  const [actualizando, setActualizando] = useState(false);
+  const actualizandoRef = useRef(false);
+  const actualizar = useCallback(async () => {
+    if (actualizandoRef.current || (typeof navigator !== "undefined" && !navigator.onLine)) return;
+    actualizandoRef.current = true;
+    setActualizando(true);
+    try {
+      const r = await servidor.recargarDatos();
+      if (r.ok) {
+        const nuevo = r.dato;
+        setDatos((d) => unirConHistorico(d, nuevo));
+        setActualizadoEn(Date.now());
+      } else if (r.error.startsWith("Su sesión terminó")) {
+        router.push("/?sesion=expirada");
+      }
+    } catch {
+      // Sin conexión: se deja lo que hay y se intenta en la próxima vuelta.
+    } finally {
+      actualizandoRef.current = false;
+      setActualizando(false);
+    }
+  }, [router]);
+
+  const ultimaRef = useRef(actualizadoEn);
+  useEffect(() => {
+    ultimaRef.current = actualizadoEn;
+  }, [actualizadoEn]);
+
+  useEffect(() => {
+    const siEstaVieja = (antiguedad: number) => {
+      if (document.visibilityState === "visible" && Date.now() - ultimaRef.current >= antiguedad) void actualizar();
+    };
+    const alVolver = () => siEstaVieja(ANTIGUEDAD_PARA_ACTUALIZAR);
+    const cadaRato = window.setInterval(() => siEstaVieja(CADA_CUANTO_ACTUALIZAR), 30_000);
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("online", alVolver);
+    return () => {
+      window.clearInterval(cadaRato);
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("online", alVolver);
+    };
+  }, [actualizar]);
 
   // ── Registros sin señal ──────────────────────────────────────────────
   // Si al enviar un registro no hay conexión, se guarda en el celular y se envía solo al volver la señal.
@@ -270,8 +345,19 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
 
   const acciones = useMemo(() => crearAcciones(ejecutar), [ejecutar]);
   const valor = useMemo(
-    () => ({ ...datos, ...acciones, cargarHistorico, cargandoHistorico, pendientes, registrarOGuardar, enviarPendientes }),
-    [datos, acciones, cargarHistorico, cargandoHistorico, pendientes, registrarOGuardar, enviarPendientes],
+    () => ({
+      ...datos,
+      ...acciones,
+      cargarHistorico,
+      cargandoHistorico,
+      pendientes,
+      registrarOGuardar,
+      enviarPendientes,
+      actualizar,
+      actualizando,
+      actualizadoEn,
+    }),
+    [datos, acciones, cargarHistorico, cargandoHistorico, pendientes, registrarOGuardar, enviarPendientes, actualizar, actualizando, actualizadoEn],
   );
   return <DatosContext.Provider value={valor}>{children}</DatosContext.Provider>;
 }

@@ -19,7 +19,7 @@ import { fmtDos, fmtEntero, fmtPct, fmtPesos, fmtTon, fmtUno } from "@/lib/forma
 import { puedeEditar, puedeEditarMeta } from "@/lib/permisos";
 import type { MetaProduccion, Mina, PeriodoMeta } from "@/lib/types";
 
-export function TabInformacion({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: string }) {
+export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: string }) {
   const datos = useDatos();
   const [editar, setEditar] = useState(false);
   const [editarMeta, setEditarMeta] = useState(false);

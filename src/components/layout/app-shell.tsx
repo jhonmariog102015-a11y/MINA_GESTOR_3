@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { Building2, KeyRound, LogOut } from "lucide-react";
+import { KeyRound, LogOut, Menu } from "lucide-react";
 import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
 import { useSesion } from "@/lib/datos/sesion";
-import { ETIQUETA_ROL, puedeEditarEmpresa } from "@/lib/permisos";
+import { ETIQUETA_ROL, puedeConsultar } from "@/lib/permisos";
 import { cerrarSesion } from "@/server/acciones-sesion";
+import { Actualizado } from "./actualizado";
 import { LogoEmpresa } from "./logo-empresa";
 import { Logotipo } from "./logotipo";
+import { MenuMas } from "./menu-mas";
 import { cn } from "@/lib/cn";
 import { esActiva, navDeRol } from "./nav";
 
@@ -17,10 +19,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { usuario, rol } = useSesion();
   const items = navDeRol(rol);
+  const enBarra = items.filter((n) => !n.soloEscritorio);
+  const enMas = items.filter((n) => n.soloEscritorio);
+  // Con una sola sección (encargados: solo Registro) la barra inferior no sirve de nada: no se muestra,
+  // y la contraseña y la salida quedan arriba. Con más secciones, la barra lleva "Más" con el resto.
+  const conBarra = enBarra.length > 1;
   const [cambiarClave, setCambiarClave] = useState(false);
+  const [mas, setMas] = useState(false);
+  const masActivo = enMas.some((n) => esActiva(pathname, n.href));
 
   return (
-    <div className="min-h-dvh lg:pl-64 print:pl-0">
+    <div
+      className={cn(
+        "min-h-dvh lg:pl-64 print:pl-0",
+        // Alto de la barra inferior: lo usan los botones fijos abajo (por ejemplo, Enviar registro) para no quedar debajo.
+        conBarra ? "[--alto-barra:calc(4rem+env(safe-area-inset-bottom))] lg:[--alto-barra:0px]" : "[--alto-barra:0px]",
+      )}
+    >
       {/* Riel lateral (escritorio) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-riel text-stone-100 lg:flex print:hidden">
         <Marca />
@@ -58,16 +73,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Marca compacta />
           </div>
           <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
-            {puedeEditarEmpresa(rol) && (
-              <Link
-                href="/empresa"
-                aria-label="Datos de la empresa"
-                className="grid size-9 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta lg:hidden"
-              >
-                <Building2 className="size-[18px]" aria-hidden />
-              </Link>
-            )}
-            <div className="min-w-0 text-right leading-tight">
+            {puedeConsultar(rol) && <Actualizado />}
+            {/* Con barra inferior, en el celular el nombre, la contraseña y la salida están en "Más". */}
+            <div className={cn("min-w-0 text-right leading-tight", conBarra && "hidden lg:block")}>
               <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
               <p className="truncate text-xs text-tinta-suave">{ETIQUETA_ROL[rol]}</p>
             </div>
@@ -76,62 +84,106 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => setCambiarClave(true)}
               aria-label="Cambiar contraseña"
               title="Cambiar contraseña"
-              className="grid size-9 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta"
+              className={cn(
+                "size-9 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta",
+                conBarra ? "hidden lg:grid" : "grid",
+              )}
             >
               <KeyRound className="size-[18px]" aria-hidden />
             </button>
-            <form
-              action={async () => {
-                await cerrarSesion();
-                // Recarga completa (no navegación interna): así no queda en memoria nada del usuario que salió.
-                window.location.replace("/");
-              }}
-            >
-              <button
-                type="submit"
-                aria-label="Cerrar sesión"
-                className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-tinta-suave hover:bg-stone-100 hover:text-tinta"
-              >
-                <LogOut className="size-4" aria-hidden />
-                <span className="hidden sm:inline" aria-hidden>
-                  Salir
-                </span>
-              </button>
-            </form>
+            <BotonSalir className={conBarra ? "hidden lg:flex" : "flex"} />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-28 sm:px-6 lg:pb-10">{children}</main>
+      <main className={cn("mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6", conBarra ? "pb-28 lg:pb-10" : "pb-10")}>{children}</main>
       {cambiarClave && <CambiarContrasenaDialog onClose={() => setCambiarClave(false)} />}
 
-      {/* Barra inferior (celular) */}
-      <nav
-        aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
-      >
-        <ul className="flex">
-          {items.filter((n) => !n.soloEscritorio).map((n) => {
-            const activa = esActiva(pathname, n.href);
-            return (
-              <li key={n.href} className="flex-1">
-                <Link
-                  href={n.href}
-                  aria-current={activa ? "page" : undefined}
-                  className={cn(
-                    "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium",
-                    activa ? "text-marca-fuerte" : "text-tinta-suave",
-                  )}
-                >
-                  <n.icono className="size-5" aria-hidden />
-                  {n.corta}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      {/* Barra inferior (celular y tableta) */}
+      {conBarra && (
+        <nav
+          aria-label="Principal"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
+        >
+          <ul className="flex">
+            {enBarra.map((n) => {
+              const activa = esActiva(pathname, n.href);
+              return (
+                <li key={n.href} className="flex-1">
+                  <Link
+                    href={n.href}
+                    aria-current={activa ? "page" : undefined}
+                    className={cn(
+                      "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium",
+                      activa ? "text-marca-fuerte" : "text-tinta-suave",
+                    )}
+                  >
+                    <n.icono className="size-5" aria-hidden />
+                    {n.corta}
+                  </Link>
+                </li>
+              );
+            })}
+            <li className="flex-1">
+              <button
+                type="button"
+                onClick={() => setMas(true)}
+                aria-haspopup="dialog"
+                className={cn(
+                  "flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium",
+                  masActivo ? "text-marca-fuerte" : "text-tinta-suave",
+                )}
+              >
+                <Menu className="size-5" aria-hidden />
+                Más
+              </button>
+            </li>
+          </ul>
+        </nav>
+      )}
+      {conBarra && (
+        <MenuMas
+          abierto={mas}
+          onClose={() => setMas(false)}
+          items={enMas}
+          onCambiarClave={() => {
+            setMas(false);
+            setCambiarClave(true);
+          }}
+          salir={<BotonSalir enMenu />}
+        />
+      )}
     </div>
+  );
+}
+
+/** Cierra la sesión con una recarga completa: así no queda en memoria nada del usuario que salió. */
+function BotonSalir({ className, enMenu }: { className?: string; enMenu?: boolean }) {
+  return (
+    <form
+      action={async () => {
+        await cerrarSesion();
+        window.location.replace("/");
+      }}
+    >
+      {enMenu ? (
+        <button type="submit" className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-base text-tinta hover:bg-stone-50">
+          <LogOut className="size-5 text-tinta-suave" aria-hidden />
+          Cerrar sesión
+        </button>
+      ) : (
+        <button
+          type="submit"
+          aria-label="Cerrar sesión"
+          className={cn("h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-tinta-suave hover:bg-stone-100 hover:text-tinta", className)}
+        >
+          <LogOut className="size-4" aria-hidden />
+          <span className="hidden sm:inline" aria-hidden>
+            Salir
+          </span>
+        </button>
+      )}
+    </form>
   );
 }
 

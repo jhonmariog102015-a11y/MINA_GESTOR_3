@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "./db";
 import { cambiarContrasenaPropia, hashPassword, obtenerUsuarioActual } from "./auth";
 import * as mapa from "./mapeo";
-import { cargarHistoricoAntesDe, type Historico } from "./cargar-datos";
+import { cargarDatos, cargarHistoricoAntesDe, type Historico } from "./cargar-datos";
 import { anotar, nombreMina } from "./actividad";
 import { fechaLarga, hoyEnColombia } from "@/lib/fechas";
 import { describirCambios } from "@/lib/revisiones";
@@ -38,6 +38,7 @@ import type {
 } from "@/lib/entradas";
 import type {
   AjusteMargen,
+  DatosApp,
   Despacho,
   Empresa,
   EstadoRequerimiento,
@@ -141,7 +142,15 @@ function validarFechaDeRegistro(valor: string) {
   if (valor < limite) throw new ErrorDeAccion("Para registros de hace más de 60 días, hable con ingeniería.");
 }
 
-// ── Consulta del histórico ────────────────────────────────────────────
+// ── Consultas (solo lectura) ──────────────────────────────────────────
+
+/**
+ * Vuelve a cargar lo que el usuario puede ver, con lo que otros registraron después de que abrió la página.
+ * Es la misma carga del inicio de sesión: cada rol recibe solo lo suyo.
+ */
+export async function recargarDatos(): Promise<Resultado<DatosApp>> {
+  return conPermiso(() => true, (u) => cargarDatos(u));
+}
 
 /** Producción y despachos anteriores a la carga inicial, para "Todo el histórico". Solo lectura. */
 export async function cargarHistorico(antesDe: string): Promise<Resultado<Historico>> {

@@ -82,6 +82,9 @@ export const PERIODOS: { valor: Periodo; etiqueta: string }[] = [
   { valor: "todo", etiqueta: "Todo el histórico" },
 ];
 
+/** Los valores válidos de período (para leerlos de la dirección de la página). */
+export const VALORES_PERIODO: readonly Periodo[] = PERIODOS.map((p) => p.valor);
+
 export interface Rango {
   desde: string;
   hasta: string;

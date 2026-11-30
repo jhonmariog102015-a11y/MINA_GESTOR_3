@@ -3,10 +3,13 @@
 // Datos de la aplicación en el navegador. Llegan del servidor al iniciar sesión y cada cambio se guarda
 // con una acción del servidor: solo si se guardó, se actualiza la pantalla con lo que devolvió la base.
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAviso } from "@/components/ui/toast";
+import { INICIO_HISTORICO } from "@/lib/fechas";
+// Dentro de DatosProvider el nombre `acciones` lo ocupan las acciones del navegador; ahí se usa `servidor`.
 import * as acciones from "@/server/acciones";
+import * as servidor from "@/server/acciones";
 import type { Resultado } from "@/lib/resultado";
 import type {
   EntradaAjuste,
@@ -84,7 +87,13 @@ function crearAcciones(
 
 type Acciones = ReturnType<typeof crearAcciones>;
 
-const DatosContext = createContext<(DatosApp & Acciones) | null>(null);
+interface Historico {
+  /** Pide al servidor la producción y los despachos anteriores a la carga inicial (una sola vez). */
+  cargarHistorico: () => Promise<void>;
+  cargandoHistorico: boolean;
+}
+
+const DatosContext = createContext<(DatosApp & Acciones & Historico) | null>(null);
 
 export function DatosProvider({ inicial, children }: { inicial: DatosApp; children: React.ReactNode }) {
   const [datos, setDatos] = useState<DatosApp>(inicial);
@@ -112,8 +121,32 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     [avisar, router],
   );
 
+  // Histórico: al entrar solo llegan los últimos meses; lo anterior se pide una vez, cuando hace falta.
+  const [cargandoHistorico, setCargandoHistorico] = useState(false);
+  const pedido = useRef(false);
+  const cargarHistorico = useCallback(async () => {
+    if (pedido.current || datos.cargadoDesde <= INICIO_HISTORICO) return;
+    pedido.current = true;
+    setCargandoHistorico(true);
+    const antesDe = datos.cargadoDesde;
+    const ok = await ejecutar(
+      () => servidor.cargarHistorico(antesDe),
+      (h, d) => ({
+        ...d,
+        cargadoDesde: INICIO_HISTORICO,
+        produccion: [...h.produccion, ...d.produccion],
+        despachos: [...h.despachos, ...d.despachos],
+      }),
+    );
+    if (!ok) pedido.current = false; // se puede reintentar al volver a elegir el período
+    setCargandoHistorico(false);
+  }, [datos.cargadoDesde, ejecutar]);
+
   const acciones = useMemo(() => crearAcciones(ejecutar), [ejecutar]);
-  const valor = useMemo(() => ({ ...datos, ...acciones }), [datos, acciones]);
+  const valor = useMemo(
+    () => ({ ...datos, ...acciones, cargarHistorico, cargandoHistorico }),
+    [datos, acciones, cargarHistorico, cargandoHistorico],
+  );
   return <DatosContext.Provider value={valor}>{children}</DatosContext.Provider>;
 }
 

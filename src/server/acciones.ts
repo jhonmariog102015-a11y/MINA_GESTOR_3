@@ -7,9 +7,11 @@ import { z } from "zod";
 import { db } from "./db";
 import { hashPassword, obtenerUsuarioActual } from "./auth";
 import * as mapa from "./mapeo";
+import { cargarHistoricoAntesDe, type Historico } from "./cargar-datos";
 import { fechaLarga, hoyEnColombia } from "@/lib/fechas";
 import { describirCambios } from "@/lib/revisiones";
 import {
+  puedeConsultar,
   puedeCorregir,
   puedeEditar,
   puedeEditarEmpresa,
@@ -115,6 +117,13 @@ function validarFechaDeRegistro(valor: string) {
   if (valor > hoy) throw new ErrorDeAccion("La fecha no puede ser posterior a hoy.");
   const limite = new Date(Date.parse(hoy) - 60 * 86_400_000).toISOString().slice(0, 10);
   if (valor < limite) throw new ErrorDeAccion("Para registros de hace más de 60 días, hable con ingeniería.");
+}
+
+// ── Consulta del histórico ────────────────────────────────────────────
+
+/** Producción y despachos anteriores a la carga inicial, para "Todo el histórico". Solo lectura. */
+export async function cargarHistorico(antesDe: string): Promise<Resultado<Historico>> {
+  return conPermiso(puedeConsultar, async () => cargarHistoricoAntesDe(fecha.parse(antesDe)));
 }
 
 // ── Registro diario ───────────────────────────────────────────────────

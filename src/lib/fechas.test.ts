@@ -6,6 +6,7 @@ import {
   fechaLarga,
   finDeMes,
   hoyEnColombia,
+  inicioCargaInicial,
   mesAnterior,
   mesesRecientes,
   rangoDePeriodo,
@@ -98,6 +99,24 @@ describe("meses recientes", () => {
   });
   it("el mes anterior de enero es diciembre", () => {
     expect(mesAnterior("2027-01-20")).toEqual({ anio: 2026, mes: 12 });
+  });
+});
+
+describe("inicioCargaInicial", () => {
+  it("carga desde el día 1 de hace 5 meses (6 meses con el actual)", () => {
+    expect(inicioCargaInicial("2026-11-29")).toBe("2026-06-01");
+    expect(inicioCargaInicial("2027-02-10")).toBe("2026-09-01");
+  });
+  it("cubre todos los períodos del selector salvo el histórico", () => {
+    for (const hoy of ["2026-11-29", "2026-03-01", "2027-01-15", "2026-12-31"]) {
+      const inicio = inicioCargaInicial(hoy);
+      for (const p of ["quincena", "quincena-anterior", "mes", "mes-anterior", "90-dias"] as const) {
+        expect(rangoDePeriodo(p, hoy).desde >= inicio).toBe(true);
+      }
+      // Los 6 meses de la pantalla de margen también quedan dentro.
+      const masViejo = mesesRecientes(hoy)[5];
+      expect(`${masViejo.anio}-${String(masViejo.mes).padStart(2, "0")}-01` >= inicio).toBe(true);
+    }
   });
 });
 

@@ -2,9 +2,9 @@ import "server-only";
 import { connection } from "next/server";
 import { db } from "./db";
 import * as mapa from "./mapeo";
-import { hoyEnColombia } from "@/lib/fechas";
+import { hoyEnColombia, inicioCargaInicial } from "@/lib/fechas";
 import { puedeConsultar, puedeGestionarUsuarios } from "@/lib/permisos";
-import type { DatosApp, Empresa, UsuarioSesion } from "@/lib/types";
+import type { DatosApp, Despacho, Empresa, ProduccionTurno, UsuarioSesion } from "@/lib/types";
 
 const EMPRESA_VACIA: Empresa = {
   razonSocial: "Empresa sin configurar",
@@ -31,6 +31,9 @@ export async function cargarEmpresa(): Promise<Empresa> {
  */
 export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
   const hoy = hoyEnColombia();
+  // Producción y despachos: solo los últimos meses. Es lo que más crece (un registro por turno y mina);
+  // el histórico anterior se pide con la acción cargarHistorico cuando alguien lo consulta.
+  const desde = inicioCargaInicial(hoy);
   const [empresa, titulos, minas] = await Promise.all([
     cargarEmpresa(),
     db.titulo.findMany({ where: { activo: true }, orderBy: { codigo: "asc" } }),
@@ -39,6 +42,7 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
 
   const base: DatosApp = {
     hoy,
+    cargadoDesde: desde,
     empresa,
     titulos: titulos.map(mapa.aTitulo),
     minas: minas.map(mapa.aMina),
@@ -63,15 +67,19 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
   const [trabajadores, produccion, despachos, regalias, metas, nominas, ajustes, requerimientos, precios, historial, usuarios] =
     await Promise.all([
       db.trabajador.findMany({ orderBy: { nombre: "asc" } }),
-      db.produccionTurno.findMany(),
-      db.despacho.findMany(),
+      db.produccionTurno.findMany({ where: { fecha: { gte: desde } } }),
+      db.despacho.findMany({ where: { fecha: { gte: desde } } }),
       db.regalia.findMany(),
       db.metaProduccion.findMany(),
       db.nominaMes.findMany(),
       db.ajusteMargen.findMany(),
       db.requerimientoANM.findMany({ orderBy: { fecha: "desc" } }),
       db.precioBaseRegalia.findMany({ orderBy: [{ anio: "asc" }, { trimestre: "asc" }] }),
-      db.cambioRegistro.findMany(),
+      // Cada cambio de producción o despacho se anota el día del registro o después, así que basta con los
+      // cambios desde `desde`. Regalías y nóminas se cargan completas, con todo su historial.
+      db.cambioRegistro.findMany({
+        where: { OR: [{ fecha: { gte: desde } }, { entidad: { in: ["REGALIA", "NOMINA"] } }] },
+      }),
       puedeGestionarUsuarios(usuario.rol) ? db.usuario.findMany({ orderBy: { creado: "asc" } }) : Promise.resolve([]),
     ]);
 
@@ -88,5 +96,26 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
     requerimientos: requerimientos.map(mapa.aRequerimiento),
     preciosBase: precios.map(mapa.aPrecioBase),
     usuarios: usuarios.map(mapa.aUsuario),
+  };
+}
+
+export interface Historico {
+  produccion: ProduccionTurno[];
+  despachos: Despacho[];
+}
+
+/** Producción y despachos anteriores a `antesDe` (lo que no trae la carga inicial), con su historial de cambios. */
+export async function cargarHistoricoAntesDe(antesDe: string): Promise<Historico> {
+  const [produccion, despachos] = await Promise.all([
+    db.produccionTurno.findMany({ where: { fecha: { lt: antesDe } } }),
+    db.despacho.findMany({ where: { fecha: { lt: antesDe } } }),
+  ]);
+  // Todo el historial de producción y despachos: el anterior a `antesDe` y también las correcciones recientes
+  // de registros viejos (un turno de hace meses corregido hoy). Cada registro toma solo los suyos.
+  const historial = await db.cambioRegistro.findMany({ where: { entidad: { in: ["PRODUCCION", "DESPACHO"] } } });
+  const h = mapa.agruparHistorial(historial);
+  return {
+    produccion: produccion.map((p) => mapa.aProduccion(p, h)),
+    despachos: despachos.map((d) => mapa.aDespacho(d, h)),
   };
 }

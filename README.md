@@ -104,7 +104,7 @@ Next.js 16 (App Router, Cache Components, Server Actions), React 19, TypeScript,
 1. Exportar a Excel y PDF (los botones avisan que viene en la próxima versión).
 2. Subir y abrir soportes en PDF (regalías) y leer nóminas en Excel (hoy se lee CSV).
 3. Cambio de contraseña por el propio usuario y recuperación por correo.
-4. Paginar los datos por mina y período cuando crezca el histórico (hoy se carga todo al entrar).
+4. ~~Paginar los datos por período~~ Hecho: al entrar se cargan los últimos 6 meses de producción y despachos (`inicioCargaInicial` en `src/lib/fechas.ts`); el histórico anterior se pide al servidor solo cuando alguien elige "Todo el histórico" (acción `cargarHistorico`). Regalías, nóminas y ajustes se cargan completos porque son pocos registros al mes.
 
 ## Fase 2
 

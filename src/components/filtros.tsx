@@ -1,12 +1,18 @@
 "use client";
 
+import { useEffect } from "react";
 import { Select } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
 import { PERIODOS, fechaCorta, rangoDePeriodo, type Periodo } from "@/lib/fechas";
 
 export function SelectorPeriodo({ valor, onChange }: { valor: Periodo; onChange: (p: Periodo) => void }) {
-  const { hoy } = useDatos();
+  const { hoy, cargadoDesde, cargarHistorico, cargandoHistorico } = useDatos();
   const r = rangoDePeriodo(valor, hoy);
+  // Un período que empieza antes de lo cargado al entrar trae el histórico del servidor.
+  const faltaHistorico = r.desde < cargadoDesde;
+  useEffect(() => {
+    if (faltaHistorico) void cargarHistorico();
+  }, [faltaHistorico, cargarHistorico]);
   return (
     <div className="flex flex-col gap-1">
       <Select aria-label="Período" value={valor} onChange={(e) => onChange(e.target.value as Periodo)} className="sm:w-48">
@@ -17,7 +23,11 @@ export function SelectorPeriodo({ valor, onChange }: { valor: Periodo; onChange:
         ))}
       </Select>
       <span className="text-xs text-tinta-suave tabular-nums">
-        {valor === "todo" ? "Desde el primer registro" : `${fechaCorta(r.desde)} – ${fechaCorta(r.hasta)}`}
+        {cargandoHistorico
+          ? "Cargando el histórico…"
+          : valor === "todo"
+            ? "Desde el primer registro"
+            : `${fechaCorta(r.desde)} – ${fechaCorta(r.hasta)}`}
       </span>
     </div>
   );

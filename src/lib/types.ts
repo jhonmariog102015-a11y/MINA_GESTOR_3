@@ -203,6 +203,11 @@ export type UsuarioSesion = Pick<Usuario, "id" | "nombre" | "email" | "rol" | "c
 export interface DatosApp {
   /** Fecha de hoy en Colombia (YYYY-MM-DD) según el servidor. */
   hoy: string;
+  /**
+   * Primera fecha de producción y despachos cargada. Al entrar se cargan solo los últimos meses;
+   * el histórico anterior se pide al servidor cuando alguien elige un período más largo.
+   */
+  cargadoDesde: string;
   empresa: Empresa;
   titulos: Titulo[];
   minas: Mina[];

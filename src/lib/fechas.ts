@@ -113,7 +113,7 @@ export function rangoDePeriodo(periodo: Periodo, hoy: string): Rango {
     case "90-dias":
       return { desde: sumarDias(hoy, -89), hasta: hoy };
     case "todo":
-      return { desde: "2000-01-01", hasta: hoy };
+      return { desde: INICIO_HISTORICO, hasta: hoy };
   }
 }
 
@@ -149,6 +149,18 @@ export function mesesRecientes(hoy: string, n = 6): AnioMes[] {
     const total = a * 12 + (m - 1) - i;
     return { anio: Math.floor(total / 12), mes: (total % 12) + 1 };
   });
+}
+
+/** Primera fecha del histórico completo ("Todo el histórico"). */
+export const INICIO_HISTORICO = "2000-01-01";
+
+/** Meses de producción y despachos que se cargan al entrar (incluido el actual): cubren todos los períodos salvo el histórico. */
+export const MESES_CARGA_INICIAL = 6;
+
+/** Día 1 del mes más antiguo de la carga inicial. */
+export function inicioCargaInicial(hoy: string, meses = MESES_CARGA_INICIAL): string {
+  const { anio, mes } = mesesRecientes(hoy, meses)[meses - 1];
+  return `${anio}-${String(mes).padStart(2, "0")}-01`;
 }
 
 /** El mes anterior al de `hoy`: el último mes cerrado. */

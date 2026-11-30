@@ -119,5 +119,5 @@ Para probar MySQL en este PC sin tocar nada instalado: crear una base vacía en 
 ## Pendiente
 
 1. Leer nóminas en Excel (hoy se lee CSV; con un Excel se usan los salarios de referencia).
-2. Recuperar la contraseña por correo y avisos de la ANM por correo o WhatsApp: necesitan un servicio de envío (por ejemplo, el correo del hosting).
+2. Recuperar la contraseña por correo: necesita un servicio de envío (por ejemplo, el correo del hosting). Mientras tanto, el administrador la restablece desde Usuarios.
 3. Abrir la página sin señal (hoy solo se guardan sin señal los registros hechos con la página ya abierta).

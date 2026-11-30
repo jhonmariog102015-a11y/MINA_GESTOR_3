@@ -1,9 +1,10 @@
 // Reglas de negocio puras (sin UI ni base de datos) para que sean fáciles de probar.
 
-import { diasEntre, diasHabilesDelMes, enRango, finDeMes, rangoDePeriodo, type Rango } from "@/lib/fechas";
+import { diaSemana, diasEntre, diasHabilesDelMes, enRango, finDeMes, rangoDePeriodo, sumarDias, type Rango } from "@/lib/fechas";
 import type {
   AjusteMargen,
   Despacho,
+  EstadoMina,
   EstadoTrabajador,
   MetaProduccion,
   PeriodoMeta,
@@ -238,6 +239,27 @@ export function valorRegalia(toneladas: number, precioBase: number | null, tasa:
 
 export function trimestreDeMes(mes: number): 1 | 2 | 3 | 4 {
   return Math.ceil(mes / 3) as 1 | 2 | 3 | 4;
+}
+
+// ── Registro diario pendiente ─────────────────────────────────────────
+
+/** Estados de mina en los que se espera producción todos los días hábiles. */
+export const ESTADOS_CON_PRODUCCION: EstadoMina[] = ["ACTIVA", "PROYECTO"];
+
+/** Minas que deberían registrar producción y no tienen ningún turno en esa fecha. */
+export function minasSinRegistro<M extends { id: string; estado: EstadoMina }>(
+  minas: M[],
+  produccion: Pick<ProduccionTurno, "minaId" | "fecha">[],
+  fecha: string,
+): M[] {
+  const conRegistro = new Set(produccion.filter((p) => p.fecha === fecha).map((p) => p.minaId));
+  return minas.filter((m) => ESTADOS_CON_PRODUCCION.includes(m.estado) && !conRegistro.has(m.id));
+}
+
+/** Último día hábil antes de `hoy` (las minas no registran los domingos: el lunes mira el sábado). */
+export function diaHabilAnterior(hoy: string): string {
+  const ayer = sumarDias(hoy, -1);
+  return diaSemana(ayer) === 0 ? sumarDias(hoy, -2) : ayer;
 }
 
 // ── Plazos de requerimientos ──────────────────────────────────────────

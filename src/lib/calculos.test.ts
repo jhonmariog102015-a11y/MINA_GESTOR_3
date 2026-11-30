@@ -3,7 +3,9 @@ import {
   avanceMeta,
   calcularMargen,
   conteoPorEstado,
+  diaHabilAnterior,
   metaMensualEquivalente,
+  minasSinRegistro,
   nominaActiva,
   personalEfectivo,
   rendimientoPorHombre,
@@ -226,6 +228,34 @@ describe("regalías", () => {
 
   it("cada mes cae en su trimestre", () => {
     expect([1, 3, 4, 6, 7, 9, 10, 12].map(trimestreDeMes)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+  });
+});
+
+// ── Registro pendiente ────────────────────────────────────────────────
+
+describe("minasSinRegistro", () => {
+  const minas = [
+    { id: "a", estado: "ACTIVA" as const },
+    { id: "b", estado: "ACTIVA" as const },
+    { id: "p", estado: "PROYECTO" as const },
+    { id: "s", estado: "SUSPENDIDA" as const },
+    { id: "d", estado: "DEPOSITO" as const },
+  ];
+  it("lista las minas activas o en proyecto sin ningún turno ese día", () => {
+    const prod = [turno("2026-11-30", 5, 0, 2.5, "a"), turno("2026-11-29", 5, 0, 2.5, "b")];
+    expect(minasSinRegistro(minas, prod, "2026-11-30").map((m) => m.id)).toEqual(["b", "p"]);
+  });
+  it("no exige registro a minas suspendidas ni depósitos", () => {
+    expect(minasSinRegistro(minas, [], "2026-11-30").map((m) => m.id)).toEqual(["a", "b", "p"]);
+  });
+});
+
+describe("diaHabilAnterior", () => {
+  it("es ayer entre semana", () => {
+    expect(diaHabilAnterior("2026-11-26")).toBe("2026-11-25"); // jueves → miércoles
+  });
+  it("el lunes mira el sábado (el domingo no se registra)", () => {
+    expect(diaHabilAnterior("2026-11-30")).toBe("2026-11-28"); // lunes → sábado
   });
 });
 

@@ -20,9 +20,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [cambiarClave, setCambiarClave] = useState(false);
 
   return (
-    <div className="min-h-dvh lg:pl-64">
+    <div className="min-h-dvh lg:pl-64 print:pl-0">
       {/* Riel lateral (escritorio) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-riel text-stone-100 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-riel text-stone-100 lg:flex print:hidden">
         <Marca />
         <nav aria-label="Principal" className="flex flex-1 flex-col gap-1 px-3 py-4">
           {items.map((n) => {
@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Barra superior */}
-      <header className="sticky top-0 z-20 border-b border-linea bg-panel/90 backdrop-blur pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-20 border-b border-linea bg-panel/90 backdrop-blur pt-[env(safe-area-inset-top)] print:hidden">
         <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
           <div className="lg:hidden">
             <Marca compacta />
@@ -108,7 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Barra inferior (celular) */}
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
       >
         <ul className="flex">
           {items.filter((n) => !n.soloEscritorio).map((n) => {

@@ -64,6 +64,33 @@ a,
   }
 }
 
+/* Impresión y "Guardar como PDF": solo el contenido, sin menú, barra superior ni botones. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+  body {
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  /* Las tablas se imprimen completas, sin la barra de desplazamiento. */
+  main [role="region"] {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  tr,
+  img,
+  svg {
+    break-inside: avoid;
+  }
+}
+
 dialog::backdrop {
   background: rgb(28 25 23 / 0.45);
 }

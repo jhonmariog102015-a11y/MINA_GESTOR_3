@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { CheckCircle2, Minus, Plus } from "lucide-react";
+import { CheckCircle2, Minus, Plus, WifiOff } from "lucide-react";
+import { describirPendiente } from "@/lib/datos/pendientes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Segmented, Select, Textarea } from "@/components/ui/fields";
@@ -29,7 +30,8 @@ export function RegistroView() {
   const esAcopio = usuario.rol === "OPERADOR" && !usuario.minaId;
   const tipos: Tipo[] = esAcopio ? ["despacho"] : ["produccion", "despacho"];
   const [tipo, setTipo] = useState<Tipo>(tipos[0]);
-  const [enviado, setEnviado] = useState<string | null>(null);
+  const [enviado, setEnviado] = useState<{ texto: string; pendiente: boolean } | null>(null);
+  const alEnviar = (texto: string, pendiente: boolean) => setEnviado({ texto, pendiente });
 
   // Producción: no en depósitos ni minas suspendidas. Despachos: cualquier mina salvo depósitos.
   const propias = (m: Mina) => usuario.rol !== "OPERADOR" || !usuario.minaId || m.id === usuario.minaId;
@@ -63,31 +65,75 @@ export function RegistroView() {
             ]}
           />
         )}
+        <Pendientes />
         <div className="mt-5">
           {enviado ? (
             <Card className="p-8 text-center">
-              <CheckCircle2 className="mx-auto size-10 text-emerald-600" aria-hidden />
-              <h2 className="mt-3 font-display text-lg font-bold">Registro guardado</h2>
-              <p className="mt-1 text-sm text-tinta-suave">{enviado}</p>
-              <p className="mt-3 text-xs text-tinta-suave">Ya aparece en el tablero y en la página de la mina.</p>
+              {enviado.pendiente ? (
+                <WifiOff className="mx-auto size-10 text-amber-600" aria-hidden />
+              ) : (
+                <CheckCircle2 className="mx-auto size-10 text-emerald-600" aria-hidden />
+              )}
+              <h2 className="mt-3 font-display text-lg font-bold">{enviado.pendiente ? "Guardado en el celular" : "Registro guardado"}</h2>
+              <p className="mt-1 text-sm text-tinta-suave">{enviado.texto}</p>
+              <p className="mt-3 text-xs text-tinta-suave">
+                {enviado.pendiente
+                  ? "No hay señal. Se enviará solo cuando vuelva la conexión; no cierre sesión mientras tanto."
+                  : "Ya aparece en el tablero y en la página de la mina."}
+              </p>
               <Button className="mt-5" onClick={() => setEnviado(null)}>
                 Hacer otro registro
               </Button>
             </Card>
           ) : tipo === "produccion" ? (
             minasProduccion.length ? (
-              <FormProduccion minas={minasProduccion} onEnviado={setEnviado} />
+              <FormProduccion minas={minasProduccion} onEnviado={alEnviar} />
             ) : (
               <SinMinas texto="Su mina no tiene producción habilitada (está suspendida o es un depósito)." />
             )
           ) : minasDespacho.length ? (
-            <FormDespacho minas={minasDespacho} onEnviado={setEnviado} />
+            <FormDespacho minas={minasDespacho} onEnviado={alEnviar} />
           ) : (
             <SinMinas texto="No hay minas disponibles para registrar despachos." />
           )}
         </div>
       </div>
     </Restringido>
+  );
+}
+
+/** Aviso de registros guardados en el celular que aún no se han enviado. */
+function Pendientes() {
+  const { pendientes, enviarPendientes } = useDatos();
+  const [enviando, setEnviando] = useState(false);
+  if (pendientes.length === 0) return null;
+  return (
+    <Card className="mt-4 border-amber-300 bg-amber-50 p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex items-center gap-2 font-medium text-amber-900">
+          <WifiOff className="size-4" aria-hidden />
+          {pendientes.length === 1 ? "1 registro guardado en el celular, sin enviar" : `${pendientes.length} registros guardados en el celular, sin enviar`}
+        </p>
+        <Button
+          variante="secundario"
+          tamano="sm"
+          disabled={enviando}
+          onClick={async () => {
+            setEnviando(true);
+            await enviarPendientes();
+            setEnviando(false);
+          }}
+        >
+          {enviando ? "Enviando…" : "Enviar ahora"}
+        </Button>
+      </div>
+      <ul className="mt-2 grid gap-1 text-amber-900/80">
+        {pendientes.map((p) => (
+          <li key={p.id}>{describirPendiente(p)}</li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-amber-900/70">Se envían solos cuando vuelve la señal. No cierre sesión ni borre los datos del navegador.</p>
+    </Card>
   );
 }
 
@@ -137,39 +183,53 @@ function CampoFecha({ valor, onChange }: { valor: string; onChange: (v: string) 
 type Turno = "1" | "2" | "3";
 const TURNOS: Turno[] = ["1", "2", "3"];
 
-/** Turnos ya registrados de una mina en una fecha, ordenados. */
-function turnosDelDia(produccion: ProduccionTurno[], minaId: string, fecha: string) {
+/** Un turno ya registrado, o guardado en el celular esperando señal (pendiente). */
+type TurnoHecho = Pick<ProduccionTurno, "id" | "minaId" | "fecha" | "turno" | "cochesCarbon" | "cochesPena" | "capacidadCocheTon"> & {
+  pendiente?: boolean;
+};
+
+/** Turnos registrados (y los guardados sin señal) de una mina en una fecha, ordenados. */
+function turnosDelDia(produccion: TurnoHecho[], minaId: string, fecha: string) {
   return produccion.filter((p) => p.minaId === minaId && p.fecha === fecha).sort((a, b) => a.turno - b.turno);
 }
 
 /** El primer turno sin registrar (o el 1 si ya están todos). */
-function siguienteTurno(registrados: ProduccionTurno[]): Turno {
+function siguienteTurno(registrados: TurnoHecho[]): Turno {
   return TURNOS.find((t) => !registrados.some((p) => String(p.turno) === t)) ?? "1";
 }
 
-function FormProduccion({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: string) => void }) {
+function FormProduccion({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: string, pendiente: boolean) => void }) {
   const datos = useDatos();
+  // Lo registrado más lo guardado en el celular sin señal: ambos cuentan para proponer el turno siguiente.
+  const hechos: TurnoHecho[] = [
+    ...datos.produccion,
+    ...datos.pendientes.flatMap((p) =>
+      p.tipo === "produccion"
+        ? [{ ...p.entrada, id: p.id, capacidadCocheTon: minas.find((m) => m.id === p.entrada.minaId)?.capacidadCocheTon ?? 0, pendiente: true }]
+        : [],
+    ),
+  ];
   const [minaId, setMinaIdBase] = useState(minas[0].id);
   const [fecha, setFechaBase] = useState(datos.hoy);
   // Propone el primer turno que falta: después de guardar el turno 1, el formulario abre en el turno 2.
-  const [turno, setTurno] = useState<Turno>(() => siguienteTurno(turnosDelDia(datos.produccion, minas[0].id, datos.hoy)));
+  const [turno, setTurno] = useState<Turno>(() => siguienteTurno(turnosDelDia(hechos, minas[0].id, datos.hoy)));
   const [carbon, setCarbon] = useState(0);
   const [pena, setPena] = useState(0);
   const [observaciones, setObservaciones] = useState("");
   const [guardando, setGuardando] = useState(false);
   const mina = minas.find((m) => m.id === minaId) ?? minas[0];
-  const registrados = turnosDelDia(datos.produccion, mina.id, fecha);
+  const registrados = turnosDelDia(hechos, mina.id, fecha);
   const yaRegistrado = registrados.some((p) => String(p.turno) === turno);
   const completo = registrados.length >= TURNOS.length;
 
   // Al cambiar de mina o de fecha se vuelve a proponer el turno que falta.
   const setMinaId = (id: string) => {
     setMinaIdBase(id);
-    setTurno(siguienteTurno(turnosDelDia(datos.produccion, id, fecha)));
+    setTurno(siguienteTurno(turnosDelDia(hechos, id, fecha)));
   };
   const setFecha = (f: string) => {
     setFechaBase(f);
-    setTurno(siguienteTurno(turnosDelDia(datos.produccion, mina.id, f)));
+    setTurno(siguienteTurno(turnosDelDia(hechos, mina.id, f)));
   };
 
   return (
@@ -179,18 +239,22 @@ function FormProduccion({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: 
         onSubmit={async (e) => {
           e.preventDefault();
           setGuardando(true);
-          const ok = await datos.registrarProduccion({
-            minaId: mina.id,
-            fecha,
-            turno: Number(turno) as 1 | 2 | 3,
-            cochesCarbon: carbon,
-            cochesPena: pena,
-            observaciones: observaciones.trim() || undefined,
+          const resultado = await datos.registrarOGuardar({
+            tipo: "produccion",
+            entrada: {
+              minaId: mina.id,
+              fecha,
+              turno: Number(turno) as 1 | 2 | 3,
+              cochesCarbon: carbon,
+              cochesPena: pena,
+              observaciones: observaciones.trim() || undefined,
+            },
           });
           setGuardando(false);
-          if (ok) {
+          if (resultado !== "error") {
             onEnviado(
               `${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: ${carbon} coches de carbón (${fmtUno(toneladas(carbon, mina.capacidadCocheTon))} t) y ${pena} de peña.`,
+              resultado === "pendiente",
             );
           }
         }}
@@ -247,7 +311,7 @@ function TurnosRegistrados({
   fecha,
   completo,
 }: {
-  registrados: ProduccionTurno[];
+  registrados: TurnoHecho[];
   capacidad: number;
   fecha: string;
   completo: boolean;
@@ -267,7 +331,10 @@ function TurnosRegistrados({
       <ul className="mt-1.5 grid gap-1 text-tinta-suave">
         {registrados.map((p) => (
           <li key={p.id} className="flex justify-between gap-2 tabular-nums">
-            <span>Turno {p.turno}</span>
+            <span>
+              Turno {p.turno}
+              {p.pendiente && <span className="ml-1 text-amber-700">(sin enviar)</span>}
+            </span>
             <span>
               {p.cochesCarbon} coches de carbón ({fmtUno(toneladas(p.cochesCarbon, p.capacidadCocheTon))} t) · {p.cochesPena} de peña
             </span>
@@ -284,7 +351,7 @@ function TurnosRegistrados({
   );
 }
 
-function FormDespacho({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: string) => void }) {
+function FormDespacho({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: string, pendiente: boolean) => void }) {
   const datos = useDatos();
   const [minaId, setMinaId] = useState(minas[0].id);
   const [fecha, setFecha] = useState(datos.hoy);
@@ -303,17 +370,23 @@ function FormDespacho({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: st
         onSubmit={async (e) => {
           e.preventDefault();
           setGuardando(true);
-          const ok = await datos.registrarDespacho({
-            minaId: mina.id,
-            fecha,
-            viajes,
-            toneladas: Number(ton),
-            cenizasPct: Number(cenizas),
-            destino: destino.trim(),
+          const resultado = await datos.registrarOGuardar({
+            tipo: "despacho",
+            entrada: {
+              minaId: mina.id,
+              fecha,
+              viajes,
+              toneladas: Number(ton),
+              cenizasPct: Number(cenizas),
+              destino: destino.trim(),
+            },
           });
           setGuardando(false);
-          if (ok) {
-            onEnviado(`Despacho de ${mina.nombre} del ${fechaLarga(fecha)}: ${viajes} ${viajes === 1 ? "viaje" : "viajes"}, ${fmtUno(Number(ton))} t, cenizas ${fmtUno(Number(cenizas))} %.`);
+          if (resultado !== "error") {
+            onEnviado(
+              `Despacho de ${mina.nombre} del ${fechaLarga(fecha)}: ${viajes} ${viajes === 1 ? "viaje" : "viajes"}, ${fmtUno(Number(ton))} t, cenizas ${fmtUno(Number(cenizas))} %.`,
+              resultado === "pendiente",
+            );
           }
         }}
       >

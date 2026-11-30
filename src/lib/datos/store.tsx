@@ -3,10 +3,22 @@
 // Datos de la aplicación en el navegador. Llegan del servidor al iniciar sesión y cada cambio se guarda
 // con una acción del servidor: solo si se guardó, se actualiza la pantalla con lo que devolvió la base.
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useAviso } from "@/components/ui/toast";
 import { INICIO_HISTORICO } from "@/lib/fechas";
+import { useSesion } from "@/lib/datos/sesion";
+import {
+  describirPendiente,
+  guardarPendientes,
+  interpretarPendientes,
+  leerPendientes,
+  leerPendientesCrudo,
+  nuevoPendiente,
+  suscribirPendientes,
+  type NuevoRegistro,
+  type Pendiente,
+} from "@/lib/datos/pendientes";
 // Dentro de DatosProvider el nombre `acciones` lo ocupan las acciones del navegador; ahí se usa `servidor`.
 import * as acciones from "@/server/acciones";
 import * as servidor from "@/server/acciones";
@@ -22,7 +34,7 @@ import type {
   EntradaTrabajador,
   EntradaUsuario,
 } from "@/lib/entradas";
-import type { DatosApp, Empresa, EstadoRequerimiento, EstadoTrabajador, MetaProduccion } from "@/lib/types";
+import type { DatosApp, Despacho, Empresa, EstadoRequerimiento, EstadoTrabajador, MetaProduccion, ProduccionTurno } from "@/lib/types";
 
 /** Reemplaza (o agrega) un elemento de una lista por su clave. */
 function reemplazar<T>(lista: T[], nuevo: T, clave: (x: T) => string): T[] {
@@ -98,7 +110,14 @@ interface Historico {
   cargandoHistorico: boolean;
 }
 
-const DatosContext = createContext<(DatosApp & Acciones & Historico) | null>(null);
+interface SinSenal {
+  /** Registros guardados en el celular que aún no llegan al servidor. */
+  pendientes: Pendiente[];
+  registrarOGuardar: (p: NuevoRegistro) => Promise<"enviado" | "pendiente" | "error">;
+  enviarPendientes: () => Promise<void>;
+}
+
+const DatosContext = createContext<(DatosApp & Acciones & Historico & SinSenal) | null>(null);
 
 export function DatosProvider({ inicial, children }: { inicial: DatosApp; children: React.ReactNode }) {
   const [datos, setDatos] = useState<DatosApp>(inicial);
@@ -147,10 +166,108 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     setCargandoHistorico(false);
   }, [datos.cargadoDesde, ejecutar]);
 
+  // ── Registros sin señal ──────────────────────────────────────────────
+  // Si al enviar un registro no hay conexión, se guarda en el celular y se envía solo al volver la señal.
+  const { usuario } = useSesion();
+  // La lista vive en el almacenamiento del navegador; en el servidor no hay pendientes.
+  const crudo = useSyncExternalStore(suscribirPendientes, () => leerPendientesCrudo(usuario.id), () => "");
+  const pendientes = useMemo(() => interpretarPendientes(crudo), [crudo]);
+  const enviando = useRef(false);
+
+  const actualizarPendientes = useCallback(
+    (cambiar: (lista: Pendiente[]) => Pendiente[]) => guardarPendientes(usuario.id, cambiar(leerPendientes(usuario.id))),
+    [usuario.id],
+  );
+
+  /** Envía un registro. "pendiente" = sin conexión, quedó guardado en el celular. */
+  const registrarOGuardar = useCallback(
+    async (p: NuevoRegistro): Promise<"enviado" | "pendiente" | "error"> => {
+      const sinSenal = typeof navigator !== "undefined" && !navigator.onLine;
+      let resultado: Resultado<ProduccionTurno | Despacho> | null = null;
+      if (!sinSenal) {
+        try {
+          resultado = p.tipo === "produccion" ? await servidor.registrarProduccion(p.entrada) : await servidor.registrarDespacho(p.entrada);
+        } catch {
+          resultado = null; // se cayó la conexión durante el envío
+        }
+      }
+      if (!resultado) {
+        actualizarPendientes((l) => [...l, nuevoPendiente(p)]);
+        return "pendiente";
+      }
+      if (!resultado.ok) {
+        avisar(resultado.error);
+        if (resultado.error.startsWith("Su sesión terminó")) router.push("/?sesion=expirada");
+        return "error";
+      }
+      const dato = resultado.dato;
+      setDatos((d) =>
+        p.tipo === "produccion"
+          ? { ...d, produccion: [...d.produccion, dato as ProduccionTurno] }
+          : { ...d, despachos: [...d.despachos, dato as Despacho] },
+      );
+      return "enviado";
+    },
+    [actualizarPendientes, avisar, router],
+  );
+
+  /** Intenta enviar lo guardado en el celular, en el orden en que se registró. */
+  const enviarPendientes = useCallback(async () => {
+    if (enviando.current || (typeof navigator !== "undefined" && !navigator.onLine)) return;
+    const lista = leerPendientes(usuario.id);
+    if (lista.length === 0) return;
+    enviando.current = true;
+    let enviados = 0;
+    try {
+      for (const p of lista) {
+        let r: Resultado<ProduccionTurno | Despacho>;
+        try {
+          r = p.tipo === "produccion" ? await servidor.registrarProduccion(p.entrada) : await servidor.registrarDespacho(p.entrada);
+        } catch {
+          break; // sigue sin conexión: se reintenta más tarde
+        }
+        if (!r.ok && r.error.startsWith("Su sesión terminó")) {
+          avisar("Hay registros guardados en el celular. Vuelva a iniciar sesión para enviarlos.");
+          break;
+        }
+        // Enviado, o rechazado por el servidor (por ejemplo, turno ya registrado): sale de la lista.
+        actualizarPendientes((l) => l.filter((x) => x.id !== p.id));
+        if (r.ok) {
+          enviados++;
+          const dato = r.dato;
+          setDatos((d) =>
+            p.tipo === "produccion"
+              ? { ...d, produccion: [...d.produccion, dato as ProduccionTurno] }
+              : { ...d, despachos: [...d.despachos, dato as Despacho] },
+          );
+        } else {
+          avisar(`No se pudo enviar un registro guardado (${describirPendiente(p)}): ${r.error}`);
+        }
+      }
+    } finally {
+      enviando.current = false;
+    }
+    if (enviados > 0) avisar(enviados === 1 ? "Se envió 1 registro que estaba guardado en el celular." : `Se enviaron ${enviados} registros que estaban guardados en el celular.`);
+  }, [usuario.id, actualizarPendientes, avisar]);
+
+  useEffect(() => {
+    void enviarPendientes();
+    const alVolver = () => void enviarPendientes();
+    window.addEventListener("online", alVolver);
+    // Por si el celular no avisa que volvió la señal: se reintenta cada minuto mientras haya pendientes.
+    const reintento = window.setInterval(() => {
+      if (leerPendientes(usuario.id).length > 0) void enviarPendientes();
+    }, 60_000);
+    return () => {
+      window.removeEventListener("online", alVolver);
+      window.clearInterval(reintento);
+    };
+  }, [usuario.id, enviarPendientes]);
+
   const acciones = useMemo(() => crearAcciones(ejecutar), [ejecutar]);
   const valor = useMemo(
-    () => ({ ...datos, ...acciones, cargarHistorico, cargandoHistorico }),
-    [datos, acciones, cargarHistorico, cargandoHistorico],
+    () => ({ ...datos, ...acciones, cargarHistorico, cargandoHistorico, pendientes, registrarOGuardar, enviarPendientes }),
+    [datos, acciones, cargarHistorico, cargandoHistorico, pendientes, registrarOGuardar, enviarPendientes],
   );
   return <DatosContext.Provider value={valor}>{children}</DatosContext.Provider>;
 }

@@ -31,6 +31,7 @@ const TEXTOS_LARGOS = [
   ["RequerimientoANM", "fuente", "Text"],
   ["PrecioBaseRegalia", "fuente", "Text"],
   ["Actividad", "detalle", "Text"],
+  ["SoporteRegalia", "nombre", "Text"],
 ];
 
 let esquema = readFileSync(RUTA, "utf8").replace(/^﻿/, "");

@@ -69,7 +69,7 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
     return base;
   }
 
-  const [trabajadores, produccion, despachos, regalias, metas, nominas, ajustes, requerimientos, precios, historial, usuarios] =
+  const [trabajadores, produccion, despachos, regalias, metas, nominas, ajustes, requerimientos, precios, soportes, historial, usuarios] =
     await Promise.all([
       db.trabajador.findMany({ orderBy: { nombre: "asc" } }),
       db.produccionTurno.findMany({ where: { fecha: { gte: desde } } }),
@@ -82,6 +82,8 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
       db.precioBaseRegalia.findMany({ orderBy: [{ anio: "asc" }, { trimestre: "asc" }] }),
       // Cada cambio de producción o despacho se anota el día del registro o después, así que basta con los
       // cambios desde `desde`. Regalías y nóminas se cargan completas, con todo su historial.
+      // Solo el nombre de los soportes en PDF; el archivo se descarga aparte cuando alguien lo abre.
+      db.soporteRegalia.findMany({ select: { regaliaId: true, nombre: true } }),
       db.cambioRegistro.findMany({
         where: { OR: [{ fecha: { gte: desde } }, { entidad: { in: ["REGALIA", "NOMINA"] } }] },
       }),
@@ -89,12 +91,14 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
     ]);
 
   const h = mapa.agruparHistorial(historial);
+  const nombreSoporte = new Map(soportes.map((s) => [s.regaliaId, s.nombre]));
   return {
     ...base,
     trabajadores: trabajadores.map(mapa.aTrabajador),
     produccion: produccion.map((p) => mapa.aProduccion(p, h)),
     despachos: despachos.map((d) => mapa.aDespacho(d, h)),
-    regalias: regalias.map((r) => mapa.aRegalia(r, h)),
+    // "soporte" es el nombre del PDF guardado; los nombres de ejemplo sin archivo no se muestran.
+    regalias: regalias.map((r) => ({ ...mapa.aRegalia(r, h), soporte: nombreSoporte.get(r.id) })),
     metas: metas.map(mapa.aMeta),
     nominas: nominas.map((n) => mapa.aNomina(n, h)),
     ajustes: ajustes.map((a) => ({ id: a.id, minaId: a.minaId, anio: a.anio, mes: a.mes, concepto: a.concepto, valor: a.valor })),

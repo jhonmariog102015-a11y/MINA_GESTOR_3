@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { FileText, Pencil, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,64 @@ import { trimestreDeMes, valorRegalia } from "@/lib/calculos";
 import { TASA_REGALIA_CARBON } from "@/lib/regalias";
 import { puedeCorregir, puedeEditar } from "@/lib/permisos";
 import type { Mina, Regalia } from "@/lib/types";
+
+const MAX_PDF_MB = 5;
+
+/** Ver (descargar) el PDF de soporte de una regalía, o subirlo / reemplazarlo si el usuario puede. */
+function SoporteCelda({ regalia, puedeSubir }: { regalia: Regalia; puedeSubir: boolean }) {
+  const datos = useDatos();
+  const avisar = useAviso();
+  const entrada = useRef<HTMLInputElement>(null);
+  const [subiendo, setSubiendo] = useState(false);
+
+  async function subir(archivo: File | undefined) {
+    if (!archivo) return;
+    if (archivo.size > MAX_PDF_MB * 1024 * 1024) {
+      avisar(`El PDF pesa demasiado (máximo ${MAX_PDF_MB} MB).`);
+      return;
+    }
+    const formulario = new FormData();
+    formulario.set("archivo", archivo);
+    setSubiendo(true);
+    const ok = await datos.subirSoporteRegalia(regalia.id, formulario);
+    setSubiendo(false);
+    if (entrada.current) entrada.current.value = "";
+    if (ok) avisar(`Soporte de ${nombreMes(regalia.mes)} guardado.`);
+  }
+
+  return (
+    <span className="inline-flex items-center gap-3">
+      {regalia.soporte ? (
+        <a
+          href={`/soportes/regalias/${regalia.id}`}
+          download
+          title={regalia.soporte}
+          className="inline-flex items-center gap-1.5 text-marca-fuerte hover:underline"
+        >
+          <FileText className="size-4" aria-hidden /> Ver soporte
+        </a>
+      ) : (
+        !puedeSubir && <span className="text-tinta-suave">Sin soporte</span>
+      )}
+      {puedeSubir && (
+        <>
+          <input
+            ref={entrada}
+            type="file"
+            accept="application/pdf,.pdf"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            onChange={(e) => subir(e.target.files?.[0])}
+          />
+          <Button variante={regalia.soporte ? "fantasma" : "secundario"} tamano="sm" disabled={subiendo} onClick={() => entrada.current?.click()}>
+            <Upload className="size-3.5" aria-hidden /> {subiendo ? "Subiendo…" : regalia.soporte ? "Reemplazar" : "Subir soporte"}
+          </Button>
+        </>
+      )}
+    </span>
+  );
+}
 
 export function TabRegalias({ mina }: { mina: Mina }) {
   const datos = useDatos();
@@ -81,21 +139,7 @@ export function TabRegalias({ mina }: { mina: Mina }) {
                       <RevisionBadge registro={r} titulo={`Regalías de ${nombreMes(r.mes)}`} />
                     </Td>
                     <Td>
-                      {r.soporte ? (
-                        <button
-                          type="button"
-                          onClick={() => avisar("Abrir los soportes estará disponible cuando se habilite la carga de documentos.")}
-                          className="inline-flex items-center gap-1.5 text-marca-fuerte hover:underline"
-                        >
-                          <FileText className="size-4" aria-hidden /> Ver soporte
-                        </button>
-                      ) : puedeEditar(rol) ? (
-                        <Button variante="secundario" tamano="sm" onClick={() => avisar("La carga de soportes en PDF estará disponible en la próxima versión.")}>
-                          <Upload className="size-3.5" aria-hidden /> Subir soporte
-                        </Button>
-                      ) : (
-                        <span className="text-tinta-suave">Sin soporte</span>
-                      )}
+                      <SoporteCelda regalia={r} puedeSubir={puedeEditar(rol)} />
                     </Td>
                     {editor && (
                       <Td>

@@ -196,10 +196,24 @@ model Regalia {
   toneladasDeclaradas Float
   /// DECLARADO | PENDIENTE
   estado              String
+  /// Nombre de referencia del radicado (datos de ejemplo). El archivo real está en SoporteRegalia.
   soporte             String?
   revision            Int     @default(1)
+  archivoSoporte      SoporteRegalia?
 
   @@unique([minaId, anio, mes])
+}
+
+/// Soporte en PDF de la declaración de regalías de un mes (uno por regalía; subir otro lo reemplaza).
+/// Se guarda en la base para no depender de carpetas del hosting y para que entre en las copias de seguridad.
+model SoporteRegalia {
+  regaliaId String   @id
+  regalia   Regalia  @relation(fields: [regaliaId], references: [id], onDelete: Cascade)
+  nombre    String
+  tamano    Int
+  datos     Bytes
+  subidoPor String
+  fecha     DateTime @default(now())
 }
 
 model NominaMes {

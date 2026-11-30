@@ -23,5 +23,6 @@ export const config = {
     "/usuarios/:path*",
     "/empresa/:path*",
     "/actividad/:path*",
+    "/soportes/:path*",
   ],
 };

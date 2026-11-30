@@ -289,6 +289,40 @@ export async function corregirRegalia(registroId: string, cambios: { toneladasDe
   }, { accion: "Corrigió regalía", detalle: async (r) => `${await nombreMina(r.minaId)}, ${r.mes}/${r.anio} (revisión ${r.revision}): ${r.historial.at(-1)?.descripcion ?? ""}` });
 }
 
+// ── Soportes de regalías ──────────────────────────────────────────────
+
+// (Un archivo "use server" solo puede exportar funciones: el límite queda privado; la interfaz repite 5 MB.)
+const MAX_SOPORTE_BYTES = 5 * 1024 * 1024;
+
+/** Sube (o reemplaza) el PDF que soporta la declaración de regalías de un mes. Devuelve el nombre del archivo. */
+export async function subirSoporteRegalia(
+  regaliaId: string,
+  formulario: FormData,
+): Promise<Resultado<{ regaliaId: string; nombre: string; minaId: string; periodo: string }>> {
+  return conPermiso(
+    puedeEditar,
+    async (u) => {
+      const id = z.string().min(1).parse(regaliaId);
+      const archivo = formulario.get("archivo");
+      if (!(archivo instanceof File) || archivo.size === 0) throw new ErrorDeAccion("Elija un archivo PDF.");
+      if (archivo.size > MAX_SOPORTE_BYTES) throw new ErrorDeAccion("El PDF pesa demasiado (máximo 5 MB).");
+      const datos = new Uint8Array(await archivo.arrayBuffer());
+      // Se revisa el contenido, no solo el nombre: todo PDF empieza por "%PDF-".
+      if (new TextDecoder().decode(datos.slice(0, 5)) !== "%PDF-") throw new ErrorDeAccion("El archivo no es un PDF.");
+      const regalia = await db.regalia.findUnique({ where: { id } });
+      if (!regalia) throw new ErrorDeAccion("La regalía ya no existe.");
+      const nombre = (archivo.name || "soporte.pdf").replace(/[\\/\r\n"]/g, "_").slice(0, 150);
+      await db.soporteRegalia.upsert({
+        where: { regaliaId: id },
+        create: { regaliaId: id, nombre, tamano: archivo.size, datos, subidoPor: u.nombre },
+        update: { nombre, tamano: archivo.size, datos, subidoPor: u.nombre, fecha: new Date() },
+      });
+      return { regaliaId: id, nombre, minaId: regalia.minaId, periodo: `${regalia.mes}/${regalia.anio}` };
+    },
+    { accion: "Subió un soporte de regalías", detalle: async (s) => `${await nombreMina(s.minaId)}, ${s.periodo}: ${s.nombre}` },
+  );
+}
+
 // ── Metas, nómina y margen ────────────────────────────────────────────
 
 export async function guardarMeta(entrada: EntradaMeta): Promise<Resultado<MetaProduccion>> {

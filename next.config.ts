@@ -31,6 +31,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  experimental: {
+    // Soportes de regalías en PDF de hasta 5 MB (más el sobrecosto del formulario).
+    serverActions: { bodySizeLimit: "6mb" },
+  },
   async headers() {
     return [{ source: "/(.*)", headers: cabecerasSeguridad }];
   },

@@ -47,6 +47,11 @@ function crearAcciones(
       ejecutar(() => acciones.corregirDespacho(id, cambios, motivo), (x, d) => ({ ...d, despachos: reemplazar(d.despachos, x, porId) })),
     corregirRegalia: (id: string, cambios: { toneladasDeclaradas: number }, motivo: string) =>
       ejecutar(() => acciones.corregirRegalia(id, cambios, motivo), (r, d) => ({ ...d, regalias: reemplazar(d.regalias, r, porId) })),
+    subirSoporteRegalia: (regaliaId: string, formulario: FormData) =>
+      ejecutar(() => acciones.subirSoporteRegalia(regaliaId, formulario), (s, d) => ({
+        ...d,
+        regalias: d.regalias.map((r) => (r.id === s.regaliaId ? { ...r, soporte: s.nombre } : r)),
+      })),
     guardarMeta: (meta: MetaProduccion) =>
       ejecutar(() => acciones.guardarMeta(meta), (m, d) => ({ ...d, metas: reemplazar(d.metas, m, (x) => x.minaId) })),
     subirNomina: (entrada: EntradaNomina) =>

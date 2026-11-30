@@ -50,6 +50,15 @@ model Usuario {
   sesiones      Sesion[]
 }
 
+/// Intentos fallidos de inicio de sesión, por correo ("correo:...") y por dirección IP ("ip:...").
+/// Se guardan en la base para que el bloqueo no se pierda al reiniciar el servidor.
+model IntentoIngreso {
+  clave          String    @id
+  fallos         Int       @default(0)
+  bloqueadoHasta DateTime?
+  actualizado    DateTime  @updatedAt
+}
+
 /// Sesión iniciada. En la cookie va un token aleatorio; aquí solo su hash SHA-256.
 model Sesion {
   id        String   @id @default(cuid())

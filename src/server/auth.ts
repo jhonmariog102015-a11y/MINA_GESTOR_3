@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db } from "./db";
 import type { Rol, UsuarioSesion } from "@/lib/types";
 
@@ -16,24 +16,31 @@ export async function hashPassword(password: string) {
 }
 
 // ── Protección contra intentos repetidos ──────────────────────────────
-// En memoria del proceso: suficiente para un solo servidor. Con varios servidores iría en la base de datos.
-const intentos = new Map<string, { fallos: number; bloqueadoHasta: number }>();
-const MAX_FALLOS = 5;
+// Se cuenta por correo (adivinar la contraseña de una cuenta) y por dirección IP (probar una contraseña
+// común contra muchos correos). Se guarda en la base para que no se pierda al reiniciar el servidor.
+const MAX_FALLOS_CORREO = 5;
+const MAX_FALLOS_IP = 20;
 const BLOQUEO_MS = 10 * 60 * 1000;
 
-function estaBloqueado(clave: string) {
-  const i = intentos.get(clave);
-  return Boolean(i && i.bloqueadoHasta > Date.now());
+/** IP de quien inicia sesión. En el hosting llega en x-forwarded-for, que pone el proxy de entrada. */
+async function ipDelCliente() {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim() || "desconocida";
 }
 
-function registrarFallo(clave: string) {
-  const i = intentos.get(clave) ?? { fallos: 0, bloqueadoHasta: 0 };
-  i.fallos += 1;
-  if (i.fallos >= MAX_FALLOS) {
-    i.bloqueadoHasta = Date.now() + BLOQUEO_MS;
-    i.fallos = 0;
-  }
-  intentos.set(clave, i);
+async function estaBloqueado(claves: string[]) {
+  const bloqueado = await db.intentoIngreso.findFirst({ where: { clave: { in: claves }, bloqueadoHasta: { gt: new Date() } } });
+  return Boolean(bloqueado);
+}
+
+async function registrarFallo(clave: string, maximo: number) {
+  const ahora = Date.now();
+  const previo = await db.intentoIngreso.findUnique({ where: { clave } });
+  // Los fallos viejos (de hace más de 10 minutos) no se suman: se empieza a contar de nuevo.
+  const fallos = previo && ahora - previo.actualizado.getTime() < BLOQUEO_MS ? previo.fallos + 1 : 1;
+  const bloquear = fallos >= maximo;
+  const datos = { fallos: bloquear ? 0 : fallos, bloqueadoHasta: bloquear ? new Date(ahora + BLOQUEO_MS) : (previo?.bloqueadoHasta ?? null) };
+  await db.intentoIngreso.upsert({ where: { clave }, create: { clave, ...datos }, update: datos });
 }
 
 // Hash de referencia para comparar aunque el correo no exista (evita revelar qué correos existen por el tiempo de respuesta).
@@ -45,19 +52,20 @@ export type ResultadoCredenciales =
 
 export async function verificarCredenciales(emailCrudo: string, password: string): Promise<ResultadoCredenciales> {
   const email = emailCrudo.trim().toLowerCase();
-  if (estaBloqueado(email)) {
+  const claveCorreo = `correo:${email}`;
+  const claveIp = `ip:${await ipDelCliente()}`;
+  if (await estaBloqueado([claveCorreo, claveIp])) {
     return { ok: false, error: "Demasiados intentos fallidos. Espere 10 minutos e intente de nuevo." };
   }
   const usuario = await db.usuario.findUnique({ where: { email } });
   const valido = await bcrypt.compare(password, usuario?.passwordHash ?? HASH_FALSO);
-  if (!usuario || !valido) {
-    registrarFallo(email);
+  // Un usuario desactivado recibe el mismo mensaje: así no se revela que la contraseña era correcta.
+  if (!usuario || !valido || !usuario.activo) {
+    await registrarFallo(claveCorreo, MAX_FALLOS_CORREO);
+    await registrarFallo(claveIp, MAX_FALLOS_IP);
     return { ok: false, error: "Correo o contraseña incorrectos." };
   }
-  if (!usuario.activo) {
-    return { ok: false, error: "Este usuario está desactivado. Hable con el administrador." };
-  }
-  intentos.delete(email);
+  await db.intentoIngreso.deleteMany({ where: { clave: claveCorreo } });
   return { ok: true, usuarioId: usuario.id };
 }
 
@@ -65,6 +73,8 @@ export async function verificarCredenciales(emailCrudo: string, password: string
 export async function crearSesion(usuarioId: string) {
   const token = randomBytes(32).toString("base64url");
   const expira = new Date(Date.now() + DURACION_MS);
+  // Limpieza: las sesiones vencidas ya no sirven y solo ocupan espacio.
+  await db.sesion.deleteMany({ where: { expira: { lt: new Date() } } });
   await db.sesion.create({ data: { tokenHash: hashToken(token), usuarioId, expira } });
   await db.usuario.update({ where: { id: usuarioId }, data: { ultimoIngreso: new Date() } });
   (await cookies()).set(COOKIE_SESION, token, {

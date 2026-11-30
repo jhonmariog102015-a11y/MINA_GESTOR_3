@@ -114,7 +114,6 @@ Para probar MySQL en este PC sin tocar nada instalado: crear una base vacía en 
 - **Exportar:** Excel (cada tabla visible es una hoja, con los filtros de la pantalla) y PDF (impresión del navegador, sin menú ni botones).
 - **Actividad** (`/actividad`, administradores): inicios de sesión, intentos fallidos y cada cambio, con quién y cuándo.
 - **Soportes de regalías:** PDF de hasta 5 MB por mes, guardados en la base (tabla `SoporteRegalia`); se descargan desde la pestaña Regalías de la mina.
-- **Categoría de metano** (Decreto 1886 de 2015): se muestra en la mina y se elige al crearla o editarla. El resumen de cada categoría es orientativo; las exigencias exactas están en el decreto.
 - **Carga por período:** al entrar se cargan los últimos 6 meses de producción y despachos; el histórico anterior se pide al servidor solo al elegir "Todo el histórico".
 
 ## Pendiente

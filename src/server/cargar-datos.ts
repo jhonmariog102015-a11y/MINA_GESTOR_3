@@ -2,7 +2,7 @@ import "server-only";
 import { connection } from "next/server";
 import { db } from "./db";
 import * as mapa from "./mapeo";
-import { hoyEnColombia, inicioCargaInicial } from "@/lib/fechas";
+import { hoyEnColombia, inicioCargaInicial, sumarDias } from "@/lib/fechas";
 import { puedeConsultar, puedeGestionarUsuarios } from "@/lib/permisos";
 import type { DatosApp, Despacho, Empresa, ProduccionTurno, UsuarioSesion } from "@/lib/types";
 
@@ -60,7 +60,12 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
 
   if (!puedeConsultar(usuario.rol)) {
     // Encargados de registro: solo su mina (o todas si es de acopio, para registrar despachos).
-    if (usuario.minaId) base.minas = base.minas.filter((m) => m.id === usuario.minaId);
+    if (usuario.minaId) {
+      base.minas = base.minas.filter((m) => m.id === usuario.minaId);
+      // Los turnos de su mina en la ventana de registro (60 días), para saber cuáles ya están registrados.
+      const turnos = await db.produccionTurno.findMany({ where: { minaId: usuario.minaId, fecha: { gte: sumarDias(hoy, -60) } } });
+      base.produccion = turnos.map((p) => mapa.aProduccion(p, new Map()));
+    }
     return base;
   }
 

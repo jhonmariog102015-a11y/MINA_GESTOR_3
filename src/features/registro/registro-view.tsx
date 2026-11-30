@@ -13,7 +13,7 @@ import { toneladas } from "@/lib/calculos";
 import { fechaLarga, sumarDias } from "@/lib/fechas";
 import { fmtUno } from "@/lib/formato";
 import { puedeRegistrar } from "@/lib/permisos";
-import type { Mina } from "@/lib/types";
+import type { Mina, ProduccionTurno } from "@/lib/types";
 
 type Tipo = "produccion" | "despacho";
 
@@ -134,16 +134,43 @@ function CampoFecha({ valor, onChange }: { valor: string; onChange: (v: string) 
   );
 }
 
+type Turno = "1" | "2" | "3";
+const TURNOS: Turno[] = ["1", "2", "3"];
+
+/** Turnos ya registrados de una mina en una fecha, ordenados. */
+function turnosDelDia(produccion: ProduccionTurno[], minaId: string, fecha: string) {
+  return produccion.filter((p) => p.minaId === minaId && p.fecha === fecha).sort((a, b) => a.turno - b.turno);
+}
+
+/** El primer turno sin registrar (o el 1 si ya están todos). */
+function siguienteTurno(registrados: ProduccionTurno[]): Turno {
+  return TURNOS.find((t) => !registrados.some((p) => String(p.turno) === t)) ?? "1";
+}
+
 function FormProduccion({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: string) => void }) {
   const datos = useDatos();
-  const [minaId, setMinaId] = useState(minas[0].id);
-  const [fecha, setFecha] = useState(datos.hoy);
-  const [turno, setTurno] = useState<"1" | "2" | "3">("1");
+  const [minaId, setMinaIdBase] = useState(minas[0].id);
+  const [fecha, setFechaBase] = useState(datos.hoy);
+  // Propone el primer turno que falta: después de guardar el turno 1, el formulario abre en el turno 2.
+  const [turno, setTurno] = useState<Turno>(() => siguienteTurno(turnosDelDia(datos.produccion, minas[0].id, datos.hoy)));
   const [carbon, setCarbon] = useState(0);
   const [pena, setPena] = useState(0);
   const [observaciones, setObservaciones] = useState("");
   const [guardando, setGuardando] = useState(false);
   const mina = minas.find((m) => m.id === minaId) ?? minas[0];
+  const registrados = turnosDelDia(datos.produccion, mina.id, fecha);
+  const yaRegistrado = registrados.some((p) => String(p.turno) === turno);
+  const completo = registrados.length >= TURNOS.length;
+
+  // Al cambiar de mina o de fecha se vuelve a proponer el turno que falta.
+  const setMinaId = (id: string) => {
+    setMinaIdBase(id);
+    setTurno(siguienteTurno(turnosDelDia(datos.produccion, id, fecha)));
+  };
+  const setFecha = (f: string) => {
+    setFechaBase(f);
+    setTurno(siguienteTurno(turnosDelDia(datos.produccion, mina.id, f)));
+  };
 
   return (
     <Card className="p-4 sm:p-6">
@@ -177,14 +204,19 @@ function FormProduccion({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: 
               etiqueta="Turno"
               valor={turno}
               onChange={setTurno}
-              opciones={[
-                { valor: "1", etiqueta: "Turno 1" },
-                { valor: "2", etiqueta: "Turno 2" },
-                { valor: "3", etiqueta: "Turno 3" },
-              ]}
+              opciones={TURNOS.map((t) => ({
+                valor: t,
+                etiqueta: registrados.some((p) => String(p.turno) === t) ? `Turno ${t} ✓` : `Turno ${t}`,
+              }))}
             />
+            {yaRegistrado && (
+              <p className="text-xs text-amber-700">
+                El turno {turno} de este día ya está registrado. Si tiene un error, pida que lo corrijan.
+              </p>
+            )}
           </div>
         </div>
+        <TurnosRegistrados registrados={registrados} capacidad={mina.capacidadCocheTon} fecha={fecha} completo={completo} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Contador etiqueta="Coches de carbón" valor={carbon} onChange={setCarbon} />
           <Contador etiqueta="Coches de peña" valor={pena} onChange={setPena} />
@@ -200,11 +232,55 @@ function FormProduccion({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: 
         <Field etiqueta="Observaciones (opcional)">
           {(id) => <Textarea id={id} rows={2} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={500} />}
         </Field>
-        <Button type="submit" tamano="lg" disabled={(carbon === 0 && pena === 0) || guardando}>
+        <Button type="submit" tamano="lg" disabled={(carbon === 0 && pena === 0) || yaRegistrado || guardando}>
           {guardando ? "Guardando…" : "Enviar registro"}
         </Button>
       </form>
     </Card>
+  );
+}
+
+/** Lo ya registrado ese día en la mina: turnos, coches y toneladas, con el total. */
+function TurnosRegistrados({
+  registrados,
+  capacidad,
+  fecha,
+  completo,
+}: {
+  registrados: ProduccionTurno[];
+  capacidad: number;
+  fecha: string;
+  completo: boolean;
+}) {
+  const { hoy } = useDatos();
+  const dia = fecha === hoy ? "hoy" : `el ${fechaLarga(fecha)}`;
+  if (registrados.length === 0) {
+    return <p className="text-sm text-tinta-suave">Aún no hay turnos registrados {dia}.</p>;
+  }
+  const total = registrados.reduce((s, p) => s + toneladas(p.cochesCarbon, p.capacidadCocheTon), 0);
+  return (
+    <div className="rounded-xl border border-linea p-3 text-sm">
+      <p className="font-medium">
+        Registrado {dia}
+        {completo && <span className="ml-1 font-normal text-emerald-700">· los 3 turnos completos</span>}
+      </p>
+      <ul className="mt-1.5 grid gap-1 text-tinta-suave">
+        {registrados.map((p) => (
+          <li key={p.id} className="flex justify-between gap-2 tabular-nums">
+            <span>Turno {p.turno}</span>
+            <span>
+              {p.cochesCarbon} coches de carbón ({fmtUno(toneladas(p.cochesCarbon, p.capacidadCocheTon))} t) · {p.cochesPena} de peña
+            </span>
+          </li>
+        ))}
+      </ul>
+      {registrados.length > 1 && (
+        <p className="mt-1.5 border-t border-linea pt-1.5 text-right font-medium tabular-nums">
+          Total: {fmtUno(total)} t de carbón
+          {registrados.some((p) => p.capacidadCocheTon !== capacidad) && " (con el coche de cada día)"}
+        </p>
+      )}
+    </div>
   );
 }
 

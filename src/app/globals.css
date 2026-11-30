@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Títulos y marca: geométrica y pesada, como el logotipo de Carbotrans */
+  --font-display: var(--font-montserrat), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Marca Carbotrans: dorado sobre negro carbón */
+  --color-marca: #c9a24a;          /* dorado del logo: rellenos, botones, barras */
+  --color-marca-hover: #b58e38;
+  --color-marca-fuerte: #7d5e12;   /* dorado oscuro para texto sobre fondo claro (contraste ≥ 4,5:1) */
+  --color-marca-suave: #f5ecd6;
+  --color-marca-claro: #e2c27a;    /* dorado claro para texto sobre negro */
+  --color-amarillo: #f2c200;       /* amarillo de "TRANS" en el logo, acento puntual */
+
+  /* Series de datos */
+  --color-carbon: #292524;
+  --color-pena: #a8a29e;
+  --color-despacho: #3b6a8c;       /* despachos en acopio */
+  /* Avisos (pendiente, atrasado) */
+  --color-acopio: #d97706;
+  --color-acopio-suave: #fef3c7;
+
+  /* Superficies */
+  --color-fondo: #f6f4ef;
+  --color-panel: #ffffff;
+  --color-linea: #e7e3da;
+  --color-tinta: #1a1612;
+  --color-tinta-suave: #57514a;
+  --color-riel: #15120f;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-fondo);
+  color: var(--color-tinta);
+}
+
+/* Evita el zoom automático de iOS en los campos de formulario */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+button,
+a,
+[role="tab"] {
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(28 25 23 / 0.45);
+}

@@ -1,0 +1,256 @@
+// Esquema de la base de datos de Mina Gestor (Carbotrans).
+//
+// Desarrollo: SQLite (archivo prisma/dev.db, no requiere instalar nada).
+// Producción (Hostinger): cambiar provider a "mysql" y usar el adaptador @prisma/adapter-mariadb.
+//
+// Convenciones para que el esquema funcione igual en SQLite y MySQL:
+// - Las fechas de calendario (día de producción, mes de nómina) se guardan como texto "YYYY-MM-DD":
+//   no tienen hora ni zona horaria, así que no se corren un día al cambiar de zona.
+// - Los estados (rol, estado de mina, etc.) son texto validado en la aplicación con zod.
+// - Los valores en pesos son enteros; las toneladas y porcentajes, decimales (Float).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// Datos de la empresa (una sola fila, id = 1).
+model Empresa {
+  id                 Int      @id @default(1)
+  razonSocial        String
+  nombreCorto        String
+  nit                String
+  actividad          String
+  domicilio          String
+  representanteLegal String
+  /// URL o imagen en base64 (data URL) del logo.
+  logoUrl            String?
+  portadaUrl         String?
+  actualizado        DateTime @updatedAt
+}
+
+model Usuario {
+  id            String    @id @default(cuid())
+  nombre        String
+  email         String    @unique
+  passwordHash  String
+  /// SUPERADMIN | ADMIN | VISUALIZADOR | OPERADOR
+  rol           String
+  cargo         String
+  /// Mina asignada (encargados de mina). Vacío para acopio y demás roles.
+  minaId        String?
+  mina          Mina?     @relation(fields: [minaId], references: [id])
+  activo        Boolean   @default(true)
+  creado        DateTime  @default(now())
+  ultimoIngreso DateTime?
+  sesiones      Sesion[]
+}
+
+/// Sesión iniciada. En la cookie va un token aleatorio; aquí solo su hash SHA-256.
+model Sesion {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  usuarioId String
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  expira    DateTime
+  creada    DateTime @default(now())
+
+  @@index([usuarioId])
+}
+
+model Titulo {
+  id             String           @id @default(cuid())
+  codigo         String           @unique
+  nombre         String
+  municipio      String
+  titular        String
+  /// TITULAR | OPERADOR
+  relacion       String
+  activo         Boolean          @default(true)
+  creado         DateTime         @default(now())
+  minas          Mina[]
+  requerimientos RequerimientoANM[]
+}
+
+model Mina {
+  id                String             @id @default(cuid())
+  tituloId          String
+  titulo            Titulo             @relation(fields: [tituloId], references: [id])
+  nombre            String
+  /// ACTIVA | PROYECTO | DEPOSITO | SUSPENDIDA
+  estado            String
+  capacidadCocheTon Float
+  precioTonelada    Int
+  /// I | II | III; vacío si no se conoce.
+  categoriaMetano   String?
+  direccion         String
+  encargado         String
+  activo            Boolean            @default(true)
+  creado            DateTime           @default(now())
+  meta              MetaProduccion?
+  produccion        ProduccionTurno[]
+  despachos         Despacho[]
+  trabajadores      Trabajador[]
+  regalias          Regalia[]
+  nominas           NominaMes[]
+  ajustes           AjusteMargen[]
+  requerimientos    RequerimientoANM[]
+  usuarios          Usuario[]
+
+  @@index([tituloId])
+}
+
+model MetaProduccion {
+  minaId         String   @id
+  mina           Mina     @relation(fields: [minaId], references: [id])
+  /// DIARIA | QUINCENAL | MENSUAL
+  periodo        String
+  toneladas      Float
+  actualizadoPor String
+  actualizado    DateTime @updatedAt
+}
+
+model ProduccionTurno {
+  id                String   @id @default(cuid())
+  minaId            String
+  mina              Mina     @relation(fields: [minaId], references: [id])
+  fecha             String
+  turno             Int
+  cochesCarbon      Int
+  cochesPena        Int
+  /// Capacidad del coche congelada el día del registro.
+  capacidadCocheTon Float
+  registradoPor     String
+  observaciones     String?
+  revision          Int      @default(1)
+  creado            DateTime @default(now())
+
+  @@unique([minaId, fecha, turno])
+  @@index([fecha])
+}
+
+model Despacho {
+  id            String   @id @default(cuid())
+  minaId        String
+  mina          Mina     @relation(fields: [minaId], references: [id])
+  fecha         String
+  viajes        Int
+  toneladas     Float
+  cenizasPct    Float
+  destino       String
+  registradoPor String
+  revision      Int      @default(1)
+  creado        DateTime @default(now())
+
+  @@index([minaId, fecha])
+}
+
+model Trabajador {
+  id           String   @id @default(cuid())
+  minaId       String
+  mina         Mina     @relation(fields: [minaId], references: [id])
+  cedula       String   @unique
+  nombre       String
+  /// BAJO_TIERRA | SUPERFICIE | INCAPACITADO | REUBICADO | RETIRADO
+  estado       String
+  fechaIngreso String
+  /// Costo mensual de referencia (salario + prestaciones), para la vista previa de la nómina.
+  salario      Int      @default(0)
+  actualizado  DateTime @updatedAt
+
+  @@index([minaId, estado])
+}
+
+model Regalia {
+  id                  String  @id @default(cuid())
+  minaId              String
+  mina                Mina    @relation(fields: [minaId], references: [id])
+  anio                Int
+  mes                 Int
+  toneladasDeclaradas Float
+  /// DECLARADO | PENDIENTE
+  estado              String
+  soporte             String?
+  revision            Int     @default(1)
+
+  @@unique([minaId, anio, mes])
+}
+
+model NominaMes {
+  id           String @id @default(cuid())
+  minaId       String
+  mina         Mina   @relation(fields: [minaId], references: [id])
+  anio         Int
+  mes          Int
+  archivo      String
+  trabajadores Int
+  totalPesos   Int
+  cargadoPor   String
+  fechaCarga   String
+  revision     Int    @default(1)
+
+  @@unique([minaId, anio, mes])
+}
+
+/// Historial de revisiones de producción, despachos, regalías y nóminas.
+model CambioRegistro {
+  id          String   @id @default(cuid())
+  /// PRODUCCION | DESPACHO | REGALIA | NOMINA
+  entidad     String
+  registroId  String
+  revision    Int
+  fecha       String
+  usuario     String
+  descripcion String
+  creado      DateTime @default(now())
+
+  @@index([entidad, registroId])
+}
+
+model AjusteMargen {
+  id       String @id @default(cuid())
+  minaId   String
+  mina     Mina   @relation(fields: [minaId], references: [id])
+  anio     Int
+  mes      Int
+  concepto String
+  /// Pesos: positivo suma al margen, negativo resta.
+  valor    Int
+
+  @@index([minaId, anio, mes])
+}
+
+model RequerimientoANM {
+  id          String   @id @default(cuid())
+  tituloId    String
+  titulo      Titulo   @relation(fields: [tituloId], references: [id])
+  minaId      String?
+  mina        Mina?    @relation(fields: [minaId], references: [id])
+  acto        String
+  fecha       String
+  descripcion String
+  norma       String?
+  vence       String?
+  /// PENDIENTE | EN_CURSO | CUMPLIDO | POR_VERIFICAR
+  estado      String
+  fuente      String?
+  creado      DateTime @default(now())
+
+  @@index([tituloId])
+}
+
+/// Precio base UPME para liquidar regalías de carbón, por trimestre ($/t).
+model PrecioBaseRegalia {
+  id         String  @id @default(cuid())
+  anio       Int
+  trimestre  Int
+  precio     Float?
+  fuente     String
+  confirmado Boolean @default(false)
+
+  @@unique([anio, trimestre])
+}

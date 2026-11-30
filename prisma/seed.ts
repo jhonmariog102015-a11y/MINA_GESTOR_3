@@ -1,0 +1,114 @@
+// Llena la base de datos de DESARROLLO con los datos de ejemplo y los usuarios de prueba.
+//
+//   npm run db:seed                  → solo si la base está vacía
+//   npm run db:seed -- --reiniciar   → borra todo lo de la base local y la vuelve a llenar
+//
+// Nunca se ejecuta en producción.
+
+import "dotenv/config";
+import bcrypt from "bcryptjs";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaClient } from "../src/generated/prisma/client";
+import * as ejemplo from "../src/lib/semilla/datos-ejemplo";
+import type { Revisable } from "../src/lib/types";
+import { USUARIOS_DE_PRUEBA } from "./usuarios-de-prueba";
+
+type Entidad = "PRODUCCION" | "DESPACHO" | "REGALIA" | "NOMINA";
+
+/** Separa el historial de revisiones del registro: el historial va en su propia tabla. */
+function partir<T extends Revisable & { id: string }>(registros: T[], entidad: Entidad) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const filas = registros.map(({ historial, ...resto }) => resto);
+  const cambios = registros.flatMap((r) =>
+    r.historial.map((h) => ({ entidad, registroId: r.id, revision: h.revision, fecha: h.fecha, usuario: h.usuario, descripcion: h.descripcion })),
+  );
+  return { filas, cambios };
+}
+
+async function main() {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("La semilla de datos de ejemplo no se ejecuta en producción.");
+  }
+  const url = process.env.DATABASE_URL;
+  if (!url?.startsWith("file:")) {
+    throw new Error("La semilla solo llena la base local de SQLite (DATABASE_URL=file:...).");
+  }
+  const reiniciar = process.argv.includes("--reiniciar");
+  const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url }) });
+
+  try {
+    if ((await db.usuario.count()) > 0) {
+      if (!reiniciar) {
+        console.log("La base ya tiene datos; no se cambió nada.");
+        console.log("Para borrarla y volver a llenarla: npm run db:seed -- --reiniciar");
+        return;
+      }
+      console.log("Borrando los datos de la base local…");
+      await db.$transaction([
+        db.sesion.deleteMany(),
+        db.cambioRegistro.deleteMany(),
+        db.usuario.deleteMany(),
+        db.requerimientoANM.deleteMany(),
+        db.ajusteMargen.deleteMany(),
+        db.nominaMes.deleteMany(),
+        db.regalia.deleteMany(),
+        db.trabajador.deleteMany(),
+        db.despacho.deleteMany(),
+        db.produccionTurno.deleteMany(),
+        db.metaProduccion.deleteMany(),
+        db.mina.deleteMany(),
+        db.titulo.deleteMany(),
+        db.precioBaseRegalia.deleteMany(),
+        db.empresa.deleteMany(),
+      ]);
+    }
+
+    console.log(`Generando datos de ejemplo hasta el ${ejemplo.HOY}…`);
+    const produccion = partir(ejemplo.PRODUCCION, "PRODUCCION");
+    const despachos = partir(ejemplo.DESPACHOS, "DESPACHO");
+    const regalias = partir(ejemplo.REGALIAS, "REGALIA");
+    const nominas = partir(ejemplo.NOMINAS, "NOMINA");
+
+    await db.empresa.create({ data: { id: 1, ...ejemplo.EMPRESA } });
+    await db.titulo.createMany({ data: ejemplo.TITULOS });
+    await db.mina.createMany({ data: ejemplo.MINAS });
+    await db.metaProduccion.createMany({ data: ejemplo.METAS.map((m) => ({ ...m, actualizadoPor: "Datos de ejemplo" })) });
+    await db.trabajador.createMany({ data: ejemplo.TRABAJADORES });
+    await db.produccionTurno.createMany({ data: produccion.filas });
+    await db.despacho.createMany({ data: despachos.filas.map((d) => ({ ...d, registradoPor: "Acopio" })) });
+    await db.regalia.createMany({ data: regalias.filas });
+    await db.nominaMes.createMany({ data: nominas.filas });
+    await db.cambioRegistro.createMany({
+      data: [...produccion.cambios, ...despachos.cambios, ...regalias.cambios, ...nominas.cambios],
+    });
+    await db.ajusteMargen.createMany({ data: ejemplo.AJUSTES });
+    await db.requerimientoANM.createMany({ data: ejemplo.REQUERIMIENTOS });
+    await db.precioBaseRegalia.createMany({ data: ejemplo.PRECIOS_BASE_UPME });
+
+    for (const u of USUARIOS_DE_PRUEBA) {
+      await db.usuario.create({
+        data: {
+          nombre: u.nombre,
+          email: u.email,
+          passwordHash: await bcrypt.hash(u.password, 10),
+          rol: u.rol,
+          cargo: u.cargo,
+          minaId: u.minaId ?? null,
+        },
+      });
+    }
+
+    console.log(
+      `Listo: ${ejemplo.TITULOS.length} títulos, ${ejemplo.MINAS.length} minas, ${produccion.filas.length} turnos, ` +
+        `${despachos.filas.length} despachos, ${ejemplo.TRABAJADORES.length} trabajadores, ${USUARIOS_DE_PRUEBA.length} usuarios.`,
+    );
+    console.log("Los correos y contraseñas de prueba están en USUARIOS-DE-PRUEBA.md");
+  } finally {
+    await db.$disconnect();
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

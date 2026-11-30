@@ -1,0 +1,178 @@
+"use client";
+
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, Input, Select } from "@/components/ui/fields";
+import { TableWrap, Td, Th } from "@/components/ui/table";
+import { useAviso } from "@/components/ui/toast";
+import { PageHeader, Restringido } from "@/components/layout/page-header";
+import { useDatos } from "@/lib/datos/store";
+import { useSesion } from "@/lib/datos/sesion";
+import { DESCRIPCION_ROL, ETIQUETA_ROL, puedeGestionarUsuarios } from "@/lib/permisos";
+import type { EntradaUsuario } from "@/lib/entradas";
+import type { Rol } from "@/lib/types";
+
+const TONO_ROL = { SUPERADMIN: "peligro", ADMIN: "marca", VISUALIZADOR: "info", OPERADOR: "acopio" } as const;
+
+function fechaHora(iso: string | null) {
+  if (!iso) return "Nunca";
+  return new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" }).format(new Date(iso));
+}
+
+export function UsuariosView() {
+  const datos = useDatos();
+  const { usuario: yo } = useSesion();
+  const avisar = useAviso();
+  const [nuevo, setNuevo] = useState(false);
+
+  async function alternarActivo(id: string, nombre: string, activo: boolean) {
+    if (await datos.cambiarActivoUsuario(id, activo)) {
+      avisar(activo ? `${nombre} puede volver a entrar.` : `${nombre} ya no puede entrar. Sus sesiones abiertas se cerraron.`);
+    }
+  }
+
+  return (
+    <Restringido permitido={puedeGestionarUsuarios}>
+      <PageHeader
+        titulo="Usuarios"
+        descripcion="Quién entra a la página y qué puede hacer cada uno."
+        acciones={
+          <Button onClick={() => setNuevo(true)}>
+            <Plus className="size-4" aria-hidden /> Nuevo usuario
+          </Button>
+        }
+      />
+
+      <Card>
+        <TableWrap titulo="Usuarios de la página">
+          <thead>
+            <tr>
+              <Th>Nombre</Th>
+              <Th>Correo</Th>
+              <Th>Rol</Th>
+              <Th>Cargo</Th>
+              <Th>Mina asignada</Th>
+              <Th>Último ingreso</Th>
+              <Th>Estado</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {datos.usuarios.map((u) => {
+              const bloqueado = u.id === yo.id || (u.rol === "SUPERADMIN" && yo.rol !== "SUPERADMIN");
+              return (
+                <tr key={u.id} className={u.activo ? "hover:bg-stone-50" : "bg-stone-50 text-tinta-suave"}>
+                  <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
+                    {u.nombre}
+                    {u.id === yo.id && <span className="ml-1.5 text-xs font-normal text-tinta-suave">(usted)</span>}
+                  </th>
+                  <Td className="text-tinta-suave">{u.email}</Td>
+                  <Td>
+                    <Badge tono={TONO_ROL[u.rol]}>{ETIQUETA_ROL[u.rol]}</Badge>
+                  </Td>
+                  <Td>{u.cargo}</Td>
+                  <Td className="text-tinta-suave">{u.minaId ? datos.minas.find((m) => m.id === u.minaId)?.nombre ?? "—" : "—"}</Td>
+                  <Td className="text-tinta-suave">{fechaHora(u.ultimoIngreso)}</Td>
+                  <Td>
+                    <label className="inline-flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-[var(--color-marca)]"
+                        checked={u.activo}
+                        disabled={bloqueado}
+                        onChange={(e) => alternarActivo(u.id, u.nombre, e.target.checked)}
+                        aria-label={`${u.activo ? "Desactivar" : "Activar"} a ${u.nombre}`}
+                      />
+                      {u.activo ? "Activo" : "Desactivado"}
+                    </label>
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </TableWrap>
+      </Card>
+
+      {nuevo && <NuevoUsuarioDialog esSuperadmin={yo.rol === "SUPERADMIN"} onClose={() => setNuevo(false)} />}
+    </Restringido>
+  );
+}
+
+const VACIO: EntradaUsuario = { nombre: "", email: "", rol: "VISUALIZADOR", cargo: "", minaId: "", password: "" };
+
+function NuevoUsuarioDialog({ esSuperadmin, onClose }: { esSuperadmin: boolean; onClose: () => void }) {
+  const datos = useDatos();
+  const avisar = useAviso();
+  const [form, setForm] = useState<EntradaUsuario>(VACIO);
+  const [guardando, setGuardando] = useState(false);
+  const roles = (Object.keys(ETIQUETA_ROL) as Rol[]).filter((r) => r !== "SUPERADMIN" || esSuperadmin);
+  const valido = form.nombre.trim().length > 2 && /.+@.+\..+/.test(form.email) && form.cargo.trim().length > 1 && form.password.length >= 10;
+
+  async function guardar() {
+    setGuardando(true);
+    const ok = await datos.crearUsuario({ ...form, minaId: form.rol === "OPERADOR" ? form.minaId || undefined : undefined });
+    setGuardando(false);
+    if (ok) {
+      avisar(`Usuario creado. Entréguele a ${form.nombre.trim()} su correo y la contraseña inicial.`);
+      onClose();
+    }
+  }
+
+  return (
+    <Dialog
+      abierto
+      onClose={onClose}
+      titulo="Nuevo usuario"
+      descripcion="Defina una contraseña inicial y entréguesela a la persona por un medio seguro."
+      pie={
+        <>
+          <Button variante="secundario" onClick={onClose}>Cancelar</Button>
+          <Button disabled={!valido || guardando} onClick={guardar}>
+            {guardando ? "Creando…" : "Crear usuario"}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        <Field etiqueta="Nombre">{(id) => <Input id={id} autoComplete="off" value={form.nombre} onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))} />}</Field>
+        <Field etiqueta="Correo">
+          {(id) => <Input id={id} type="email" autoComplete="off" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />}
+        </Field>
+        <Field etiqueta="Cargo">{(id) => <Input id={id} value={form.cargo} onChange={(e) => setForm((f) => ({ ...f, cargo: e.target.value }))} placeholder="Ej. Encargado de mina" />}</Field>
+        <Field etiqueta="Rol" ayuda={DESCRIPCION_ROL[form.rol]}>
+          {(id) => (
+            <Select id={id} value={form.rol} onChange={(e) => setForm((f) => ({ ...f, rol: e.target.value as Rol }))}>
+              {roles.map((r) => (
+                <option key={r} value={r}>
+                  {ETIQUETA_ROL[r]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        {form.rol === "OPERADOR" && (
+          <Field etiqueta="Mina asignada" ayuda="Déjelo en acopio si la persona registra despachos de varias minas.">
+            {(id) => (
+              <Select id={id} value={form.minaId} onChange={(e) => setForm((f) => ({ ...f, minaId: e.target.value }))}>
+                <option value="">Acopio (todas las minas)</option>
+                {datos.minas.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nombre}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        )}
+        <Field etiqueta="Contraseña inicial" ayuda="Mínimo 10 caracteres.">
+          {(id) => (
+            <Input id={id} type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
+          )}
+        </Field>
+      </div>
+    </Dialog>
+  );
+}

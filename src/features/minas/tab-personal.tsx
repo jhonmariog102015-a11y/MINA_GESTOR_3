@@ -1,0 +1,260 @@
+"use client";
+
+import { useState } from "react";
+import { Plus, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, Input, Select } from "@/components/ui/fields";
+import { TableWrap, Td, Th } from "@/components/ui/table";
+import { useAviso } from "@/components/ui/toast";
+import { ExportButtons } from "@/components/export-buttons";
+import { SoloSi } from "@/components/layout/page-header";
+import { useDatos } from "@/lib/datos/store";
+import { useSesion } from "@/lib/datos/sesion";
+import { ETIQUETA_ESTADO, ORDEN_ESTADOS, conteoPorEstado, nominaActiva, personalEfectivo } from "@/lib/calculos";
+import { fechaCorta } from "@/lib/fechas";
+import { puedeEditar } from "@/lib/permisos";
+import { cn } from "@/lib/cn";
+import type { EstadoTrabajador, Mina } from "@/lib/types";
+
+const COLOR_ESTADO: Record<EstadoTrabajador, string> = {
+  BAJO_TIERRA: "bg-carbon",
+  SUPERFICIE: "bg-marca",
+  INCAPACITADO: "bg-acopio",
+  REUBICADO: "bg-sky-500",
+  RETIRADO: "bg-stone-300",
+};
+
+export function TabPersonal({ mina }: { mina: Mina }) {
+  const { rol } = useSesion();
+  const datos = useDatos();
+  const gente = datos.trabajadores.filter((t) => t.minaId === mina.id);
+  const [filtro, setFiltro] = useState<EstadoTrabajador | "TODOS">("TODOS");
+  const [busqueda, setBusqueda] = useState("");
+  const [nuevo, setNuevo] = useState(false);
+
+  const conteo = conteoPorEstado(gente);
+  const q = busqueda.trim().toLowerCase();
+  const visibles = gente
+    .filter((t) => filtro === "TODOS" || t.estado === filtro)
+    .filter((t) => !q || t.nombre.toLowerCase().includes(q) || t.cedula.includes(q))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+  function cambiarEstado(id: string, estado: EstadoTrabajador) {
+    void datos.cambiarEstadoTrabajador(id, estado);
+  }
+
+  return (
+    <div className="grid gap-5">
+      <Card className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-sm text-tinta-suave">
+            Personal efectivo:{" "}
+            <span className="text-lg font-semibold text-tinta tabular-nums">{personalEfectivo(gente)}</span> bajo tierra de{" "}
+            <span className="font-semibold text-tinta tabular-nums">{nominaActiva(gente)}</span> en nómina activa
+          </p>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
+          <Chip activo={filtro === "TODOS"} onClick={() => setFiltro("TODOS")} etiqueta="Todos" cantidad={gente.length} />
+          {ORDEN_ESTADOS.map((e) => (
+            <Chip
+              key={e}
+              activo={filtro === e}
+              onClick={() => setFiltro(e)}
+              etiqueta={ETIQUETA_ESTADO[e]}
+              cantidad={conteo[e]}
+              color={COLOR_ESTADO[e]}
+            />
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          titulo="Trabajadores"
+          descripcion="Busque por nombre o cédula"
+          accion={
+            <div className="flex flex-wrap gap-2">
+              <ExportButtons que="la lista de personal" />
+              <SoloSi permitido={puedeEditar}>
+                <Button tamano="sm" onClick={() => setNuevo(true)}>
+                  <Plus className="size-4" aria-hidden /> Agregar
+                </Button>
+              </SoloSi>
+            </div>
+          }
+        />
+        <div className="border-b border-linea p-3 sm:px-5">
+          <div className="relative max-w-sm">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-tinta-suave" aria-hidden />
+            <Input
+              type="search"
+              aria-label="Buscar trabajador por nombre o cédula"
+              placeholder="Nombre o cédula"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+        </div>
+        <TableWrap titulo="Trabajadores de la mina">
+          <thead>
+            <tr>
+              <Th>Nombre</Th>
+              <Th className="hidden sm:table-cell">Cédula</Th>
+              <Th>Estado</Th>
+              <Th className="hidden md:table-cell">Ingreso</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibles.map((t) => (
+              <tr key={t.id} className="hover:bg-stone-50">
+                <th scope="row" className="border-b border-linea px-3 py-2 text-left font-medium">
+                  {t.nombre}
+                  {/* En el celular la cédula va debajo del nombre para que el estado quepa completo. */}
+                  <span className="block font-mono text-xs font-normal text-tinta-suave sm:hidden">C.C. {t.cedula}</span>
+                </th>
+                <Td className="hidden font-mono text-xs sm:table-cell">{t.cedula}</Td>
+                <Td className="w-0">
+                  {puedeEditar(rol) ? (
+                    <Select
+                      aria-label={`Estado de ${t.nombre}`}
+                      value={t.estado}
+                      onChange={(e) => cambiarEstado(t.id, e.target.value as EstadoTrabajador)}
+                      className="h-9 w-40 min-w-40 pl-2.5"
+                    >
+                      {ORDEN_ESTADOS.map((e) => (
+                        <option key={e} value={e}>
+                          {ETIQUETA_ESTADO[e]}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <span className="inline-flex items-center gap-2">
+                      <span className={cn("size-2 rounded-full", COLOR_ESTADO[t.estado])} aria-hidden />
+                      {ETIQUETA_ESTADO[t.estado]}
+                    </span>
+                  )}
+                </Td>
+                <Td className="hidden text-tinta-suave md:table-cell">{fechaCorta(t.fechaIngreso)} {t.fechaIngreso.slice(0, 4)}</Td>
+              </tr>
+            ))}
+            {visibles.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-3 py-10 text-center text-tinta-suave">
+                  Nadie coincide con la búsqueda.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </TableWrap>
+      </Card>
+
+      {nuevo && <NuevoTrabajadorDialog mina={mina} onClose={() => setNuevo(false)} />}
+    </div>
+  );
+}
+
+function Chip({
+  activo,
+  onClick,
+  etiqueta,
+  cantidad,
+  color,
+}: {
+  activo: boolean;
+  onClick: () => void;
+  etiqueta: string;
+  cantidad: number;
+  color?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={activo}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm transition-colors",
+        activo ? "border-tinta bg-tinta text-white" : "border-linea bg-panel hover:border-stone-400",
+      )}
+    >
+      {color && <span className={cn("size-2 rounded-full", color)} aria-hidden />}
+      {etiqueta}
+      <span className={cn("font-semibold tabular-nums", activo ? "text-white" : "text-tinta")}>{cantidad}</span>
+    </button>
+  );
+}
+
+function NuevoTrabajadorDialog({ mina, onClose }: { mina: Mina; onClose: () => void }) {
+  const datos = useDatos();
+  const avisar = useAviso();
+  const [guardando, setGuardando] = useState(false);
+  const [form, setForm] = useState({ nombre: "", cedula: "", fechaIngreso: datos.hoy, estado: "BAJO_TIERRA" as EstadoTrabajador, salario: 0 });
+  const valido = form.nombre.trim().length > 3 && /^\d{5,12}$/.test(form.cedula.trim());
+
+  async function guardar() {
+    setGuardando(true);
+    const ok = await datos.agregarTrabajador({ minaId: mina.id, ...form, nombre: form.nombre.trim(), cedula: form.cedula.trim() });
+    setGuardando(false);
+    if (ok) {
+      avisar(`${form.nombre.trim()} quedó registrado en ${mina.nombre}.`);
+      onClose();
+    }
+  }
+
+  return (
+    <Dialog
+      abierto
+      onClose={onClose}
+      titulo="Agregar trabajador"
+      descripcion={`Mina ${mina.nombre}`}
+      pie={
+        <>
+          <Button variante="secundario" onClick={onClose}>Cancelar</Button>
+          <Button disabled={!valido || guardando} onClick={guardar}>
+            {guardando ? "Guardando…" : "Guardar"}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <Field etiqueta="Nombre completo">
+            {(id) => <Input id={id} autoComplete="off" value={form.nombre} onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))} />}
+          </Field>
+        </div>
+        <Field etiqueta="Cédula" ayuda="Solo números.">
+          {(id) => <Input id={id} inputMode="numeric" value={form.cedula} onChange={(e) => setForm((f) => ({ ...f, cedula: e.target.value }))} />}
+        </Field>
+        <Field etiqueta="Fecha de ingreso">
+          {(id) => <Input id={id} type="date" value={form.fechaIngreso} onChange={(e) => setForm((f) => ({ ...f, fechaIngreso: e.target.value }))} />}
+        </Field>
+        <Field etiqueta="Estado" ayuda="Al ingresar, normalmente queda bajo tierra.">
+          {(id) => (
+            <Select id={id} value={form.estado} onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as EstadoTrabajador }))}>
+              {ORDEN_ESTADOS.map((e) => (
+                <option key={e} value={e}>
+                  {ETIQUETA_ESTADO[e]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field etiqueta="Costo mensual de referencia (COP)" ayuda="Salario + prestaciones. Opcional.">
+          {(id) => (
+            <Input
+              id={id}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1000}
+              value={form.salario || ""}
+              onChange={(e) => setForm((f) => ({ ...f, salario: Number(e.target.value) }))}
+            />
+          )}
+        </Field>
+      </div>
+    </Dialog>
+  );
+}

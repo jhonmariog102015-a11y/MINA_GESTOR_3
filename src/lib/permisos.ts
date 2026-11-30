@@ -1,0 +1,34 @@
+import type { Rol } from "@/lib/types";
+
+export const ETIQUETA_ROL: Record<Rol, string> = {
+  SUPERADMIN: "Superadministrador",
+  ADMIN: "Administrador",
+  VISUALIZADOR: "Solo consulta",
+  OPERADOR: "Encargado de registro",
+};
+
+export const DESCRIPCION_ROL: Record<Rol, string> = {
+  SUPERADMIN: "Ve y modifica todo, incluidos los usuarios.",
+  ADMIN: "Administra títulos, minas, personal y regalías.",
+  VISUALIZADOR: "Consulta todo desde el celular o el computador, sin poder modificar nada.",
+  OPERADOR: "Solo ve el formulario de registro diario de su mina o del acopio.",
+};
+
+export const puedeEditar = (rol: Rol) => rol === "SUPERADMIN" || rol === "ADMIN";
+export const puedeRegistrar = (rol: Rol) => rol !== "VISUALIZADOR";
+export const puedeConsultar = (rol: Rol) => rol !== "OPERADOR";
+export const puedeGestionarUsuarios = puedeEditar;
+/** Corregir registros (sube su número de revisión). */
+export const puedeCorregir = puedeEditar;
+/** La meta de producción la configuran el administrador y el superadministrador. */
+export const puedeEditarMeta = puedeEditar;
+/** Subir la nómina y ajustar el margen: administrador y superadministrador. */
+export const puedeGestionarNomina = puedeEditar;
+/** Ver nómina, márgenes y metas: todos menos los encargados de registro. */
+export const puedeVerFinanzas = puedeConsultar;
+/** Datos de la empresa y logo. */
+export const puedeEditarEmpresa = puedeEditar;
+/** Registrar requerimientos de la ANM y cambiar su estado. */
+export const puedeGestionarRequerimientos = puedeEditar;
+/** Ajustar el precio base UPME con que se calculan las regalías en pesos. */
+export const puedeEditarPrecioBase = puedeEditar;

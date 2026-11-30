@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PageHeader, Restringido, SoloSi } from "@/components/layout/page-header";
+import { NoEncontrado } from "@/components/layout/no-encontrado";
+import { avanceDeMina, metricas } from "@/lib/datos/consultas";
+import { ETIQUETA_PERIODO_META } from "@/lib/calculos";
+import { useDatos } from "@/lib/datos/store";
+import { rangoDePeriodo } from "@/lib/fechas";
+import { fmtDos, fmtEntero, fmtTon, fmtUno } from "@/lib/formato";
+import { puedeConsultar, puedeEditar } from "@/lib/permisos";
+import { EstadoMinaBadge } from "./estado-mina";
+import { Badge } from "@/components/ui/badge";
+import { RequerimientosCard } from "@/features/requerimientos/requerimientos-card";
+import { NuevaMinaDialog } from "./formularios";
+
+export function TituloDetalleView({ tituloId }: { tituloId: string }) {
+  const datos = useDatos();
+  const [nueva, setNueva] = useState(false);
+  const titulo = datos.titulos.find((t) => t.id === tituloId);
+  const minas = datos.minas.filter((m) => m.tituloId === tituloId);
+  const rango = rangoDePeriodo("quincena", datos.hoy);
+  if (!titulo) return <NoEncontrado que="el título" volver={{ href: "/titulos", etiqueta: "Ver títulos y minas" }} />;
+
+  return (
+    <Restringido permitido={puedeConsultar}>
+      <PageHeader
+        migas={[{ href: "/titulos", etiqueta: "Títulos y minas" }]}
+        titulo={`Título ${titulo.codigo}`}
+        descripcion={
+          <span className="flex flex-col gap-1">
+            <span>
+              {minas.length} {minas.length === 1 ? "mina" : "minas"} · municipio: {titulo.municipio}
+            </span>
+            <span className="inline-flex flex-wrap items-center gap-2">
+              Titular: {titulo.titular}
+              <Badge tono={titulo.relacion === "OPERADOR" ? "info" : "marca"}>
+                {titulo.relacion === "OPERADOR" ? "Carbotrans opera minas del título" : "Carbotrans es titular"}
+              </Badge>
+            </span>
+          </span>
+        }
+        acciones={
+          <SoloSi permitido={puedeEditar}>
+            <Button onClick={() => setNueva(true)}>
+              <Plus className="size-4" aria-hidden /> Agregar mina
+            </Button>
+          </SoloSi>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {minas.map((mina) => {
+          const m = metricas(datos, [mina.id], rango);
+          return (
+            <Link key={mina.id} href={`/minas/${mina.id}`} className="group">
+              <Card className="h-full p-4 transition-colors group-hover:border-marca sm:p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="text-base font-semibold group-hover:text-marca-fuerte">{mina.nombre}</h2>
+                  <EstadoMinaBadge estado={mina.estado} />
+                </div>
+                <p className="mt-1 text-sm text-tinta-suave">
+                  Coche de {fmtUno(mina.capacidadCocheTon)} t
+                </p>
+                <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-linea pt-4 text-sm tabular-nums">
+                  <div>
+                    <dt className="text-xs text-tinta-suave">Carbón</dt>
+                    <dd className="font-semibold">{fmtTon(m.produccion.tonCarbon)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-tinta-suave">Bajo tierra</dt>
+                    <dd className="font-semibold">
+                      {m.efectivo} / {m.nomina}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-tinta-suave">Rendimiento</dt>
+                    <dd className="font-semibold">{m.rendimiento === null ? "—" : `${fmtDos(m.rendimiento)} t`}</dd>
+                  </div>
+                </dl>
+                <p className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-tinta-suave">
+                  <span>Cifras de la quincena actual</span>
+                  {(() => {
+                    const avance = avanceDeMina(datos, mina.id);
+                    return avance ? (
+                      <span className={avance.atrasada ? "font-medium text-amber-700" : "font-medium text-emerald-700"}>
+                        Meta {ETIQUETA_PERIODO_META[avance.periodo]}: {fmtEntero(avance.avance * 100)} %
+                      </span>
+                    ) : null;
+                  })()}
+                </p>
+              </Card>
+            </Link>
+          );
+        })}
+      </div>
+
+      <div className="mt-5">
+        <RequerimientosCard tituloId={tituloId} />
+      </div>
+
+      {nueva && <NuevaMinaDialog onClose={() => setNueva(false)} tituloId={titulo.id} tituloCodigo={titulo.codigo} />}
+    </Restringido>
+  );
+}

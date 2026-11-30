@@ -1,0 +1,252 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Gauge, HardHat, Pickaxe, Truck } from "lucide-react";
+import { Card, CardHeader, StatCard } from "@/components/ui/card";
+import { Segmented } from "@/components/ui/fields";
+import { TableWrap, Td, Th } from "@/components/ui/table";
+import { PorTituloChart, ProduccionDiariaChart, type Unidad } from "@/components/charts";
+import { ExportButtons } from "@/components/export-buttons";
+import { FiltrosTablero } from "@/components/filtros";
+import { PageHeader, Restringido } from "@/components/layout/page-header";
+import { avanceDeMina, idsDeMinas, margenDeMina, metaDelMes, metricas } from "@/lib/datos/consultas";
+import { useDatos } from "@/lib/datos/store";
+import { useSesion } from "@/lib/datos/sesion";
+import { mesAnterior, mesCorto, nombreMes, rangoDePeriodo, type Periodo } from "@/lib/fechas";
+import { fmtDos, fmtEntero, fmtMillones, fmtPct, fmtTon } from "@/lib/formato";
+import { puedeConsultar, puedeVerFinanzas } from "@/lib/permisos";
+import { cn } from "@/lib/cn";
+import { situacionPlazo } from "@/lib/calculos";
+import { PlazoBadge } from "@/features/requerimientos/requerimientos-card";
+
+export function TableroView() {
+  const datos = useDatos();
+  const { rol } = useSesion();
+  const [periodo, setPeriodo] = useState<Periodo>("quincena");
+  const [tituloId, setTituloId] = useState("todos");
+  const [minaId, setMinaId] = useState("todas");
+  const [unidad, setUnidad] = useState<Unidad>("toneladas");
+  const finanzas = puedeVerFinanzas(rol);
+
+  const rango = rangoDePeriodo(periodo, datos.hoy);
+  const mesCerrado = mesAnterior(datos.hoy);
+  const tituloPorId = (id: string) => datos.titulos.find((t) => t.id === id);
+  const ids = idsDeMinas(datos.minas, tituloId, minaId);
+  // Los datos de ejemplo son pocos: se calculan en cada render sin memorizar.
+  const m = metricas(datos, ids, rango);
+  const metaMes = metaDelMes(datos, ids);
+  const porTitulo = datos.titulos.filter((t) => tituloId === "todos" || t.id === tituloId).map((t) => {
+    const mt = metricas(datos, idsDeMinas(datos.minas, t.id, "todas"), rango);
+    return { titulo: t.codigo, carbon: mt.produccion.tonCarbon, despachado: mt.despacho.toneladas };
+  });
+  const filasMinas = datos.minas
+    .filter((x) => ids.includes(x.id))
+    .map((x) => ({
+      mina: x,
+      m: metricas(datos, [x.id], rango),
+      avance: avanceDeMina(datos, x.id),
+      margen: margenDeMina(datos, x.id, mesCerrado.anio, mesCerrado.mes),
+    }));
+
+  return (
+    <Restringido permitido={puedeConsultar}>
+      <PageHeader
+        titulo="Tablero general"
+        descripcion="Resumen de todas las minas. Por defecto muestra la quincena actual."
+        acciones={<ExportButtons que="el resumen" />}
+      />
+
+      <Card className="mb-5 p-4">
+        <FiltrosTablero
+          periodo={periodo}
+          tituloId={tituloId}
+          minaId={minaId}
+          onPeriodo={setPeriodo}
+          onTitulo={setTituloId}
+          onMina={setMinaId}
+        />
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          etiqueta="Carbón extraído"
+          valor={fmtTon(m.produccion.tonCarbon)}
+          detalle={`${fmtEntero(m.produccion.cochesCarbon)} coches · peña ${fmtTon(m.produccion.tonPena)}`}
+          acento="carbon"
+          icono={<Pickaxe className="size-4" aria-hidden />}
+        />
+        <StatCard
+          etiqueta="Despachado en acopio"
+          valor={fmtTon(m.despacho.toneladas)}
+          detalle={`${fmtEntero(m.despacho.viajes)} viajes · cenizas ${fmtPct(m.despacho.cenizasPct)}`}
+          acento="acopio"
+          icono={<Truck className="size-4" aria-hidden />}
+        />
+        <StatCard
+          etiqueta="Personal bajo tierra"
+          valor={fmtEntero(m.efectivo)}
+          detalle={`de ${fmtEntero(m.nomina)} en nómina activa`}
+          icono={<HardHat className="size-4" aria-hidden />}
+        />
+        <StatCard
+          etiqueta="Rendimiento por hombre"
+          valor={m.rendimiento === null ? "—" : `${fmtDos(m.rendimiento)} t`}
+          detalle="por persona efectiva al día"
+          icono={<Gauge className="size-4" aria-hidden />}
+        />
+      </div>
+
+      {metaMes && (
+        <Card className="mt-3 p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-sm text-tinta-suave">
+              Meta de {nombreMes(Number(rango.hasta.slice(5, 7)))} ·{" "}
+              {metaMes.minasConMeta} {metaMes.minasConMeta === 1 ? "mina" : "minas"} con meta
+            </p>
+            <p className="text-sm tabular-nums">
+              <strong className="text-lg">{fmtTon(metaMes.logrado)}</strong>{" "}
+              <span className="text-tinta-suave">de {fmtTon(metaMes.meta)} · {fmtEntero(metaMes.avance * 100)} %</span>
+            </p>
+          </div>
+          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-stone-100" role="progressbar" aria-label="Avance de la meta del mes" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(metaMes.avance * 100))}>
+            <div className="h-full rounded-full bg-marca" style={{ width: `${Math.min(100, metaMes.avance * 100)}%` }} />
+          </div>
+          <p className="mt-1.5 text-xs text-tinta-suave">Las metas diarias y quincenales se suman en su equivalente del mes.</p>
+        </Card>
+      )}
+
+      <AlertasRequerimientos minaIds={ids} />
+
+      <div className="mt-5 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+        <Card>
+          <CardHeader
+            titulo="Producción diaria"
+            descripcion="Carbón y peña registrados por los encargados"
+            accion={
+              <Segmented
+                etiqueta="Unidad"
+                valor={unidad}
+                onChange={setUnidad}
+                opciones={[
+                  { valor: "toneladas", etiqueta: "Toneladas" },
+                  { valor: "coches", etiqueta: "Coches" },
+                ]}
+              />
+            }
+          />
+          <div className="p-3 sm:p-4">
+            {m.serie.length ? <ProduccionDiariaChart datos={m.serie} unidad={unidad} /> : <SinDatos />}
+          </div>
+        </Card>
+        <Card>
+          <CardHeader titulo="Por título minero" descripcion="Carbón extraído frente a lo despachado" />
+          <div className="p-3 sm:p-4">
+            <PorTituloChart datos={porTitulo} />
+          </div>
+        </Card>
+      </div>
+
+      <Card className="mt-5">
+        <CardHeader titulo="Comparativo de minas" descripcion="Toque una mina para ver su detalle" />
+        <TableWrap titulo="Comparativo de minas">
+          <thead>
+            <tr>
+              <Th>Mina</Th>
+              <Th>Título</Th>
+              <Th num>Carbón</Th>
+              <Th num>Peña</Th>
+              <Th num>Despachado</Th>
+              <Th num>Cenizas</Th>
+              <Th num>Bajo tierra</Th>
+              <Th num>Rend. por hombre</Th>
+              <Th num>Meta</Th>
+              {finanzas && <Th num>Margen {mesCorto(mesCerrado.mes)}.</Th>}
+            </tr>
+          </thead>
+          <tbody>
+            {filasMinas.map(({ mina, m: mm, avance, margen }) => (
+              <tr key={mina.id} className="hover:bg-stone-50">
+                <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
+                  <Link href={`/minas/${mina.id}`} className="text-marca-fuerte hover:underline">
+                    {mina.nombre}
+                  </Link>
+                </th>
+                <Td className="font-mono text-xs">{tituloPorId(mina.tituloId)?.codigo}</Td>
+                <Td num>{fmtTon(mm.produccion.tonCarbon)}</Td>
+                <Td num>{fmtTon(mm.produccion.tonPena)}</Td>
+                <Td num>{fmtTon(mm.despacho.toneladas)}</Td>
+                <Td num>{fmtPct(mm.despacho.cenizasPct)}</Td>
+                <Td num>
+                  {mm.efectivo} / {mm.nomina}
+                </Td>
+                <Td num>{mm.rendimiento === null ? "—" : `${fmtDos(mm.rendimiento)} t`}</Td>
+                <Td num className={cn(avance && (avance.atrasada ? "text-amber-700" : "text-emerald-700"), "font-medium")}>
+                  {avance ? `${fmtEntero(avance.avance * 100)} %` : "—"}
+                </Td>
+                {finanzas && (
+                  <Td num>
+                    {margen.margen === null ? (
+                      <span className="text-tinta-suave">Sin nómina</span>
+                    ) : (
+                      <span className={margen.margen < 0 ? "text-rose-700" : undefined}>
+                        {fmtMillones(margen.margen)} <span className="text-tinta-suave">({fmtPct(margen.margenPct)})</span>
+                      </span>
+                    )}
+                  </Td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </TableWrap>
+      </Card>
+    </Restringido>
+  );
+}
+
+function SinDatos() {
+  return <p className="py-16 text-center text-sm text-tinta-suave">No hay registros en este período.</p>;
+}
+
+/** Requerimientos de la ANM vencidos o que vencen en los próximos 15 días, para las minas del filtro. */
+function AlertasRequerimientos({ minaIds }: { minaIds: string[] }) {
+  const datos = useDatos();
+  const titulos = new Set(datos.minas.filter((m) => minaIds.includes(m.id)).map((m) => m.tituloId));
+  const alertas = datos.requerimientos
+    .filter((r) => titulos.has(r.tituloId) && (!r.minaId || minaIds.includes(r.minaId)))
+    .map((r) => ({ r, situacion: situacionPlazo(r, datos.hoy) }))
+    .filter((x) => x.situacion === "VENCIDO" || x.situacion === "POR_VENCER")
+    .sort((a, b) => (a.r.vence ?? "").localeCompare(b.r.vence ?? ""));
+  if (alertas.length === 0) return null;
+  return (
+    <Card className="mt-3 border-amber-200">
+      <CardHeader
+        titulo="Requerimientos de la autoridad minera por atender"
+        descripcion={`${alertas.filter((a) => a.situacion === "VENCIDO").length} vencidos · ${alertas.filter((a) => a.situacion === "POR_VENCER").length} vencen en los próximos 15 días`}
+      />
+      <ul className="divide-y divide-linea">
+        {alertas.map(({ r, situacion }) => {
+          const titulo = datos.titulos.find((t) => t.id === r.tituloId);
+          const mina = r.minaId ? datos.minas.find((m) => m.id === r.minaId) : null;
+          return (
+            <li key={r.id}>
+              <Link
+                href={mina ? `/minas/${mina.id}` : `/titulos/${r.tituloId}`}
+                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-stone-50 sm:px-5"
+              >
+                <span>
+                  <span className="font-medium">{r.descripcion}</span>
+                  <span className="block text-xs text-tinta-suave">
+                    Título {titulo?.codigo}
+                    {mina && ` · ${mina.nombre}`} · {r.acto}
+                  </span>
+                </span>
+                <PlazoBadge situacion={situacion} vence={r.vence} />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}

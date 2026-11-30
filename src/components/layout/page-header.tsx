@@ -1,0 +1,59 @@
+"use client";
+
+import Link from "next/link";
+import { ChevronRight, Lock } from "lucide-react";
+import { useSesion } from "@/lib/datos/sesion";
+import type { Rol } from "@/lib/types";
+
+export function PageHeader({
+  titulo,
+  descripcion,
+  migas,
+  acciones,
+}: {
+  titulo: string;
+  descripcion?: React.ReactNode;
+  migas?: { href: string; etiqueta: string }[];
+  acciones?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        {migas && (
+          <nav aria-label="Ruta" className="mb-1.5 flex flex-wrap items-center gap-1 text-sm text-tinta-suave">
+            {migas.map((m) => (
+              <span key={m.href} className="flex items-center gap-1">
+                <Link href={m.href} className="hover:text-tinta hover:underline">
+                  {m.etiqueta}
+                </Link>
+                <ChevronRight className="size-3.5" aria-hidden />
+              </span>
+            ))}
+          </nav>
+        )}
+        <h1 className="font-display text-2xl font-bold tracking-tight">{titulo}</h1>
+        {descripcion && <p className="mt-1 text-sm text-tinta-suave">{descripcion}</p>}
+      </div>
+      {acciones && <div className="flex flex-wrap gap-2">{acciones}</div>}
+    </div>
+  );
+}
+
+/** Muestra el contenido solo a los roles permitidos. */
+export function Restringido({ permitido, children }: { permitido: (rol: Rol) => boolean; children: React.ReactNode }) {
+  const { rol } = useSesion();
+  if (permitido(rol)) return children;
+  return (
+    <div className="mx-auto mt-16 max-w-sm text-center">
+      <Lock className="mx-auto size-8 text-tinta-suave" aria-hidden />
+      <h1 className="mt-3 text-lg font-semibold">Sin acceso</h1>
+      <p className="mt-1 text-sm text-tinta-suave">Su usuario no tiene permiso para ver esta sección.</p>
+    </div>
+  );
+}
+
+/** Muestra el contenido solo si el rol cumple la condición (sin mensaje alterno). */
+export function SoloSi({ permitido, children }: { permitido: (rol: Rol) => boolean; children: React.ReactNode }) {
+  const { rol } = useSesion();
+  return permitido(rol) ? children : null;
+}

@@ -1,0 +1,250 @@
+"use client";
+
+import { useState } from "react";
+import { FileSpreadsheet, Lock, Plus, Trash2, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, StatCard } from "@/components/ui/card";
+import { Field, Input, Segmented, Select } from "@/components/ui/fields";
+import { TableWrap, Td, Th } from "@/components/ui/table";
+import { useAviso } from "@/components/ui/toast";
+import { RevisionBadge } from "@/components/revision";
+import { SoloSi } from "@/components/layout/page-header";
+import { margenDeMina } from "@/lib/datos/consultas";
+import { useDatos } from "@/lib/datos/store";
+import { useSesion } from "@/lib/datos/sesion";
+import { fechaCorta, mesAnterior, mesesRecientes, nombreMes } from "@/lib/fechas";
+import { fmtEntero, fmtMillones, fmtPct, fmtPesos, fmtTon } from "@/lib/formato";
+import { puedeGestionarNomina } from "@/lib/permisos";
+import { cn } from "@/lib/cn";
+import type { Mina } from "@/lib/types";
+import { SubirNominaDialog } from "./subir-nomina-dialog";
+
+export function TabNominaMargen({ mina }: { mina: Mina }) {
+  const datos = useDatos();
+  const { rol } = useSesion();
+  const cerrado = mesAnterior(datos.hoy);
+  const [mesSel, setMesSel] = useState(`${cerrado.anio}-${cerrado.mes}`);
+  const [subir, setSubir] = useState(false);
+  const [anio, mes] = mesSel.split("-").map(Number);
+  const admin = puedeGestionarNomina(rol);
+  const m = margenDeMina(datos, mina.id, anio, mes);
+  const nominas = datos.nominas
+    .filter((n) => n.minaId === mina.id)
+    .sort((a, b) => b.anio - a.anio || b.mes - a.mes);
+  const ajustes = datos.ajustes.filter((a) => a.minaId === mina.id && a.anio === anio && a.mes === mes);
+
+  return (
+    <div className="grid gap-5">
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <Select aria-label="Mes" value={mesSel} onChange={(e) => setMesSel(e.target.value)} className="capitalize sm:w-52">
+          {mesesRecientes(datos.hoy).map((x) => (
+            <option key={`${x.anio}-${x.mes}`} value={`${x.anio}-${x.mes}`}>
+              {nombreMes(x.mes)} {x.anio}
+            </option>
+          ))}
+        </Select>
+        {admin ? (
+          <Button onClick={() => setSubir(true)}>
+            <Upload className="size-4" aria-hidden /> Subir nómina
+          </Button>
+        ) : (
+          <p className="inline-flex items-center gap-1.5 text-sm text-tinta-suave">
+            <Lock className="size-4 shrink-0" aria-hidden /> Solo el administrador y el superadministrador pueden subir la nómina y ajustar el margen.
+          </p>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          etiqueta="Ingresos"
+          valor={fmtMillones(m.ingresos)}
+          detalle={`${fmtTon(m.toneladasDespachadas)} × ${fmtPesos(m.precioTonelada)}`}
+          acento="acopio"
+        />
+        <StatCard
+          etiqueta="Nómina"
+          valor={m.nomina === null ? "Pendiente" : fmtMillones(m.nomina)}
+          detalle={m.nomina === null ? "Aún no se ha subido" : "Costo del mes"}
+          acento="carbon"
+        />
+        <StatCard etiqueta="Ajustes" valor={fmtMillones(m.ajustes)} detalle={`${ajustes.length} conceptos`} />
+        <StatCard
+          etiqueta="Margen"
+          valor={fmtMillones(m.margen)}
+          detalle={m.margenPct === null ? "Falta la nómina" : `${fmtPct(m.margenPct)} de los ingresos`}
+          acento="marca"
+        />
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <ParametrosMargen key={`${anio}-${mes}`} mina={mina} anio={anio} mes={mes} editable={admin} />
+
+        <Card>
+          <CardHeader titulo="Nóminas cargadas" descripcion="Una por mes. Si se vuelve a subir, sube su revisión." />
+          {nominas.length === 0 ? (
+            <p className="py-12 text-center text-sm text-tinta-suave">Todavía no hay nóminas cargadas.</p>
+          ) : (
+            <TableWrap titulo="Nóminas cargadas">
+              <thead>
+                <tr>
+                  <Th>Mes</Th>
+                  <Th num>Trabajadores</Th>
+                  <Th num>Total</Th>
+                  <Th>Rev.</Th>
+                  <Th>Cargada</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {nominas.map((n) => (
+                  <tr key={n.id} className="hover:bg-stone-50">
+                    <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium capitalize">
+                      <span className="inline-flex items-center gap-1.5">
+                        <FileSpreadsheet className="size-4 text-emerald-700" aria-hidden />
+                        {nombreMes(n.mes)}
+                      </span>
+                    </th>
+                    <Td num>{fmtEntero(n.trabajadores)}</Td>
+                    <Td num className="font-medium">{fmtPesos(n.totalPesos)}</Td>
+                    <Td>
+                      <RevisionBadge registro={n} titulo={`Nómina de ${nombreMes(n.mes)}`} />
+                    </Td>
+                    <Td className="text-tinta-suave">
+                      {fechaCorta(n.fechaCarga)} · {n.cargadoPor}
+                    </Td>
+                  </tr>
+                ))}
+              </tbody>
+            </TableWrap>
+          )}
+        </Card>
+      </div>
+
+      {subir && (
+        <SubirNominaDialog
+          mina={mina}
+          trabajadores={datos.trabajadores.filter((t) => t.minaId === mina.id && t.estado !== "RETIRADO")}
+          onClose={() => setSubir(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ParametrosMargen({ mina, anio, mes, editable }: { mina: Mina; anio: number; mes: number; editable: boolean }) {
+  const datos = useDatos();
+  const avisar = useAviso();
+  const precioActual = datos.minas.find((x) => x.id === mina.id)!.precioTonelada;
+  const [precio, setPrecio] = useState(precioActual);
+  const [concepto, setConcepto] = useState("");
+  const [valor, setValor] = useState(0);
+  const [tipo, setTipo] = useState<"costo" | "ingreso">("costo");
+  const ajustes = datos.ajustes.filter((a) => a.minaId === mina.id && a.anio === anio && a.mes === mes);
+
+  return (
+    <Card>
+      <CardHeader titulo="Cómo se calcula el margen" descripcion="Ingresos − nómina + ajustes" />
+      <div className="grid gap-5 p-4 sm:p-5">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-48 flex-1">
+            <Field etiqueta="Precio por tonelada despachada (COP)">
+              {(id) => (
+                <Input
+                  id={id}
+                  type="number"
+                  inputMode="numeric"
+                  step={1000}
+                  min={0}
+                  value={precio}
+                  disabled={!editable}
+                  onChange={(e) => setPrecio(Number(e.target.value))}
+                />
+              )}
+            </Field>
+          </div>
+          <SoloSi permitido={puedeGestionarNomina}>
+            <Button
+              variante="secundario"
+              disabled={precio === precioActual || precio <= 0}
+              onClick={async () => {
+                if (await datos.cambiarPrecio(mina.id, precio)) avisar("Precio actualizado: el margen ya se recalculó.");
+              }}
+            >
+              Guardar precio
+            </Button>
+          </SoloSi>
+        </div>
+
+        <div>
+          <p className="text-sm font-medium capitalize">Ajustes de {nombreMes(mes)}</p>
+          {ajustes.length === 0 ? (
+            <p className="mt-1 text-sm text-tinta-suave">Sin ajustes este mes.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-linea rounded-lg border border-linea text-sm">
+              {ajustes.map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span>{a.concepto}</span>
+                  <span className="flex items-center gap-2">
+                    <span className={cn("font-medium tabular-nums", a.valor < 0 ? "text-rose-700" : "text-emerald-700")}>
+                      {fmtPesos(a.valor)}
+                    </span>
+                    {editable && (
+                      <button
+                        type="button"
+                        onClick={() => datos.quitarAjuste(a.id)}
+                        aria-label={`Quitar ajuste ${a.concepto}`}
+                        className="rounded p-1 text-tinta-suave hover:bg-stone-100 hover:text-rose-700"
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </button>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {editable && (
+          <form
+            className="grid gap-3 rounded-xl bg-stone-50 p-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const ok = await datos.agregarAjuste({
+                minaId: mina.id,
+                anio,
+                mes,
+                concepto: concepto.trim(),
+                valor: tipo === "costo" ? -Math.abs(valor) : Math.abs(valor),
+              });
+              if (ok) {
+                setConcepto("");
+                setValor(0);
+              }
+            }}
+          >
+            <Segmented
+              etiqueta="Tipo de ajuste"
+              valor={tipo}
+              onChange={setTipo}
+              opciones={[
+                { valor: "costo", etiqueta: "Costo (resta)" },
+                { valor: "ingreso", etiqueta: "Ingreso (suma)" },
+              ]}
+            />
+            <div className="grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
+              <Field etiqueta="Concepto">{(id) => <Input id={id} value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej. Combustible" />}</Field>
+              <Field etiqueta="Valor (COP)">
+                {(id) => (
+                  <Input id={id} type="number" inputMode="numeric" min={0} step={1000} value={valor || ""} onChange={(e) => setValor(Number(e.target.value))} />
+                )}
+              </Field>
+              <Button type="submit" disabled={concepto.trim().length < 2 || valor <= 0}>
+                <Plus className="size-4" aria-hidden /> Agregar
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </Card>
+  );
+}

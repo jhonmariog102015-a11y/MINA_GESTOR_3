@@ -17,10 +17,12 @@
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
     "lucide-react": "^1.77.0",
+    "mariadb": "^3.5.5",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",

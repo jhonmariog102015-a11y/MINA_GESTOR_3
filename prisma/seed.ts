@@ -7,8 +7,8 @@
 
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { crearAdaptador } from "../src/server/adaptador";
 import * as ejemplo from "../src/lib/semilla/datos-ejemplo";
 import type { Revisable } from "../src/lib/types";
 import { USUARIOS_DE_PRUEBA } from "./usuarios-de-prueba";
@@ -30,11 +30,13 @@ async function main() {
     throw new Error("La semilla de datos de ejemplo no se ejecuta en producción.");
   }
   const url = process.env.DATABASE_URL;
-  if (!url?.startsWith("file:")) {
-    throw new Error("La semilla solo llena la base local de SQLite (DATABASE_URL=file:...).");
+  // Solo bases de este computador: la de SQLite o un MySQL local de pruebas. Nunca la del hosting.
+  const local = url?.startsWith("file:") || /^(mysql|mariadb):\/\/[^@/]*@?(localhost|127\.0\.0\.1)[:/]/.test(url ?? "");
+  if (!url || !local) {
+    throw new Error("La semilla solo llena una base local (SQLite, o MySQL en localhost para pruebas).");
   }
   const reiniciar = process.argv.includes("--reiniciar");
-  const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url }) });
+  const db = new PrismaClient({ adapter: crearAdaptador(url) });
 
   try {
     if ((await db.usuario.count()) > 0) {

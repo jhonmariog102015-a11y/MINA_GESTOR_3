@@ -15,6 +15,15 @@ npm run dev
 ```
 
 Abrir <http://localhost:3000> y entrar con una de las cuentas de `USUARIOS-DE-PRUEBA.md`.
+
+## Pruebas automáticas
+
+```bash
+npm test            # corre una vez todas las pruebas
+npm run test:watch  # las vuelve a correr al guardar un archivo
+```
+
+Las pruebas (`src/lib/*.test.ts`, con Vitest) revisan las reglas de negocio: toneladas, rendimiento por hombre, metas y proyección, margen, regalías, plazos de la ANM y períodos de fechas. Si se cambia una regla, la prueba que falle muestra qué cifra cambió.
 Para borrar lo registrado y volver a los datos de ejemplo: `npm run db:seed -- --reiniciar`.
 
 ## Pantallas

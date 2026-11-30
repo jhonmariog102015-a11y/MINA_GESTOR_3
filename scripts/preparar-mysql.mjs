@@ -44,7 +44,8 @@ for (const [modelo, campo, tipo] of TEXTOS_LARGOS) {
   const bloque = new RegExp(`(model ${modelo} \\{[\\s\\S]*?\\n\\})`);
   const m = esquema.match(bloque);
   if (!m) throw new Error(`No se encontró el modelo ${modelo} en el esquema.`);
-  const linea = new RegExp(`(\\n\\s+${campo}\\s+String\\??)([^\\n]*)`);
+  // [^\r\n]: en Windows las líneas terminan en \r\n y la anotación debe quedar antes del \r.
+  const linea = new RegExp(`(\\n[ \\t]+${campo}[ \\t]+String\\??)([^\\r\\n]*)`);
   const l = m[1].match(linea);
   if (!l) throw new Error(`No se encontró el campo ${modelo}.${campo} (¿cambió de nombre?).`);
   if (l[2].includes("@db.")) continue;

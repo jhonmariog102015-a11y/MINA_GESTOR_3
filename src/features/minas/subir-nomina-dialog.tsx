@@ -73,6 +73,20 @@ export function SubirNominaDialog({
     }
   }
 
+  /** Plantilla CSV con los trabajadores activos de la mina: solo falta escribir el total devengado de cada uno. */
+  function descargarPlantilla() {
+    const activos = trabajadores.filter((t) => t.estado !== "RETIRADO");
+    const lineas = ["cedula;nombre;total", ...activos.map((t) => `${t.cedula};${t.nombre.replace(/;/g, ",")};`)];
+    // BOM para que Excel abra las tildes bien.
+    const blob = new Blob(["﻿" + lineas.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `plantilla-nomina-${mina.nombre.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-")}-${anio}-${String(mes).padStart(2, "0")}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async function guardar() {
     if (!archivo) return;
     setGuardando(true);
@@ -147,7 +161,7 @@ export function SubirNominaDialog({
             >
               <FileSpreadsheet className="size-4" aria-hidden /> Usar salarios de referencia
             </Button>
-            <Button variante="fantasma" tamano="sm" onClick={() => avisar("La plantilla de nómina en Excel estará disponible en la próxima versión.")}>
+            <Button variante="fantasma" tamano="sm" onClick={descargarPlantilla}>
               <Download className="size-4" aria-hidden /> Descargar plantilla
             </Button>
           </div>

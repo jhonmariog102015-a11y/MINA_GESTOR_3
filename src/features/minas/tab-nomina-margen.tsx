@@ -67,7 +67,7 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
           detalle={m.nomina === null ? "Aún no se ha subido" : "Costo del mes"}
           acento="carbon"
         />
-        <StatCard etiqueta="Ajustes" valor={fmtMillones(m.ajustes)} detalle={`${ajustes.length} conceptos`} />
+        <StatCard etiqueta="Ajustes" valor={fmtMillones(m.ajustes)} detalle={`${ajustes.length} ${ajustes.length === 1 ? "concepto" : "conceptos"}`} />
         <StatCard
           etiqueta="Margen"
           valor={fmtMillones(m.margen)}

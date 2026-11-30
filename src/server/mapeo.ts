@@ -119,7 +119,8 @@ export const aRegalia = (r: BD.Regalia, h: HistorialPorRegistro): Regalia => ({
   mes: r.mes,
   toneladasDeclaradas: r.toneladasDeclaradas,
   estado: r.estado as EstadoRegalia,
-  soporte: r.soporte ?? undefined,
+  // El PDF real está en SoporteRegalia; quien carga los datos pone aquí su nombre si existe.
+  soporte: undefined,
   revision: r.revision,
   historial: historialDe(h, "REGALIA", r.id),
 });

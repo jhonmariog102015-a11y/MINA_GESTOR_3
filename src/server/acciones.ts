@@ -285,7 +285,9 @@ export async function corregirRegalia(registroId: string, cambios: { toneladasDe
         data: { entidad: "REGALIA", registroId, revision, fecha: hoyEnColombia(), usuario: u.nombre, descripcion: `${detalle}. Motivo: ${m}` },
       }),
     ]);
-    return mapa.aRegalia(fila, await historialDe("REGALIA", registroId));
+    // El soporte que se muestra es el PDF guardado (no el nombre de referencia de los datos de ejemplo).
+    const soporte = await db.soporteRegalia.findUnique({ where: { regaliaId: registroId }, select: { nombre: true } });
+    return { ...mapa.aRegalia(fila, await historialDe("REGALIA", registroId)), soporte: soporte?.nombre };
   }, { accion: "Corrigió regalía", detalle: async (r) => `${await nombreMina(r.minaId)}, ${r.mes}/${r.anio} (revisión ${r.revision}): ${r.historial.at(-1)?.descripcion ?? ""}` });
 }
 

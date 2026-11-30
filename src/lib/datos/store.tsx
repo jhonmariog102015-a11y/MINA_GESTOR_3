@@ -222,6 +222,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
       for (const p of lista) {
         let r: Resultado<ProduccionTurno | Despacho>;
         try {
+          // Sin tiempo límite a propósito: si se cortara una petición que sí llegó, el reintento duplicaría el despacho.
           r = p.tipo === "produccion" ? await servidor.registrarProduccion(p.entrada) : await servidor.registrarDespacho(p.entrada);
         } catch {
           break; // sigue sin conexión: se reintenta más tarde
@@ -251,14 +252,17 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
   }, [usuario.id, actualizarPendientes, avisar]);
 
   useEffect(() => {
-    void enviarPendientes();
+    // El primer intento espera a que la página termine de arrancar: una acción del servidor llamada
+    // en el mismo instante en que carga la página puede fallar y dejaría el registro sin enviar.
+    const inicial = window.setTimeout(() => void enviarPendientes(), 2_000);
     const alVolver = () => void enviarPendientes();
     window.addEventListener("online", alVolver);
-    // Por si el celular no avisa que volvió la señal: se reintenta cada minuto mientras haya pendientes.
+    // Por si el celular no avisa que volvió la señal: se reintenta cada 30 segundos mientras haya pendientes.
     const reintento = window.setInterval(() => {
       if (leerPendientes(usuario.id).length > 0) void enviarPendientes();
-    }, 60_000);
+    }, 30_000);
     return () => {
+      window.clearTimeout(inicial);
       window.removeEventListener("online", alVolver);
       window.clearInterval(reintento);
     };

@@ -109,6 +109,26 @@ Probado el 30 de noviembre de 2026 con MySQL 9.5 en local: migraciones, datos de
 
 Para probar MySQL en este PC sin tocar nada instalado: crear una base vacía en un MySQL local, poner su dirección `mysql://root@127.0.0.1:PUERTO/mina_gestor` en el `.env` de una copia del proyecto, seguir los pasos 1 y 2 y correr `npm run db:seed`.
 
+## Prueba gratis en Vercel (con TiDB Cloud)
+
+Para que el cliente pruebe la página en internet sin pagar hosting: la aplicación en **Vercel** (plan Hobby, gratis) y la base en **TiDB Cloud Starter** (gratis, compatible con MySQL, sin tarjeta de crédito). SQLite no sirve en Vercel porque los archivos se borran en cada arranque.
+
+Lo que ya está en el repositorio:
+
+- `vercel.json`: Vercel compila con `node scripts/vercel-build.mjs`, en la región `iad1` (Washington), la misma de la base en AWS `us-east-1`. Solo se publica la rama `main` (producción): las ramas de prueba no se compilan, así nunca tocan la base.
+- `scripts/vercel-build.mjs`: cambia el esquema a MySQL en la copia de Vercel (el repositorio sigue en SQLite), crea o actualiza las tablas con `prisma db push`, carga los datos de ejemplo **una sola vez** (si la base está vacía) y compila. Si un cambio del esquema fuera a borrar datos, la compilación se detiene y la versión anterior sigue en línea.
+- `src/server/direccion-mysql.ts`: la conexión va cifrada (TLS) cuando la dirección trae `sslaccept=strict`, como la entrega TiDB.
+- Cuentas: los mismos correos de `USUARIOS-DE-PRUEBA.md`, todas con la clave de `DEMO_CLAVE`. Las contraseñas de ese archivo no funcionan en Vercel, porque el repositorio es público.
+
+Variables en Vercel (Settings → Environment Variables, entorno *Production*):
+
+| Variable | Valor |
+| --- | --- |
+| `DATABASE_URL` | La dirección que da TiDB en **Connect → Connect With: Prisma**, terminada en `?sslaccept=strict` |
+| `DEMO_CLAVE` | Clave para todas las cuentas de prueba, de al menos 12 caracteres. Sin ella no se cargan datos de ejemplo |
+
+Límites de la prueba: los PDF de regalías pueden pesar hasta unos 4 MB (Vercel no recibe envíos de más de 4,5 MB); el plan gratis de TiDB trae 5 GiB y 50 millones de unidades de consulta al mes. Para la producción real se sigue el apartado de Hostinger (con migraciones, no `db push`).
+
 ## Funciones agregadas
 
 - **Contraseñas:** cada usuario cambia la suya con el ícono de la llave (arriba a la derecha); el administrador restablece la de otro desde Usuarios. Ambas cierran las sesiones abiertas del usuario.

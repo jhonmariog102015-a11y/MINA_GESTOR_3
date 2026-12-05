@@ -10,31 +10,8 @@ import { useAviso } from "@/components/ui/toast";
 import { useDatos } from "@/lib/datos/store";
 import { mesesRecientes, nombreMes } from "@/lib/fechas";
 import { fmtPesos } from "@/lib/formato";
+import { leerCsvNomina, totalesRaros, type FilaNomina } from "@/lib/nomina-csv";
 import type { Mina, Trabajador } from "@/lib/types";
-
-interface FilaNomina {
-  cedula: string;
-  nombre: string;
-  total: number;
-}
-
-/**
- * Lee un CSV de nómina con columnas cédula, nombre y total devengado (separadas por ; o ,).
- * La primera fila puede ser el encabezado. Devuelve null si no encuentra filas válidas.
- */
-function leerCsv(texto: string): FilaNomina[] | null {
-  const lineas = texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const separador = lineas[0]?.includes(";") ? ";" : ",";
-  const filas: FilaNomina[] = [];
-  for (const linea of lineas) {
-    const celdas = linea.split(separador).map((c) => c.trim().replace(/^"|"$/g, ""));
-    if (celdas.length < 3) continue;
-    const total = Number(celdas[celdas.length - 1].replace(/[$\s.]/g, "").replace(",", "."));
-    if (!/^\d{5,12}$/.test(celdas[0]) || !Number.isFinite(total)) continue; // encabezado u otra fila
-    filas.push({ cedula: celdas[0], nombre: celdas[1], total: Math.round(total) });
-  }
-  return filas.length ? filas : null;
-}
 
 /** Subir la nómina del mes. Un CSV se lee completo; con un Excel se escriben a mano el total y el número de trabajadores. */
 export function SubirNominaDialog({
@@ -70,8 +47,18 @@ export function SubirNominaDialog({
     if (!f) return setArchivo(null);
     setArchivo(f.name);
     if (f.name.toLowerCase().endsWith(".csv")) {
-      const leidas = leerCsv(await f.text());
-      if (leidas) setFilasArchivo(leidas);
+      const leidas = leerCsvNomina(await f.text());
+      if (leidas) {
+        setFilasArchivo(leidas);
+        const raros = totalesRaros(leidas);
+        if (raros.length) {
+          setAviso(
+            `Revise ${raros.length === 1 ? "este total, que se sale" : "estos totales, que se salen"} de lo normal: ` +
+              raros.map((r) => `${r.nombre} ${fmtPesos(r.total)}`).join("; ") +
+              ". Si está mal, corrija el archivo y vuelva a elegirlo.",
+          );
+        }
+      }
       else setAviso("No se encontraron filas con cédula, nombre y total en el CSV. Escriba abajo el total y el número de trabajadores.");
     } else {
       setAviso("Por ahora se lee el contenido de archivos CSV. Para este Excel, escriba abajo el total y el número de trabajadores.");
@@ -158,7 +145,7 @@ export function SubirNominaDialog({
               <Download className="size-4" aria-hidden /> Descargar plantilla
             </Button>
           </div>
-          {aviso && <p className="text-xs text-amber-800">{aviso}</p>}
+          {aviso && <p className="text-sm text-amber-800">{aviso}</p>}
         </div>
 
         {archivo && !filasArchivo && (

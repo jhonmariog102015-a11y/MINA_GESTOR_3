@@ -120,7 +120,7 @@ export function MargenView() {
               {filas.map(({ mina, margen, avance }) => (
                 <tr key={mina.id} className="hover:bg-stone-50">
                   <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
-                    <Link href={`/minas/${mina.id}`} className="text-marca-fuerte hover:underline">
+                    <Link href={`/minas/${mina.id}?pestana=nomina&mes=${mesSel}`} className="text-marca-fuerte hover:underline">
                       {mina.nombre}
                     </Link>
                   </th>

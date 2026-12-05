@@ -29,7 +29,7 @@ let n = 0;
 function turno(fecha: string, cochesCarbon: number, cochesPena = 0, capacidadCocheTon = 2.5, minaId = "m1"): ProduccionTurno {
   return {
     id: `p${++n}`, minaId, fecha, turno: 1, cochesCarbon, cochesPena, capacidadCocheTon,
-    registradoPor: "prueba", revision: 1, historial: [],
+    registradoPor: "prueba", observaciones: null, revision: 1, historial: [],
   };
 }
 

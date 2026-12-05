@@ -219,9 +219,11 @@ function ParametrosMargen({ mina, anio, mes, editable }: { mina: Mina; anio: num
                     {editable && (
                       <button
                         type="button"
-                        onClick={() => datos.quitarAjuste(a.id)}
+                        onClick={() => {
+                          if (window.confirm(`¿Quitar el ajuste "${a.concepto}" (${fmtPesos(a.valor)})? El margen del mes cambia.`)) void datos.quitarAjuste(a.id);
+                        }}
                         aria-label={`Quitar ajuste ${a.concepto}`}
-                        className="rounded p-1 text-tinta-suave hover:bg-stone-100 hover:text-rose-700"
+                        className="grid size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-rose-700"
                       >
                         <Trash2 className="size-4" aria-hidden />
                       </button>

@@ -32,6 +32,8 @@ export function UsuariosView() {
   const [restablecer, setRestablecer] = useState<{ id: string; nombre: string } | null>(null);
 
   async function alternarActivo(id: string, nombre: string, activo: boolean) {
+    // Desactivar cierra las sesiones de la persona al instante: se confirma para no sacar a un encargado en turno.
+    if (!activo && !window.confirm(`¿Desactivar a ${nombre}? No podrá entrar y sus sesiones abiertas se cierran ya.`)) return;
     if (await datos.cambiarActivoUsuario(id, activo)) {
       avisar(activo ? `${nombre} puede volver a entrar.` : `${nombre} ya no puede entrar. Sus sesiones abiertas se cerraron.`);
     }
@@ -82,10 +84,10 @@ export function UsuariosView() {
                   <Td className="text-tinta-suave">{u.minaId ? datos.minas.find((m) => m.id === u.minaId)?.nombre ?? "—" : "—"}</Td>
                   <Td className="text-tinta-suave">{fechaHora(u.ultimoIngreso)}</Td>
                   <Td>
-                    <label className="inline-flex items-center gap-2 text-sm">
+                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
                       <input
                         type="checkbox"
-                        className="size-4 accent-[var(--color-marca)]"
+                        className="size-5 accent-[var(--color-tinta)]"
                         checked={u.activo}
                         disabled={bloqueado}
                         onChange={(e) => alternarActivo(u.id, u.nombre, e.target.checked)}
@@ -114,6 +116,9 @@ export function UsuariosView() {
   );
 }
 
+/** Valor del selector para el encargado de acopio (sin mina asignada). */
+const ACOPIO = "__acopio__";
+
 const VACIO: EntradaUsuario = { nombre: "", email: "", rol: "VISUALIZADOR", cargo: "", minaId: "", password: "" };
 
 function NuevoUsuarioDialog({ esSuperadmin, onClose }: { esSuperadmin: boolean; onClose: () => void }) {
@@ -122,11 +127,17 @@ function NuevoUsuarioDialog({ esSuperadmin, onClose }: { esSuperadmin: boolean; 
   const [form, setForm] = useState<EntradaUsuario>(VACIO);
   const [guardando, setGuardando] = useState(false);
   const roles = (Object.keys(ETIQUETA_ROL) as Rol[]).filter((r) => r !== "SUPERADMIN" || esSuperadmin);
-  const valido = form.nombre.trim().length > 2 && /.+@.+\..+/.test(form.email) && form.cargo.trim().length > 1 && form.password.length >= 10;
+  // La mina del encargado no tiene valor por defecto: si arrancara en acopio, un olvido daría acceso a los despachos de todas.
+  const valido =
+    form.nombre.trim().length > 2 &&
+    /.+@.+\..+/.test(form.email) &&
+    form.cargo.trim().length > 1 &&
+    form.password.length >= 10 &&
+    (form.rol !== "OPERADOR" || form.minaId !== "");
 
   async function guardar() {
     setGuardando(true);
-    const ok = await datos.crearUsuario({ ...form, minaId: form.rol === "OPERADOR" ? form.minaId || undefined : undefined });
+    const ok = await datos.crearUsuario({ ...form, minaId: form.rol === "OPERADOR" && form.minaId !== ACOPIO ? form.minaId : undefined });
     setGuardando(false);
     if (ok) {
       avisar(`Usuario creado. Entréguele a ${form.nombre.trim()} su correo y la contraseña inicial.`);
@@ -167,10 +178,13 @@ function NuevoUsuarioDialog({ esSuperadmin, onClose }: { esSuperadmin: boolean; 
           )}
         </Field>
         {form.rol === "OPERADOR" && (
-          <Field etiqueta="Mina asignada" ayuda="Déjelo en acopio si la persona registra despachos de varias minas.">
+          <Field etiqueta="Mina asignada" ayuda="Elija acopio solo si la persona registra despachos de varias minas.">
             {(id) => (
-              <Select id={id} value={form.minaId} onChange={(e) => setForm((f) => ({ ...f, minaId: e.target.value }))}>
-                <option value="">Acopio (todas las minas)</option>
+              <Select id={id} value={form.minaId} onChange={(e) => setForm((f) => ({ ...f, minaId: e.target.value }))} required>
+                <option value="" disabled>
+                  Elija la mina o acopio
+                </option>
+                <option value={ACOPIO}>Acopio (todas las minas)</option>
                 {datos.minas.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.nombre}

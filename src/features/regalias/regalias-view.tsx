@@ -25,7 +25,11 @@ const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 /** Consolidado por título: minas en filas, meses en columnas, como el Excel actual de regalías. */
 export function RegaliasView() {
   const datos = useDatos();
-  const ANIO = Number(datos.hoy.slice(0, 4));
+  // Años con regalías registradas, más el actual: en enero se puede revisar el cuarto trimestre del año anterior.
+  const actual = datos.hoy.slice(0, 4);
+  const anios = [...new Set([actual, ...datos.regalias.map((r) => String(r.anio))])].sort().reverse();
+  const [anioSel, setAnio] = useParametro<string>("anio", actual, anios);
+  const ANIO = Number(anioSel);
   const conRegalias = (tid: string) => datos.minas.some((m) => m.tituloId === tid && datos.regalias.some((r) => r.minaId === m.id));
   const porDefecto = datos.titulos.find((t) => conRegalias(t.id))?.id ?? datos.titulos[0]?.id ?? "";
   const [tituloCrudo, setTituloId] = useParametro<string>("titulo", porDefecto);
@@ -72,8 +76,12 @@ export function RegaliasView() {
             </option>
           ))}
         </Select>
-        <Select aria-label="Año" defaultValue={ANIO} className="sm:w-32">
-          <option value={ANIO}>{ANIO}</option>
+        <Select aria-label="Año" value={anioSel} onChange={(e) => setAnio(e.target.value)} className="sm:w-32">
+          {anios.map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
+          ))}
         </Select>
       </Card>
 
@@ -156,7 +164,8 @@ export function RegaliasView() {
           </TableWrap>
         </Card>
 
-        <PreciosBase anio={ANIO} tipoInicial={tipos[0] ?? "TERMICO"} />
+        {/* key: al cambiar de título (o de año) el panel vuelve a empezar en el tipo de carbón de ese título. */}
+        <PreciosBase key={`${tipos[0] ?? "TERMICO"}-${ANIO}`} anio={ANIO} tipoInicial={tipos[0] ?? "TERMICO"} />
       </div>
     </Restringido>
   );

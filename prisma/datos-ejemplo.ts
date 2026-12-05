@@ -207,6 +207,7 @@ export const PRODUCCION: ProduccionTurno[] = MINAS.flatMap((mina) => {
         cochesPena: entero(Math.floor(carbon * 0.3), Math.ceil(carbon * 0.8)),
         capacidadCocheTon: mina.capacidadCocheTon,
         registradoPor: mina.encargado,
+        observaciones: null,
         ...revisionInicial(fecha, mina.encargado),
       };
       // Algunos registros fueron corregidos después por Ingeniería.

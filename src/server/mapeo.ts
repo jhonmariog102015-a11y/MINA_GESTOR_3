@@ -103,6 +103,7 @@ export const aProduccion = (p: BD.ProduccionTurno, h: HistorialPorRegistro): Pro
   cochesPena: p.cochesPena,
   capacidadCocheTon: p.capacidadCocheTon,
   registradoPor: p.registradoPor,
+  observaciones: p.observaciones,
   revision: p.revision,
   historial: historialDe(h, "PRODUCCION", p.id),
 });

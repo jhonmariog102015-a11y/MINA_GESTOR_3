@@ -165,6 +165,8 @@ export interface ProduccionTurno extends Revisable {
   /** Capacidad del coche congelada el día del registro. */
   capacidadCocheTon: number;
   registradoPor: string;
+  /** Lo que anotó el encargado; en un turno sin producción, el motivo. */
+  observaciones: string | null;
 }
 
 export interface Despacho extends Revisable {

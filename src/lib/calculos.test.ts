@@ -17,6 +17,7 @@ import {
   trimestreDeMes,
   valorRegalia,
   manoDeObraPorTonelada,
+  sumarMargenes,
 } from "./calculos";
 import { describirCambios } from "./revisiones";
 import { TASA_REGALIA_CARBON } from "./regalias";
@@ -306,5 +307,26 @@ describe("describirCambios", () => {
   });
   it("sin cambios devuelve vacío (la corrección se rechaza)", () => {
     expect(describirCambios({ viajes: 3 }, { viajes: 3 }, { viajes: "Viajes" })).toBe("");
+  });
+});
+
+describe("sumarMargenes", () => {
+  const conNomina = calcularMargen({ toneladasDespachadas: 100, precioTonelada: 200_000, nomina: 15_000_000, ajustes: [{ valor: -1_000_000 }] });
+  const sinNomina = calcularMargen({ toneladasDespachadas: 300, precioTonelada: 200_000, nomina: null, ajustes: [{ valor: 500_000 }] });
+
+  it("no infla el margen con los ingresos de las minas sin nómina", () => {
+    const t = sumarMargenes([conNomina, sinNomina]);
+    expect(t.ingresos).toBe(80_000_000);
+    expect(t.ingresosConNomina).toBe(20_000_000);
+    expect(t.margen).toBe(20_000_000 - 15_000_000 - 1_000_000);
+    expect(t.margenPct).toBeCloseTo(20);
+    expect(t.ajustes).toBe(-1_000_000);
+    expect(t.sinNomina).toBe(1);
+  });
+
+  it("sin ninguna nómina no hay margen", () => {
+    const t = sumarMargenes([sinNomina]);
+    expect(t.margen).toBeNull();
+    expect(t.nomina).toBeNull();
   });
 });

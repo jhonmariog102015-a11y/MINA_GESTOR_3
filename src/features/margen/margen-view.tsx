@@ -11,7 +11,7 @@ import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { avanceDeMina, idsDeMinas, margenDeMina } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { calcularMargen } from "@/lib/calculos";
+import { sumarMargenes } from "@/lib/calculos";
 import { mesAnterior, mesesRecientes, nombreMes } from "@/lib/fechas";
 import { fmtEntero, fmtMillones, fmtPct, fmtTon } from "@/lib/formato";
 import { puedeGestionarNomina, puedeVerFinanzas } from "@/lib/permisos";
@@ -33,16 +33,14 @@ export function MargenView() {
     .filter((m) => idsDeMinas(datos.minas, tituloId, "todas").includes(m.id) && m.estado !== "ABANDONO")
     .map((mina) => ({ mina, margen: margenDeMina(datos, mina.id, anio, mes), avance: avanceDeMina(datos, mina.id) }));
 
+  // El margen total cuenta solo las minas con nómina del mes: sumar los ingresos de todas y la nómina de
+  // algunas lo inflaría. Los ingresos sí se muestran completos.
+  const total = sumarMargenes(filas.map((f) => f.margen));
   const conNomina = filas.filter((f) => f.margen.nomina !== null);
-  const total = calcularMargen({
-    toneladasDespachadas: filas.reduce((s, f) => s + f.margen.toneladasDespachadas, 0),
-    precioTonelada: 0,
-    nomina: conNomina.length ? conNomina.reduce((s, f) => s + (f.margen.nomina ?? 0), 0) : null,
-    ajustes: filas.map((f) => ({ valor: f.margen.ajustes })),
-  });
-  const ingresos = filas.reduce((s, f) => s + f.margen.ingresos, 0);
-  const margenTotal = total.nomina === null ? null : ingresos - total.nomina + total.ajustes;
-  const faltan = filas.length - conNomina.length;
+  const toneladas = filas.reduce((s, f) => s + f.margen.toneladasDespachadas, 0);
+  const faltan = total.sinNomina;
+  const ingresos = total.ingresos;
+  const margenTotal = total.margen;
 
   return (
     <Restringido permitido={puedeVerFinanzas}>
@@ -76,18 +74,26 @@ export function MargenView() {
       </Card>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard etiqueta="Ingresos" valor={fmtMillones(ingresos)} detalle={`${fmtTon(total.toneladasDespachadas)} despachadas`} acento="acopio" />
+        <StatCard etiqueta="Ingresos" valor={fmtMillones(ingresos)} detalle={`${fmtTon(toneladas)} despachadas`} acento="acopio" />
         <StatCard
           etiqueta="Nómina"
           valor={fmtMillones(total.nomina)}
           detalle={faltan ? `Faltan ${faltan} ${faltan === 1 ? "mina" : "minas"} por subir` : "Todas las minas cargadas"}
           acento="carbon"
         />
-        <StatCard etiqueta="Ajustes" valor={fmtMillones(total.ajustes)} detalle="Otros costos e ingresos" />
+        <StatCard etiqueta="Ajustes" valor={fmtMillones(total.ajustes)} detalle={faltan ? "De las minas con nómina" : "Otros costos e ingresos"} />
         <StatCard
           etiqueta="Margen"
           valor={fmtMillones(margenTotal)}
-          detalle={margenTotal === null || ingresos === 0 ? "Sin nómina cargada" : `${fmtPct((margenTotal / ingresos) * 100)} de los ingresos`}
+          detalle={
+            margenTotal === null
+              ? "Sin nómina cargada"
+              : faltan
+                ? `Parcial: no incluye ${faltan} ${faltan === 1 ? "mina" : "minas"} sin nómina${total.margenPct === null ? "" : ` · ${fmtPct(total.margenPct)}`}`
+                : total.margenPct === null
+                  ? "Sin ingresos"
+                  : `${fmtPct(total.margenPct)} de los ingresos`
+          }
           acento="marca"
         />
       </div>

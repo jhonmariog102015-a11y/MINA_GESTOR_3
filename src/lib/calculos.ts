@@ -261,6 +261,38 @@ export function calcularMargen(params: {
   };
 }
 
+/** Margen sumado de varias minas. Solo cuenta las minas con nómina del mes, para no inflarlo. */
+export interface MargenTotal {
+  /** Ingresos de todas las minas. */
+  ingresos: number;
+  /** Ingresos, nómina y ajustes solo de las minas con nómina cargada. */
+  ingresosConNomina: number;
+  nomina: number | null;
+  ajustes: number;
+  /** null si ninguna mina tiene nómina. */
+  margen: number | null;
+  margenPct: number | null;
+  /** Minas sin nómina del mes: su margen no entra en el total. */
+  sinNomina: number;
+}
+
+export function sumarMargenes(margenes: Margen[]): MargenTotal {
+  const con = margenes.filter((m) => m.nomina !== null);
+  const ingresosConNomina = con.reduce((s, m) => s + m.ingresos, 0);
+  const nomina = con.length ? con.reduce((s, m) => s + (m.nomina ?? 0), 0) : null;
+  const ajustes = con.reduce((s, m) => s + m.ajustes, 0);
+  const margen = nomina === null ? null : ingresosConNomina - nomina + ajustes;
+  return {
+    ingresos: margenes.reduce((s, m) => s + m.ingresos, 0),
+    ingresosConNomina,
+    nomina,
+    ajustes,
+    margen,
+    margenPct: margen === null || ingresosConNomina === 0 ? null : (margen / ingresosConNomina) * 100,
+    sinNomina: margenes.length - con.length,
+  };
+}
+
 /**
  * Costo de mano de obra por tonelada = nómina del mes ÷ toneladas de carbón producidas en el mes.
  * null si falta la nómina o no hubo producción.

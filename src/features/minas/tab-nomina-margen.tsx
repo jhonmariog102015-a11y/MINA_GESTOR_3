@@ -9,11 +9,10 @@ import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { RevisionBadge } from "@/components/revision";
 import { SoloSi } from "@/components/layout/page-header";
-import { margenDeMina } from "@/lib/datos/consultas";
-import { filtrarPorMinasYRango, manoDeObraPorTonelada, totalesProduccion } from "@/lib/calculos";
+import { margenDeMina, type MargenDeMina } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { fechaCorta, mesAnterior, mesesRecientes, nombreMes, rangoDeMes } from "@/lib/fechas";
+import { fechaCorta, mesAnterior, mesesRecientes, nombreMes } from "@/lib/fechas";
 import { fmtEntero, fmtMillones, fmtPct, fmtPesos, fmtTon } from "@/lib/formato";
 import { puedeGestionarNomina } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
@@ -80,7 +79,7 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <ParametrosMargen key={`${anio}-${mes}`} mina={mina} anio={anio} mes={mes} editable={admin} />
+        <ParametrosMargen key={`${anio}-${mes}`} mina={mina} margen={m} anio={anio} mes={mes} editable={admin} />
 
         <Card>
           <CardHeader titulo="Nóminas cargadas" descripcion="Una por mes. Si se vuelve a subir, sube su revisión." />
@@ -133,7 +132,7 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
   );
 }
 
-function ParametrosMargen({ mina, anio, mes, editable }: { mina: Mina; anio: number; mes: number; editable: boolean }) {
+function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; margen: MargenDeMina; anio: number; mes: number; editable: boolean }) {
   const datos = useDatos();
   const avisar = useAviso();
   const precioActual = datos.minas.find((x) => x.id === mina.id)!.precioTonelada;
@@ -142,10 +141,8 @@ function ParametrosMargen({ mina, anio, mes, editable }: { mina: Mina; anio: num
   const [valor, setValor] = useState(0);
   const [tipo, setTipo] = useState<"costo" | "ingreso">("costo");
   const ajustes = datos.ajustes.filter((a) => a.minaId === mina.id && a.anio === anio && a.mes === mes);
-  // Mano de obra: la nómina del mes repartida entre las toneladas de carbón que se sacaron ese mes.
-  const nomina = datos.nominas.find((n) => n.minaId === mina.id && n.anio === anio && n.mes === mes);
-  const tonCarbon = totalesProduccion(filtrarPorMinasYRango(datos.produccion, new Set([mina.id]), rangoDeMes(anio, mes))).tonCarbon;
-  const porTonelada = manoDeObraPorTonelada(nomina?.totalPesos ?? null, tonCarbon);
+  // La mano de obra por tonelada la calcula margenDeMina: aquí solo se muestra.
+  const { nomina, toneladasCarbon: tonCarbon, manoDeObraPorTonelada: porTonelada, trabajadoresNomina } = margen;
 
   return (
     <Card>
@@ -156,7 +153,7 @@ function ParametrosMargen({ mina, anio, mes, editable }: { mina: Mina; anio: num
           <dl className="mt-2 divide-y divide-linea rounded-lg border border-linea text-sm">
             <div className="flex items-center justify-between gap-3 px-3 py-2">
               <dt>Nómina mensual</dt>
-              <dd className="font-medium tabular-nums">{nomina ? fmtPesos(nomina.totalPesos) : "Pendiente"}</dd>
+              <dd className="font-medium tabular-nums">{nomina === null ? "Pendiente" : fmtPesos(nomina)}</dd>
             </div>
             <div className="flex items-center justify-between gap-3 px-3 py-2">
               <dt>Carbón producido en el mes</dt>
@@ -168,8 +165,8 @@ function ParametrosMargen({ mina, anio, mes, editable }: { mina: Mina; anio: num
             </div>
           </dl>
           <p className="mt-1 text-xs text-tinta-suave">
-            {nomina
-              ? `Nómina mensual ÷ toneladas de carbón producidas${nomina.trabajadores ? `; ${fmtEntero(nomina.trabajadores)} trabajadores en la nómina.` : "."}`
+            {nomina !== null
+              ? `Nómina mensual ÷ toneladas de carbón producidas${trabajadoresNomina ? `; ${fmtEntero(trabajadoresNomina)} trabajadores en la nómina.` : "."}`
               : "Se calcula cuando se suba la nómina del mes."}
           </p>
         </div>

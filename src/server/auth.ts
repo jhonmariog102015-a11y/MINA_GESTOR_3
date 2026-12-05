@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { cookies, headers } from "next/headers";
 import { db } from "./db";
+import { ipDeCabeceras, proxiesDeConfianza } from "./ip-cliente";
 import type { Rol, UsuarioSesion } from "@/lib/types";
 
 /** Nombre de la cookie de sesión. El proxy solo revisa que exista; la validación real se hace aquí. */
@@ -15,17 +16,23 @@ export async function hashPassword(password: string) {
   return bcrypt.hash(password, 10);
 }
 
-// ── Protección contra intentos repetidos ──────────────────────────────
-// Se cuenta por correo (adivinar la contraseña de una cuenta) y por dirección IP (probar una contraseña
-// común contra muchos correos). Se guarda en la base para que no se pierda al reiniciar el servidor.
-const MAX_FALLOS_CORREO = 5;
-const MAX_FALLOS_IP = 20;
+// Protección contra intentos repetidos
+// Se cuenta por correo y dirección IP juntos (adivinar la contraseña de una cuenta desde un lugar), por IP
+// (probar una contraseña común contra muchos correos) y por correo desde cualquier IP, con un tope más alto
+// (adivinar desde muchas IP). Así, quien conoce un correo no puede bloquear al dueño con 5 intentos desde su
+// propia IP. Se guarda en la base para que no se pierda al reiniciar el servidor.
+//
+// Cada intento se cuenta ANTES de comparar la contraseña y con un incremento atómico: varias peticiones a la
+// vez reciben números distintos, y solo las que quedan dentro del límite llegan a probar la contraseña.
+const MAX_INTENTOS_CORREO_IP = 5;
+const MAX_INTENTOS_IP = 20;
+const MAX_INTENTOS_CORREO = 50;
 const BLOQUEO_MS = 10 * 60 * 1000;
 
-/** IP de quien inicia sesión. En el hosting llega en x-forwarded-for, que pone el proxy de entrada. */
+/** IP de quien inicia sesión, leída desde el final de x-forwarded-for (ver ip-cliente.ts). */
 export async function ipDelCliente() {
   const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim() || "desconocida";
+  return ipDeCabeceras(h.get("x-forwarded-for"), h.get("x-real-ip"), proxiesDeConfianza(process.env.PROXIES_DE_CONFIANZA));
 }
 
 async function estaBloqueado(claves: string[]) {
@@ -33,39 +40,82 @@ async function estaBloqueado(claves: string[]) {
   return Boolean(bloqueado);
 }
 
-async function registrarFallo(clave: string, maximo: number) {
+/**
+ * Suma un intento a la clave y dice si pasó el límite (en ese caso la bloquea por 10 minutos).
+ * Los intentos de hace más de 10 minutos no cuentan: el contador vuelve a cero.
+ */
+async function contarIntento(clave: string, maximo: number): Promise<boolean> {
   const ahora = Date.now();
-  const previo = await db.intentoIngreso.findUnique({ where: { clave } });
-  // Los fallos viejos (de hace más de 10 minutos) no se suman: se empieza a contar de nuevo.
-  const fallos = previo && ahora - previo.actualizado.getTime() < BLOQUEO_MS ? previo.fallos + 1 : 1;
-  const bloquear = fallos >= maximo;
-  const datos = { fallos: bloquear ? 0 : fallos, bloqueadoHasta: bloquear ? new Date(ahora + BLOQUEO_MS) : (previo?.bloqueadoHasta ?? null) };
-  await db.intentoIngreso.upsert({ where: { clave }, create: { clave, ...datos }, update: datos });
+  await db.intentoIngreso.updateMany({
+    where: {
+      clave,
+      actualizado: { lt: new Date(ahora - BLOQUEO_MS) },
+      OR: [{ bloqueadoHasta: null }, { bloqueadoHasta: { lt: new Date(ahora) } }],
+    },
+    data: { fallos: 0 },
+  });
+  let fila;
+  try {
+    fila = await db.intentoIngreso.upsert({ where: { clave }, create: { clave, fallos: 1 }, update: { fallos: { increment: 1 } } });
+  } catch (e) {
+    // En MySQL Prisma busca y después crea: si dos intentos crean la fila a la vez, el segundo suma sobre la del primero.
+    if ((e as { code?: unknown })?.code !== "P2002") throw e;
+    fila = await db.intentoIngreso.update({ where: { clave }, data: { fallos: { increment: 1 } } });
+  }
+  if (fila.fallos <= maximo) return false;
+  await db.intentoIngreso.update({ where: { clave }, data: { bloqueadoHasta: new Date(ahora + BLOQUEO_MS) } });
+  return true;
 }
+
+/** Cuenta el intento en todas las claves; true si alguna pasó su límite. */
+async function contarIntentos(limites: [clave: string, maximo: number][]) {
+  let bloqueado = false;
+  for (const [clave, maximo] of limites) {
+    if (await contarIntento(clave, maximo)) bloqueado = true;
+  }
+  return bloqueado;
+}
+
+/** Un intento que salió bien no cuenta como fallo. */
+async function descontarIntento(clave: string) {
+  await db.intentoIngreso.updateMany({ where: { clave, fallos: { gt: 0 } }, data: { fallos: { decrement: 1 } } });
+}
+
+const MENSAJE_BLOQUEO = "Demasiados intentos fallidos. Espere 10 minutos e intente de nuevo.";
 
 // Hash de referencia para comparar aunque el correo no exista (evita revelar qué correos existen por el tiempo de respuesta).
 const HASH_FALSO = bcrypt.hashSync(randomBytes(16).toString("hex"), 10);
 
 export type ResultadoCredenciales =
   | { ok: true; usuarioId: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; bloqueado: boolean };
 
 export async function verificarCredenciales(emailCrudo: string, password: string): Promise<ResultadoCredenciales> {
   const email = emailCrudo.trim().toLowerCase();
+  const ip = await ipDelCliente();
+  const claveCorreoIp = `correo-ip:${email}|${ip}`;
   const claveCorreo = `correo:${email}`;
-  const claveIp = `ip:${await ipDelCliente()}`;
-  if (await estaBloqueado([claveCorreo, claveIp])) {
-    return { ok: false, error: "Demasiados intentos fallidos. Espere 10 minutos e intente de nuevo." };
-  }
+  const claveIp = `ip:${ip}`;
+  const bloqueo = { ok: false as const, error: MENSAJE_BLOQUEO, bloqueado: true };
+  if (await estaBloqueado([claveCorreoIp, claveCorreo, claveIp])) return bloqueo;
+  const pasoElLimite = await contarIntentos([
+    [claveCorreoIp, MAX_INTENTOS_CORREO_IP],
+    [claveIp, MAX_INTENTOS_IP],
+    [claveCorreo, MAX_INTENTOS_CORREO],
+  ]);
+  if (pasoElLimite) return bloqueo;
   const usuario = await db.usuario.findUnique({ where: { email } });
   const valido = await bcrypt.compare(password, usuario?.passwordHash ?? HASH_FALSO);
   // Un usuario desactivado recibe el mismo mensaje: así no se revela que la contraseña era correcta.
   if (!usuario || !valido || !usuario.activo) {
-    await registrarFallo(claveCorreo, MAX_FALLOS_CORREO);
-    await registrarFallo(claveIp, MAX_FALLOS_IP);
-    return { ok: false, error: "Correo o contraseña incorrectos." };
+    return { ok: false, error: "Correo o contraseña incorrectos.", bloqueado: false };
   }
-  await db.intentoIngreso.deleteMany({ where: { clave: claveCorreo } });
+  await db.intentoIngreso.deleteMany({ where: { clave: { in: [claveCorreoIp, claveCorreo] } } });
+  await descontarIntento(claveIp);
+  // Limpieza: los contadores viejos sin bloqueo vigente ya no sirven y solo ocupan espacio.
+  await db.intentoIngreso.deleteMany({
+    where: { actualizado: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) }, OR: [{ bloqueadoHasta: null }, { bloqueadoHasta: { lt: new Date() } }] },
+  });
   return { ok: true, usuarioId: usuario.id };
 }
 
@@ -106,12 +156,11 @@ export async function obtenerUsuarioActual(): Promise<UsuarioSesion | null> {
 export async function cambiarContrasenaPropia(usuarioId: string, actual: string, nueva: string): Promise<string | null> {
   const usuario = await db.usuario.findUnique({ where: { id: usuarioId } });
   if (!usuario) return "Su sesión terminó. Vuelva a iniciar sesión.";
-  const claveCorreo = `correo:${usuario.email}`;
-  if (await estaBloqueado([claveCorreo])) return "Demasiados intentos fallidos. Espere 10 minutos e intente de nuevo.";
-  if (!(await bcrypt.compare(actual, usuario.passwordHash))) {
-    await registrarFallo(claveCorreo, MAX_FALLOS_CORREO);
-    return "La contraseña actual no es correcta.";
-  }
+  const claveCambio = `cambio:${usuario.id}`;
+  if (await estaBloqueado([claveCambio])) return MENSAJE_BLOQUEO;
+  if (await contarIntento(claveCambio, MAX_INTENTOS_CORREO_IP)) return MENSAJE_BLOQUEO;
+  if (!(await bcrypt.compare(actual, usuario.passwordHash))) return "La contraseña actual no es correcta.";
+  await db.intentoIngreso.deleteMany({ where: { clave: claveCambio } });
   if (await bcrypt.compare(nueva, usuario.passwordHash)) return "La contraseña nueva debe ser distinta de la actual.";
   const token = (await cookies()).get(COOKIE_SESION)?.value;
   await db.$transaction([

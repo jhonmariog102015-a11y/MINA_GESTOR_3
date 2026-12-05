@@ -14,6 +14,8 @@ export function LogoEmpresa({ className }: { className?: string }) {
       <img
         src={empresa.logoUrl}
         alt={`Logo de ${empresa.razonSocial}`}
+        width={44}
+        height={44}
         className={cn("size-8 rounded-lg object-cover", className)}
       />
     );

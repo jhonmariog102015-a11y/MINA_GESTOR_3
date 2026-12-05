@@ -40,7 +40,7 @@ export function ExportButtons({ que }: { que: string }) {
       await writeExcelFile(hojas).toFile(nombreArchivo(`${empresa.nombreCorto} ${que}`, hoy, "xlsx"));
     } catch (e) {
       console.error(e);
-      avisar("No se pudo crear el archivo de Excel. Intente de nuevo.");
+      avisar("No se pudo crear el archivo de Excel. Intente de nuevo.", "error");
     } finally {
       setGenerando(false);
     }
@@ -56,10 +56,10 @@ export function ExportButtons({ que }: { que: string }) {
 
   return (
     <>
-      <Button variante="secundario" tamano="sm" onClick={excel} disabled={generando} className="print:hidden">
+      <Button variante="secundario" tamano="sm" onClick={excel} disabled={generando} className="max-lg:h-11 print:hidden">
         <Sheet className="size-4" aria-hidden /> {generando ? "Creando…" : "Excel"}
       </Button>
-      <Button variante="secundario" tamano="sm" onClick={pdf} className="print:hidden">
+      <Button variante="secundario" tamano="sm" onClick={pdf} className="max-lg:h-11 print:hidden">
         <FileDown className="size-4" aria-hidden /> PDF
       </Button>
     </>

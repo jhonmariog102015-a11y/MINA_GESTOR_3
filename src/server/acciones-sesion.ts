@@ -17,6 +17,8 @@ export async function iniciarSesion(_previo: EstadoIngreso, formData: FormData):
 
   const resultado = await verificarCredenciales(email, password);
   if (!resultado.ok) {
+    // Bloqueado: no se anota cada intento, para que nadie haga crecer el registro de actividad sin límite.
+    if (resultado.bloqueado) return { error: resultado.error, email };
     await anotar(null, "Intento fallido de inicio de sesión", `Correo: ${email.slice(0, 120)} · IP: ${await ipDelCliente()}`);
     return { error: resultado.error, email };
   }

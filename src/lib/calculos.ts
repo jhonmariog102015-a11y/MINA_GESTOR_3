@@ -1,17 +1,8 @@
 // Reglas de negocio puras (sin UI ni base de datos) para que sean fáciles de probar.
 
 import { diaSemana, diasEntre, diasHabilesDelMes, enRango, finDeMes, rangoDePeriodo, sumarDias, type Rango } from "@/lib/fechas";
-import type {
-  AjusteMargen,
-  Despacho,
-  EstadoMina,
-  EstadoTrabajador,
-  MetaProduccion,
-  PeriodoMeta,
-  ProduccionTurno,
-  TipoNovedad,
-  Trabajador,
-} from "@/lib/types";
+import { permite } from "@/lib/estado-mina";
+import type { AjusteMargen, Despacho, EstadoMina, EstadoTrabajador, MetaProduccion, PeriodoMeta, ProduccionTurno, Trabajador } from "@/lib/types";
 
 /**
  * Estados que cuentan como "personal efectivo" para el rendimiento por hombre.
@@ -34,36 +25,6 @@ export const ORDEN_ESTADOS: EstadoTrabajador[] = [
   "REUBICADO",
   "RETIRADO",
 ];
-
-// ── Estados de mina ───────────────────────────────────────────────────
-
-export const ORDEN_ESTADOS_MINA: EstadoMina[] = ["ACTIVA", "MANTENIMIENTO", "CIERRE", "ABANDONO"];
-
-export const ETIQUETA_ESTADO_MINA: Record<EstadoMina, string> = {
-  ACTIVA: "Activa",
-  MANTENIMIENTO: "Mantenimiento",
-  CIERRE: "Cierre",
-  ABANDONO: "Abandono",
-};
-
-/** Estados de mina en los que se registra producción (y se espera todos los días hábiles). */
-export const ESTADOS_CON_PRODUCCION: EstadoMina[] = ["ACTIVA"];
-
-/** Estados en los que se pueden registrar despachos: en mantenimiento o cierre se despacha lo que quedó en patio. */
-export const ESTADOS_CON_DESPACHO: EstadoMina[] = ["ACTIVA", "MANTENIMIENTO", "CIERRE"];
-
-// ── Novedades de turno ────────────────────────────────────────────────
-
-export const ORDEN_TIPOS_NOVEDAD: TipoNovedad[] = ["SEGURIDAD", "VENTILACION", "EQUIPOS", "PERSONAL", "TERRENO", "OTRA"];
-
-export const ETIQUETA_TIPO_NOVEDAD: Record<TipoNovedad, string> = {
-  SEGURIDAD: "Seguridad o accidente",
-  VENTILACION: "Gases y ventilación",
-  EQUIPOS: "Equipos y maquinaria",
-  PERSONAL: "Personal",
-  TERRENO: "Terreno y sostenimiento",
-  OTRA: "Otra",
-};
 
 /** Toneladas = coches × capacidad del coche. */
 export function toneladas(coches: number, capacidadCocheTon: number): number {
@@ -163,7 +124,7 @@ export function serieDiaria(registros: ProduccionTurno[]): PuntoDiario[] {
   return [...porFecha.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-// ── Meta de producción ────────────────────────────────────────────────
+// Meta de producción
 
 export const ETIQUETA_PERIODO_META: Record<PeriodoMeta, string> = {
   DIARIA: "diaria",
@@ -224,7 +185,7 @@ export function metaMensualEquivalente(meta: MetaProduccion, anio: number, mes: 
   return meta.toneladas * diasHabilesDelMes(anio, mes);
 }
 
-// ── Margen ────────────────────────────────────────────────────────────
+// Margen
 
 export interface Margen {
   toneladasDespachadas: number;
@@ -261,6 +222,38 @@ export function calcularMargen(params: {
   };
 }
 
+/** Margen sumado de varias minas. Solo cuenta las minas con nómina del mes, para no inflarlo. */
+export interface MargenTotal {
+  /** Ingresos de todas las minas. */
+  ingresos: number;
+  /** Ingresos, nómina y ajustes solo de las minas con nómina cargada. */
+  ingresosConNomina: number;
+  nomina: number | null;
+  ajustes: number;
+  /** null si ninguna mina tiene nómina. */
+  margen: number | null;
+  margenPct: number | null;
+  /** Minas sin nómina del mes: su margen no entra en el total. */
+  sinNomina: number;
+}
+
+export function sumarMargenes(margenes: Margen[]): MargenTotal {
+  const con = margenes.filter((m) => m.nomina !== null);
+  const ingresosConNomina = con.reduce((s, m) => s + m.ingresos, 0);
+  const nomina = con.length ? con.reduce((s, m) => s + (m.nomina ?? 0), 0) : null;
+  const ajustes = con.reduce((s, m) => s + m.ajustes, 0);
+  const margen = nomina === null ? null : ingresosConNomina - nomina + ajustes;
+  return {
+    ingresos: margenes.reduce((s, m) => s + m.ingresos, 0),
+    ingresosConNomina,
+    nomina,
+    ajustes,
+    margen,
+    margenPct: margen === null || ingresosConNomina === 0 ? null : (margen / ingresosConNomina) * 100,
+    sinNomina: margenes.length - con.length,
+  };
+}
+
 /**
  * Costo de mano de obra por tonelada = nómina del mes ÷ toneladas de carbón producidas en el mes.
  * null si falta la nómina o no hubo producción.
@@ -269,18 +262,11 @@ export function manoDeObraPorTonelada(nomina: number | null, toneladasCarbon: nu
   return nomina === null || toneladasCarbon <= 0 ? null : nomina / toneladasCarbon;
 }
 
-// ── Regalías en pesos ─────────────────────────────────────────────────
-
-/** Valor de la regalía = toneladas × precio base UPME del trimestre × tasa. null si falta el precio base. */
-export function valorRegalia(toneladas: number, precioBase: number | null, tasa: number): number | null {
-  return precioBase === null ? null : toneladas * precioBase * tasa;
-}
-
 export function trimestreDeMes(mes: number): 1 | 2 | 3 | 4 {
   return Math.ceil(mes / 3) as 1 | 2 | 3 | 4;
 }
 
-// ── Registro diario pendiente ─────────────────────────────────────────
+// Registro diario pendiente
 
 /** Minas que deberían registrar producción y no tienen ningún turno en esa fecha. */
 export function minasSinRegistro<M extends { id: string; estado: EstadoMina }>(
@@ -289,7 +275,7 @@ export function minasSinRegistro<M extends { id: string; estado: EstadoMina }>(
   fecha: string,
 ): M[] {
   const conRegistro = new Set(produccion.filter((p) => p.fecha === fecha).map((p) => p.minaId));
-  return minas.filter((m) => ESTADOS_CON_PRODUCCION.includes(m.estado) && !conRegistro.has(m.id));
+  return minas.filter((m) => permite(m.estado, "produce") && !conRegistro.has(m.id));
 }
 
 /** Último día hábil antes de `hoy` (las minas no registran los domingos: el lunes mira el sábado). */
@@ -298,7 +284,7 @@ export function diaHabilAnterior(hoy: string): string {
   return diaSemana(ayer) === 0 ? sumarDias(hoy, -2) : ayer;
 }
 
-// ── Plazos de requerimientos ──────────────────────────────────────────
+// Plazos de requerimientos
 
 export type SituacionPlazo = "VENCIDO" | "POR_VENCER" | "AL_DIA" | "SIN_PLAZO" | "CERRADO";
 

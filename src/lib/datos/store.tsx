@@ -9,12 +9,13 @@ import { useAviso } from "@/components/ui/toast";
 import { INICIO_HISTORICO } from "@/lib/fechas";
 import { useSesion } from "@/lib/datos/sesion";
 import {
-  describirPendiente,
+  claveDe,
   guardarPendientes,
   interpretarPendientes,
   leerPendientes,
   leerPendientesCrudo,
   nuevoPendiente,
+  porEnviar,
   suscribirPendientes,
   type NuevoRegistro,
   type Pendiente,
@@ -34,7 +35,7 @@ import type {
   EntradaTrabajador,
   EntradaUsuario,
 } from "@/lib/entradas";
-import type { DatosApp, Despacho, Empresa, EstadoRequerimiento, EstadoTrabajador, MetaProduccion, NovedadTurno, ProduccionTurno, TipoCarbon } from "@/lib/types";
+import type { DatosApp, Empresa, EstadoRequerimiento, EstadoTrabajador, MetaProduccion, TipoCarbon } from "@/lib/types";
 
 /** Reemplaza (o agrega) un elemento de una lista por su clave. */
 function reemplazar<T>(lista: T[], nuevo: T, clave: (x: T) => string): T[] {
@@ -45,30 +46,51 @@ function reemplazar<T>(lista: T[], nuevo: T, clave: (x: T) => string): T[] {
 
 const porId = (x: { id: string }) => x.id;
 
-type DatoRegistro = ProduccionTurno | Despacho | NovedadTurno;
+/** Cambio que se aplica a los datos de la pantalla cuando el servidor guardó un registro. */
+type Aplicar = (d: DatosApp) => DatosApp;
 
-/** Envía al servidor un registro del registro diario (producción, despacho o novedad de turno). */
-function enviarRegistro(p: NuevoRegistro): Promise<Resultado<DatoRegistro>> {
+/** Convierte la respuesta del servidor en el cambio a aplicar, conservando el tipo de cada registro. */
+function aplicando<T>(r: Resultado<T>, aplicar: (dato: T, d: DatosApp) => DatosApp): Resultado<Aplicar> {
+  return r.ok ? { ok: true, dato: (d) => aplicar(r.dato, d) } : r;
+}
+
+/**
+ * Envía al servidor un registro del registro diario (producción, despacho o novedad de turno) y devuelve
+ * el cambio para la pantalla. La clave hace seguro el reenvío: si el servidor ya lo había guardado, devuelve
+ * ese mismo registro, y como se reemplaza por id (no se agrega), tampoco se ve dos veces.
+ */
+async function enviarRegistro(p: NuevoRegistro, clave: string): Promise<Resultado<Aplicar>> {
   switch (p.tipo) {
     case "produccion":
-      return servidor.registrarProduccion(p.entrada);
+      return aplicando(await servidor.registrarProduccion({ ...p.entrada, clave }), (x, d) => ({ ...d, produccion: reemplazar(d.produccion, x, porId) }));
     case "despacho":
-      return servidor.registrarDespacho(p.entrada);
+      return aplicando(await servidor.registrarDespacho({ ...p.entrada, clave }), (x, d) => ({ ...d, despachos: reemplazar(d.despachos, x, porId) }));
     case "novedad":
-      return servidor.registrarNovedad(p.entrada);
+      return aplicando(await servidor.registrarNovedad({ ...p.entrada, clave }), (x, d) => ({ ...d, novedades: reemplazar(d.novedades, x, porId) }));
   }
 }
 
-/** Agrega a los datos de la pantalla el registro que devolvió el servidor. */
-function agregarRegistro(tipo: NuevoRegistro["tipo"], dato: DatoRegistro, d: DatosApp): DatosApp {
-  switch (tipo) {
-    case "produccion":
-      return { ...d, produccion: [...d.produccion, dato as ProduccionTurno] };
-    case "despacho":
-      return { ...d, despachos: [...d.despachos, dato as Despacho] };
-    case "novedad":
-      return { ...d, novedades: [...d.novedades, dato as NovedadTurno] };
-  }
+/**
+ * Con señal débil el celular "cree" que hay conexión y la petición puede quedarse esperando sin fin.
+ * Pasado este tiempo, el registro se guarda en el celular y se reenvía después (la clave evita duplicarlo).
+ */
+const LIMITE_ENVIO_MS = 10_000;
+const SIN_RESPUESTA = Symbol("sin respuesta");
+
+function conLimite<T>(promesa: Promise<T>): Promise<T | typeof SIN_RESPUESTA> {
+  return new Promise((resolver, rechazar) => {
+    const reloj = setTimeout(() => resolver(SIN_RESPUESTA), LIMITE_ENVIO_MS);
+    promesa.then(
+      (v) => {
+        clearTimeout(reloj);
+        resolver(v);
+      },
+      (e) => {
+        clearTimeout(reloj);
+        rechazar(e);
+      },
+    );
+  });
 }
 
 function crearAcciones(
@@ -81,8 +103,12 @@ function crearAcciones(
       ejecutar(() => acciones.registrarDespacho(entrada), (x, d) => ({ ...d, despachos: [...d.despachos, x] })),
     corregirProduccion: (id: string, cambios: { cochesCarbon: number; cochesPena: number }, motivo: string) =>
       ejecutar(() => acciones.corregirProduccion(id, cambios, motivo), (p, d) => ({ ...d, produccion: reemplazar(d.produccion, p, porId) })),
-    corregirDespacho: (id: string, cambios: { viajes: number; toneladas: number; cenizasPct: number }, motivo: string) =>
+    corregirDespacho: (id: string, cambios: { viajes: number; toneladas: number; cenizasPct: number; placa: string }, motivo: string) =>
       ejecutar(() => acciones.corregirDespacho(id, cambios, motivo), (x, d) => ({ ...d, despachos: reemplazar(d.despachos, x, porId) })),
+    corregirNovedad: (id: string, cambios: Parameters<typeof acciones.corregirNovedad>[1], motivo: string) =>
+      ejecutar(() => acciones.corregirNovedad(id, cambios, motivo), (n, d) => ({ ...d, novedades: reemplazar(d.novedades, n, porId) })),
+    borrarNovedad: (id: string, motivo: string) =>
+      ejecutar(() => acciones.borrarNovedad(id, motivo), (borrada, d) => ({ ...d, novedades: d.novedades.filter((n) => n.id !== borrada) })),
     corregirRegalia: (id: string, cambios: { toneladasDeclaradas: number }, motivo: string) =>
       ejecutar(() => acciones.corregirRegalia(id, cambios, motivo), (r, d) => ({ ...d, regalias: reemplazar(d.regalias, r, porId) })),
     subirSoporteRegalia: (regaliaId: string, formulario: FormData) =>
@@ -170,10 +196,17 @@ function unirConHistorico(actual: DatosApp, nuevo: DatosApp): DatosApp {
 }
 
 interface SinSenal {
-  /** Registros guardados en el celular que aún no llegan al servidor. */
+  /** Registros guardados en el celular que aún no llegan al servidor (incluye los rechazados). */
   pendientes: Pendiente[];
   registrarOGuardar: (p: NuevoRegistro) => Promise<"enviado" | "pendiente" | "error">;
-  enviarPendientes: () => Promise<void>;
+  /** Envía lo guardado. Devuelve "sin-senal" si no se pudo intentar o no hubo respuesta. */
+  enviarPendientes: () => Promise<"listo" | "sin-senal">;
+  /** Hora (ms) del último intento de envío de lo guardado, o null si aún no se ha intentado. */
+  ultimoIntento: number | null;
+  /** Vuelve a intentar un registro que el servidor rechazó (por ejemplo, después de que lo corrijan). */
+  reintentarPendiente: (id: string) => Promise<void>;
+  /** Borra del celular un registro rechazado. */
+  descartarPendiente: (id: string) => void;
 }
 
 const DatosContext = createContext<(DatosApp & Acciones & Historico & SinSenal & Actualizacion) | null>(null);
@@ -189,11 +222,11 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
       try {
         resultado = await llamada();
       } catch {
-        avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.");
+        avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.", "error");
         return false;
       }
       if (!resultado.ok) {
-        avisar(resultado.error);
+        avisar(resultado.error, "error");
         if (resultado.error.startsWith("Su sesión terminó")) router.push("/?sesion=expirada");
         return false;
       }
@@ -226,7 +259,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     setCargandoHistorico(false);
   }, [datos.cargadoDesde, ejecutar]);
 
-  // ── Actualización automática ─────────────────────────────────────────
+  // Actualización automática
   // Los datos llegan una vez al entrar. Para que el tablero no se quede viejo mientras está abierto,
   // se vuelven a pedir cada pocos minutos (solo con la página a la vista) y al volver a la pestaña.
   const [actualizadoEn, setActualizadoEn] = useState(() => Date.now());
@@ -273,7 +306,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     };
   }, [actualizar]);
 
-  // ── Registros sin señal ──────────────────────────────────────────────
+  // Registros sin señal
   // Si al enviar un registro no hay conexión, se guarda en el celular y se envía solo al volver la señal.
   const { usuario } = useSesion();
   // La lista vive en el almacenamiento del navegador; en el servidor no hay pendientes.
@@ -286,69 +319,108 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     [usuario.id],
   );
 
-  /** Envía un registro. "pendiente" = sin conexión, quedó guardado en el celular. */
+  /** Envía un registro. "pendiente" = sin conexión o sin respuesta a tiempo: quedó guardado en el celular. */
   const registrarOGuardar = useCallback(
     async (p: NuevoRegistro): Promise<"enviado" | "pendiente" | "error"> => {
       const sinSenal = typeof navigator !== "undefined" && !navigator.onLine;
-      let resultado: Resultado<DatoRegistro> | null = null;
+      // El id del pendiente es también la clave del envío: si este intento llega al servidor pero la respuesta
+      // se pierde, el reenvío desde el celular devuelve el mismo registro en vez de crear otro.
+      const pendiente = nuevoPendiente(p);
+      let resultado: Resultado<Aplicar> | null = null;
       if (!sinSenal) {
         try {
-          resultado = await enviarRegistro(p);
+          const r = await conLimite(enviarRegistro(p, claveDe(pendiente)));
+          resultado = r === SIN_RESPUESTA ? null : r;
         } catch {
           resultado = null; // se cayó la conexión durante el envío
         }
       }
       if (!resultado) {
-        actualizarPendientes((l) => [...l, nuevoPendiente(p)]);
+        actualizarPendientes((l) => [...l, pendiente]);
         return "pendiente";
       }
       if (!resultado.ok) {
-        avisar(resultado.error);
+        avisar(resultado.error, "error");
         if (resultado.error.startsWith("Su sesión terminó")) router.push("/?sesion=expirada");
         return "error";
       }
-      const dato = resultado.dato;
-      setDatos((d) => agregarRegistro(p.tipo, dato, d));
+      setDatos(resultado.dato);
       return "enviado";
     },
     [actualizarPendientes, avisar, router],
   );
 
+  const [ultimoIntento, setUltimoIntento] = useState<number | null>(null);
+
   /** Intenta enviar lo guardado en el celular, en el orden en que se registró. */
-  const enviarPendientes = useCallback(async () => {
-    if (enviando.current || (typeof navigator !== "undefined" && !navigator.onLine)) return;
-    const lista = leerPendientes(usuario.id);
-    if (lista.length === 0) return;
+  const enviarPendientes = useCallback(async (): Promise<"listo" | "sin-senal"> => {
+    if (enviando.current) return "listo";
+    const lista = porEnviar(leerPendientes(usuario.id));
+    if (lista.length === 0) return "listo";
+    setUltimoIntento(Date.now());
+    if (typeof navigator !== "undefined" && !navigator.onLine) return "sin-senal";
     enviando.current = true;
     let enviados = 0;
+    let rechazados = 0;
+    let estado: "listo" | "sin-senal" = "listo";
     try {
       for (const p of lista) {
-        let r: Resultado<DatoRegistro>;
+        let r: Resultado<Aplicar>;
         try {
-          // Sin tiempo límite a propósito: si se cortara una petición que sí llegó, el reintento duplicaría el despacho.
-          r = await enviarRegistro(p);
+          // Con tiempo límite: si la petición sí llegó, el reenvío con la misma clave no duplica el registro.
+          const respuesta = await conLimite(enviarRegistro(p, claveDe(p)));
+          if (respuesta === SIN_RESPUESTA) {
+            estado = "sin-senal";
+            break;
+          }
+          r = respuesta;
         } catch {
+          estado = "sin-senal";
           break; // sigue sin conexión: se reintenta más tarde
         }
         if (!r.ok && r.error.startsWith("Su sesión terminó")) {
-          avisar("Hay registros guardados en el celular. Vuelva a iniciar sesión para enviarlos.");
+          avisar("Hay registros guardados en el celular. Vuelva a iniciar sesión para enviarlos.", "error");
           break;
         }
-        // Enviado, o rechazado por el servidor (por ejemplo, turno ya registrado): sale de la lista.
-        actualizarPendientes((l) => l.filter((x) => x.id !== p.id));
         if (r.ok) {
           enviados++;
-          const dato = r.dato;
-          setDatos((d) => agregarRegistro(p.tipo, dato, d));
+          actualizarPendientes((l) => l.filter((x) => x.id !== p.id));
+          setDatos(r.dato);
         } else {
-          avisar(`No se pudo enviar un registro guardado (${describirPendiente(p)}): ${r.error}`);
+          // Rechazado (turno ya registrado, mina cerrada…): no se borra. Queda en "No se pudieron enviar"
+          // con el motivo, hasta que el encargado lo vuelva a intentar o lo descarte.
+          rechazados++;
+          const motivo = r.error;
+          actualizarPendientes((l) => l.map((x) => (x.id === p.id ? { ...x, rechazo: motivo } : x)));
         }
       }
     } finally {
       enviando.current = false;
     }
     if (enviados > 0) avisar(enviados === 1 ? "Se envió 1 registro que estaba guardado en el celular." : `Se enviaron ${enviados} registros que estaban guardados en el celular.`);
+    if (rechazados > 0) {
+      avisar(
+        rechazados === 1
+          ? "Un registro guardado en el celular no se pudo enviar. Revíselo en Registro diario."
+          : `${rechazados} registros guardados en el celular no se pudieron enviar. Revíselos en Registro diario.`,
+        "error",
+      );
+    }
+    return estado;
   }, [usuario.id, actualizarPendientes, avisar]);
+
+  const reintentarPendiente = useCallback(
+    async (id: string) => {
+      actualizarPendientes((l) => l.map((x) => (x.id === id ? { ...x, rechazo: undefined } : x)));
+      await enviarPendientes();
+    },
+    [actualizarPendientes, enviarPendientes],
+  );
+
+  const descartarPendiente = useCallback(
+    (id: string) => actualizarPendientes((l) => l.filter((x) => x.id !== id)),
+    [actualizarPendientes],
+  );
 
   useEffect(() => {
     // El primer intento espera a que la página termine de arrancar: una acción del servidor llamada
@@ -358,7 +430,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     window.addEventListener("online", alVolver);
     // Por si el celular no avisa que volvió la señal: se reintenta cada 30 segundos mientras haya pendientes.
     const reintento = window.setInterval(() => {
-      if (leerPendientes(usuario.id).length > 0) void enviarPendientes();
+      if (porEnviar(leerPendientes(usuario.id)).length > 0) void enviarPendientes();
     }, 30_000);
     return () => {
       window.clearTimeout(inicial);
@@ -377,11 +449,14 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
       pendientes,
       registrarOGuardar,
       enviarPendientes,
+      ultimoIntento,
+      reintentarPendiente,
+      descartarPendiente,
       actualizar,
       actualizando,
       actualizadoEn,
     }),
-    [datos, acciones, cargarHistorico, cargandoHistorico, pendientes, registrarOGuardar, enviarPendientes, actualizar, actualizando, actualizadoEn],
+    [datos, acciones, cargarHistorico, cargandoHistorico, pendientes, registrarOGuardar, enviarPendientes, ultimoIntento, reintentarPendiente, descartarPendiente, actualizar, actualizando, actualizadoEn],
   );
   return <DatosContext.Provider value={valor}>{children}</DatosContext.Provider>;
 }

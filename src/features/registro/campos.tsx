@@ -1,0 +1,116 @@
+"use client";
+
+import { useId } from "react";
+import { Minus, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, Input, Select } from "@/components/ui/fields";
+import { useDatos } from "@/lib/datos/store";
+import { fechaLarga, sumarDias } from "@/lib/fechas";
+import type { Mina } from "@/lib/types";
+
+/** Dice qué falta para poder enviar, en vez de dejar el botón apagado sin explicación. */
+export function Falta({ items }: { items: (string | false)[] }) {
+  const faltan = items.filter((x): x is string => Boolean(x));
+  if (faltan.length === 0) return null;
+  return <p className="mb-2 text-sm font-medium text-amber-800">Falta: {faltan.join("; ")}.</p>;
+}
+
+/** La mina con que arranca un formulario: la pedida en la dirección, si está en la lista, o la primera. */
+export const minaInicial = (minas: Mina[], pedida: string | null) => minas.find((m) => m.id === pedida) ?? minas[0];
+
+export type PropsFormulario = { minas: Mina[]; inicial: string | null; onEnviado: (msg: string, pendiente: boolean) => void };
+
+export function SinMinas({ texto }: { texto: string }) {
+  return <Card className="p-8 text-center text-sm text-tinta-suave">{texto}</Card>;
+}
+
+/**
+ * En el celular el botón de enviar queda fijo abajo (encima de la barra de navegación, si la hay),
+ * para no tener que bajar hasta el final del formulario.
+ */
+export function BarraEnviar({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="sticky bottom-[var(--alto-barra,0px)] z-10 -mx-4 -mb-4 rounded-b-xl border-t border-linea bg-panel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+      {children}
+    </div>
+  );
+}
+
+/** Con una sola mina no hay nada que elegir: el nombre ya está en el encabezado. */
+export function SelectMina({ minas, valor, onChange }: { minas: Mina[]; valor: string; onChange: (v: string) => void }) {
+  const datos = useDatos();
+  if (minas.length === 1) return null;
+  return (
+    <Field etiqueta="Mina">
+      {(id) => (
+        <Select id={id} value={valor} onChange={(e) => onChange(e.target.value)}>
+          {minas.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.nombre} · Título {datos.titulos.find((t) => t.id === m.tituloId)?.codigo}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
+  );
+}
+
+export function CampoFecha({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+  const { hoy } = useDatos();
+  return (
+    <Field etiqueta="Fecha" ayuda={valor === hoy ? `Hoy, ${fechaLarga(hoy)}` : fechaLarga(valor)}>
+      {(id) => (
+        <Input id={id} type="date" value={valor} max={hoy} min={sumarDias(hoy, -60)} onChange={(e) => onChange(e.target.value)} required />
+      )}
+    </Field>
+  );
+}
+
+export type Turno = "1" | "2" | "3";
+export const TURNOS: Turno[] = ["1", "2", "3"];
+
+/** Contador con botones grandes, cómodo para el celular. */
+export function Contador({
+  etiqueta,
+  valor,
+  onChange,
+  minimo = 0,
+}: {
+  etiqueta: string;
+  valor: number;
+  onChange: (v: number) => void;
+  minimo?: number;
+}) {
+  const idEtiqueta = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium" id={idEtiqueta}>
+        {etiqueta}
+      </span>
+      <div className="flex items-center gap-2" role="group" aria-labelledby={idEtiqueta}>
+        <Button
+          variante="secundario"
+          tamano="lg"
+          className="h-14! w-14 shrink-0 px-0!"
+          aria-label={`Restar uno a ${etiqueta.toLowerCase()}`}
+          onClick={() => onChange(Math.max(minimo, valor - 1))}
+        >
+          <Minus className="size-5" aria-hidden />
+        </Button>
+        <Input
+          type="number"
+          inputMode="numeric"
+          min={minimo}
+          aria-label={etiqueta}
+          value={valor}
+          onChange={(e) => onChange(Math.max(minimo, Number(e.target.value) || 0))}
+          className="h-14 min-w-0 text-center text-lg font-semibold tabular-nums"
+        />
+        <Button variante="secundario" tamano="lg" className="h-14! w-14 shrink-0 px-0!" aria-label={`Sumar uno a ${etiqueta.toLowerCase()}`} onClick={() => onChange(valor + 1)}>
+          <Plus className="size-5" aria-hidden />
+        </Button>
+      </div>
+    </div>
+  );
+}

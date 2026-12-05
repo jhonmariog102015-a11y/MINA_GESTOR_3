@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/fields";
 import { useAviso } from "@/components/ui/toast";
 import { useDatos } from "@/lib/datos/store";
-import { ETIQUETA_ESTADO_MINA, ORDEN_ESTADOS_MINA } from "@/lib/calculos";
+import { ORDEN_ESTADOS_MINA, etiquetaEstadoMina, permite } from "@/lib/estado-mina";
 import type { EntradaMina, EntradaTitulo } from "@/lib/entradas";
 import { ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON } from "@/lib/regalias";
 import type { EstadoMina, TipoCarbon, Titulo } from "@/lib/types";
@@ -144,12 +144,12 @@ export function MinaDialog({
             {(id) => <Input id={id} value={form.nombre} onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))} placeholder="Ej. La Vega" />}
           </Field>
         </div>
-        <Field etiqueta="Estado" ayuda={form.estado === "ACTIVA" ? undefined : "Sin producción en este estado."}>
+        <Field etiqueta="Estado" ayuda={permite(form.estado, "produce") ? undefined : "Sin producción en este estado."}>
           {(id) => (
             <Select id={id} value={form.estado} onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as EstadoMina }))}>
               {ORDEN_ESTADOS_MINA.map((e) => (
                 <option key={e} value={e}>
-                  {ETIQUETA_ESTADO_MINA[e]}
+                  {etiquetaEstadoMina(e)}
                 </option>
               ))}
             </Select>

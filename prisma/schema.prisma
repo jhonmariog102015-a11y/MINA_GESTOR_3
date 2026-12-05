@@ -155,6 +155,9 @@ model ProduccionTurno {
   registradoPor     String
   observaciones     String?
   revision          Int      @default(1)
+  /// Clave que pone el celular a cada envío: si la señal se cae después de guardar y el registro se reenvía,
+  /// el servidor devuelve el que ya existe en vez de crear otro.
+  claveEnvio        String?  @unique
   creado            DateTime @default(now())
 
   @@unique([minaId, fecha, turno])
@@ -174,6 +177,9 @@ model Despacho {
   placa         String?
   registradoPor String
   revision      Int      @default(1)
+  /// Clave que pone el celular a cada envío: si la señal se cae después de guardar y el registro se reenvía,
+  /// el servidor devuelve el que ya existe en vez de crear otro.
+  claveEnvio    String?  @unique
   creado        DateTime @default(now())
 
   @@index([minaId, fecha])
@@ -190,6 +196,9 @@ model NovedadTurno {
   tipo          String
   descripcion   String
   registradoPor String
+  /// Clave que pone el celular a cada envío: si la señal se cae después de guardar y el registro se reenvía,
+  /// el servidor devuelve el que ya existe en vez de crear otro.
+  claveEnvio    String?  @unique
   creado        DateTime @default(now())
 
   @@index([minaId, fecha])

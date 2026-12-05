@@ -15,20 +15,19 @@ import {
   totalesDespacho,
   totalesProduccion,
   trimestreDeMes,
-  valorRegalia,
   manoDeObraPorTonelada,
+  sumarMargenes,
 } from "./calculos";
 import { describirCambios } from "./revisiones";
-import { TASA_REGALIA_CARBON } from "./regalias";
 import type { Despacho, EstadoTrabajador, ProduccionTurno, Trabajador } from "./types";
 
-// ── Datos de prueba ───────────────────────────────────────────────────
+// Datos de prueba
 
 let n = 0;
 function turno(fecha: string, cochesCarbon: number, cochesPena = 0, capacidadCocheTon = 2.5, minaId = "m1"): ProduccionTurno {
   return {
     id: `p${++n}`, minaId, fecha, turno: 1, cochesCarbon, cochesPena, capacidadCocheTon,
-    registradoPor: "prueba", revision: 1, historial: [],
+    registradoPor: "prueba", observaciones: null, revision: 1, historial: [],
   };
 }
 
@@ -40,7 +39,7 @@ function trabajador(estado: EstadoTrabajador): Trabajador {
   return { id: `t${++n}`, minaId: "m1", cedula: "12345", nombre: "Prueba", estado, fechaIngreso: "2026-01-01", observaciones: null };
 }
 
-// ── Producción ────────────────────────────────────────────────────────
+// Producción
 
 describe("toneladas", () => {
   it("toneladas = coches × capacidad del coche", () => {
@@ -76,7 +75,7 @@ describe("serieDiaria", () => {
   });
 });
 
-// ── Despachos ─────────────────────────────────────────────────────────
+// Despachos
 
 describe("totalesDespacho", () => {
   it("las cenizas son un promedio ponderado por toneladas", () => {
@@ -92,7 +91,7 @@ describe("totalesDespacho", () => {
   });
 });
 
-// ── Personal y rendimiento ────────────────────────────────────────────
+// Personal y rendimiento
 
 describe("personal", () => {
   const gente = [
@@ -125,7 +124,7 @@ describe("rendimientoPorHombre", () => {
   });
 });
 
-// ── Metas ─────────────────────────────────────────────────────────────
+// Metas
 
 describe("avanceMeta", () => {
   it("meta mensual: acumulado del mes y proyección al cierre", () => {
@@ -182,7 +181,7 @@ describe("metaMensualEquivalente", () => {
   });
 });
 
-// ── Margen ────────────────────────────────────────────────────────────
+// Margen
 
 describe("calcularMargen", () => {
   it("margen = ingresos − nómina + ajustes", () => {
@@ -211,28 +210,15 @@ describe("calcularMargen", () => {
   });
 });
 
-// ── Regalías ──────────────────────────────────────────────────────────
+// Regalías
 
 describe("regalías", () => {
-  it("la tasa del carbón para minas pequeñas es 5 %", () => {
-    expect(TASA_REGALIA_CARBON).toBe(0.05);
-  });
-
-  it("valor = toneladas × precio base UPME × 5 %", () => {
-    // 1.000 t × $ 220.000 × 5 % = $ 11.000.000
-    expect(valorRegalia(1000, 220_000, TASA_REGALIA_CARBON)).toBeCloseTo(11_000_000);
-  });
-
-  it("sin precio base del trimestre no hay valor", () => {
-    expect(valorRegalia(1000, null, TASA_REGALIA_CARBON)).toBeNull();
-  });
-
   it("cada mes cae en su trimestre", () => {
     expect([1, 3, 4, 6, 7, 9, 10, 12].map(trimestreDeMes)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
   });
 });
 
-// ── Registro pendiente ────────────────────────────────────────────────
+// Registro pendiente
 
 describe("manoDeObraPorTonelada", () => {
   it("divide la nómina del mes entre las toneladas de carbón producidas", () => {
@@ -270,7 +256,7 @@ describe("diaHabilAnterior", () => {
   });
 });
 
-// ── Requerimientos de la ANM ──────────────────────────────────────────
+// Requerimientos de la ANM
 
 describe("situacionPlazo", () => {
   const hoy = "2026-11-29";
@@ -293,7 +279,7 @@ describe("situacionPlazo", () => {
   });
 });
 
-// ── Revisiones ────────────────────────────────────────────────────────
+// Revisiones
 
 describe("describirCambios", () => {
   it("describe solo los campos que cambiaron", () => {
@@ -306,5 +292,26 @@ describe("describirCambios", () => {
   });
   it("sin cambios devuelve vacío (la corrección se rechaza)", () => {
     expect(describirCambios({ viajes: 3 }, { viajes: 3 }, { viajes: "Viajes" })).toBe("");
+  });
+});
+
+describe("sumarMargenes", () => {
+  const conNomina = calcularMargen({ toneladasDespachadas: 100, precioTonelada: 200_000, nomina: 15_000_000, ajustes: [{ valor: -1_000_000 }] });
+  const sinNomina = calcularMargen({ toneladasDespachadas: 300, precioTonelada: 200_000, nomina: null, ajustes: [{ valor: 500_000 }] });
+
+  it("no infla el margen con los ingresos de las minas sin nómina", () => {
+    const t = sumarMargenes([conNomina, sinNomina]);
+    expect(t.ingresos).toBe(80_000_000);
+    expect(t.ingresosConNomina).toBe(20_000_000);
+    expect(t.margen).toBe(20_000_000 - 15_000_000 - 1_000_000);
+    expect(t.margenPct).toBeCloseTo(20);
+    expect(t.ajustes).toBe(-1_000_000);
+    expect(t.sinNomina).toBe(1);
+  });
+
+  it("sin ninguna nómina no hay margen", () => {
+    const t = sumarMargenes([sinNomina]);
+    expect(t.margen).toBeNull();
+    expect(t.nomina).toBeNull();
   });
 });

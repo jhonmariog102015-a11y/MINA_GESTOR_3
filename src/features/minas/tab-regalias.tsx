@@ -15,13 +15,13 @@ import { useSesion } from "@/lib/datos/sesion";
 import { nombreMes } from "@/lib/fechas";
 import { fmtEntero, fmtPesos } from "@/lib/formato";
 import { trimestreDeMes } from "@/lib/calculos";
-import { ETIQUETA_TIPO_CARBON, precioBaseDe } from "@/lib/regalias";
+import { ETIQUETA_TIPO_CARBON, TIPO_CARBON_EN_FRASE, precioBaseDe } from "@/lib/regalias";
 import { puedeCorregir, puedeEditar } from "@/lib/permisos";
 import type { Mina, Regalia } from "@/lib/types";
 
 const MAX_PDF_MB = 5;
 
-/** Ver (descargar) el PDF de soporte de una regalía, o subirlo / reemplazarlo si el usuario puede. */
+/** Descargar el PDF de soporte de una regalía, o subirlo / reemplazarlo si el usuario puede. */
 function SoporteCelda({ regalia, puedeSubir }: { regalia: Regalia; puedeSubir: boolean }) {
   const datos = useDatos();
   const avisar = useAviso();
@@ -31,7 +31,7 @@ function SoporteCelda({ regalia, puedeSubir }: { regalia: Regalia; puedeSubir: b
   async function subir(archivo: File | undefined) {
     if (!archivo) return;
     if (archivo.size > MAX_PDF_MB * 1024 * 1024) {
-      avisar(`El PDF pesa demasiado (máximo ${MAX_PDF_MB} MB).`);
+      avisar(`El PDF pesa demasiado (máximo ${MAX_PDF_MB} MB).`, "error");
       return;
     }
     const formulario = new FormData();
@@ -52,7 +52,7 @@ function SoporteCelda({ regalia, puedeSubir }: { regalia: Regalia; puedeSubir: b
           title={regalia.soporte}
           className="inline-flex items-center gap-1.5 text-marca-fuerte hover:underline"
         >
-          <FileText className="size-4" aria-hidden /> Ver soporte
+          <FileText className="size-4" aria-hidden /> Descargar soporte (PDF)
         </a>
       ) : (
         !puedeSubir && <span className="text-tinta-suave">Sin soporte</span>
@@ -102,7 +102,7 @@ export function TabRegalias({ mina }: { mina: Mina }) {
     <Card>
       <CardHeader
         titulo={`Regalías ${anio}`}
-        descripcion={`Toneladas declaradas y precio base de liquidación de la UPME para carbón ${tipo.toLowerCase()} de consumo interno, por mes y trimestre`}
+        descripcion={`Toneladas declaradas y precio base de liquidación de la UPME para carbón ${TIPO_CARBON_EN_FRASE[mina.tipoCarbon]} de consumo interno, por mes y trimestre`}
         accion={
           <div className="flex gap-2">
             <ExportButtons que="las regalías" />

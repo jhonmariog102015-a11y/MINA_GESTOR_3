@@ -6,13 +6,15 @@ import { usePathname } from "next/navigation";
 import { KeyRound, LogOut, Menu } from "lucide-react";
 import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
 import { useSesion } from "@/lib/datos/sesion";
-import { ETIQUETA_ROL, puedeConsultar } from "@/lib/permisos";
+import { etiquetaRolDe, puedeConsultar } from "@/lib/permisos";
 import { cerrarSesion } from "@/server/acciones-sesion";
 import { Actualizado } from "./actualizado";
 import { LogoEmpresa } from "./logo-empresa";
 import { Logotipo } from "./logotipo";
 import { MenuMas } from "./menu-mas";
 import { cn } from "@/lib/cn";
+import { FOCO } from "@/components/ui/fields";
+import { leerPendientes } from "@/lib/datos/pendientes";
 import { esActiva, navDeRol } from "./nav";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -77,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* Con barra inferior, en el celular el nombre, la contraseña y la salida están en "Más". */}
             <div className={cn("min-w-0 text-right leading-tight", conBarra && "hidden lg:block")}>
               <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
-              <p className="truncate text-xs text-tinta-suave">{ETIQUETA_ROL[rol]}</p>
+              <p className="truncate text-xs text-tinta-suave">{etiquetaRolDe(rol, usuario.minaId)}</p>
             </div>
             <button
               type="button"
@@ -85,13 +87,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-label="Cambiar contraseña"
               title="Cambiar contraseña"
               className={cn(
-                "size-9 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta",
+                "size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta",
+                FOCO,
                 conBarra ? "hidden lg:grid" : "grid",
               )}
             >
               <KeyRound className="size-[18px]" aria-hidden />
             </button>
-            <BotonSalir className={conBarra ? "hidden lg:flex" : "flex"} />
+            <BotonSalir usuarioId={usuario.id} className={cn("ml-2", conBarra ? "hidden lg:flex" : "flex")} />
           </div>
         </div>
       </header>
@@ -114,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     href={n.href}
                     aria-current={activa ? "page" : undefined}
                     className={cn(
-                      "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium",
+                      "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium",
                       activa ? "text-marca-fuerte" : "text-tinta-suave",
                     )}
                   >
@@ -130,7 +133,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setMas(true)}
                 aria-haspopup="dialog"
                 className={cn(
-                  "flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium",
+                  "flex h-16 w-full flex-col items-center justify-center gap-1 text-xs font-medium",
                   masActivo ? "text-marca-fuerte" : "text-tinta-suave",
                 )}
               >
@@ -150,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             setMas(false);
             setCambiarClave(true);
           }}
-          salir={<BotonSalir enMenu />}
+          salir={<BotonSalir usuarioId={usuario.id} enMenu />}
         />
       )}
     </div>
@@ -158,9 +161,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 /** Cierra la sesión con una recarga completa: así no queda en memoria nada del usuario que salió. */
-function BotonSalir({ className, enMenu }: { className?: string; enMenu?: boolean }) {
+function BotonSalir({ usuarioId, className, enMenu }: { usuarioId: string; className?: string; enMenu?: boolean }) {
   return (
     <form
+      onSubmit={(e) => {
+        // Los registros guardados sin señal sobreviven a la salida, pero conviene que el encargado lo sepa.
+        const n = leerPendientes(usuarioId).length;
+        if (n > 0 && !window.confirm(`Hay ${n === 1 ? "1 registro guardado" : `${n} registros guardados`} en el celular sin enviar. Se enviarán cuando vuelva a entrar con este usuario. ¿Cerrar sesión?`)) {
+          e.preventDefault();
+        }
+      }}
       action={async () => {
         await cerrarSesion();
         window.location.replace("/");
@@ -175,7 +185,7 @@ function BotonSalir({ className, enMenu }: { className?: string; enMenu?: boolea
         <button
           type="submit"
           aria-label="Cerrar sesión"
-          className={cn("h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-tinta-suave hover:bg-stone-100 hover:text-tinta", className)}
+          className={cn("h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-tinta-suave hover:bg-stone-100 hover:text-tinta", FOCO, className)}
         >
           <LogOut className="size-4" aria-hidden />
           <span className="hidden sm:inline" aria-hidden>

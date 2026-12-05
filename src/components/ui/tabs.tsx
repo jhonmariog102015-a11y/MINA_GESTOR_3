@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { FOCO } from "@/components/ui/fields";
 
 export function Tabs<T extends string>({
   pestanas,
@@ -58,8 +59,10 @@ export function Tabs<T extends string>({
             onKeyDown={(e) => alTeclado(e, i)}
             className={cn(
               "relative flex h-11 shrink-0 items-center gap-2 px-3 text-sm font-medium transition-colors",
+              FOCO,
+              "focus-visible:-outline-offset-2",
               "after:absolute after:inset-x-2 after:-bottom-px after:h-[3px] after:rounded-full",
-              activa === p.valor ? "text-tinta after:bg-marca" : "text-tinta-suave hover:text-tinta after:bg-transparent",
+              activa === p.valor ? "text-tinta after:bg-marca-fuerte" : "text-tinta-suave hover:text-tinta after:bg-transparent",
             )}
           >
             {p.icono}

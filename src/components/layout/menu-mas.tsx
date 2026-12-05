@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronRight, KeyRound, X } from "lucide-react";
 import { useSesion } from "@/lib/datos/sesion";
-import { ETIQUETA_ROL } from "@/lib/permisos";
+import { etiquetaRolDe } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
 import { esActiva, type ItemNav } from "./nav";
 
@@ -50,7 +50,7 @@ export function MenuMas({
       <div className="flex items-start justify-between gap-4 border-b border-linea px-5 py-4">
         <div className="min-w-0">
           <p className="truncate font-semibold">{usuario.nombre}</p>
-          <p className="truncate text-sm text-tinta-suave">{ETIQUETA_ROL[rol]}</p>
+          <p className="truncate text-sm text-tinta-suave">{etiquetaRolDe(rol, usuario.minaId)}</p>
         </div>
         <button
           type="button"

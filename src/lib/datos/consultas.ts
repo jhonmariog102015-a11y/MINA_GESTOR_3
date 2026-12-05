@@ -4,6 +4,7 @@ import {
   avanceMeta,
   calcularMargen,
   filtrarPorMinasYRango,
+  manoDeObraPorTonelada,
   metaMensualEquivalente,
   nominaActiva,
   personalEfectivo,
@@ -73,14 +74,31 @@ export function metaDelMes(datos: DatosApp, minaIds: string[]) {
 }
 
 /** Margen de una mina en un mes: ingresos por despachos − nómina + ajustes. */
-export function margenDeMina(datos: DatosApp, minaId: string, anio: number, mes: number): Margen {
+/** Margen de una mina en un mes, con la mano de obra por tonelada (la nómina repartida en el carbón del mes). */
+export interface MargenDeMina extends Margen {
+  toneladasCarbon: number;
+  manoDeObraPorTonelada: number | null;
+  /** Trabajadores en la nómina cargada del mes, o null si no hay nómina. */
+  trabajadoresNomina: number | null;
+}
+
+export function margenDeMina(datos: DatosApp, minaId: string, anio: number, mes: number): MargenDeMina {
   const mina = datos.minas.find((m) => m.id === minaId)!;
-  const despachos = filtrarPorMinasYRango(datos.despachos, new Set([minaId]), rangoDeMes(anio, mes));
+  const minaYMes = new Set([minaId]);
+  const rango = rangoDeMes(anio, mes);
+  const despachos = filtrarPorMinasYRango(datos.despachos, minaYMes, rango);
   const nomina = datos.nominas.find((n) => n.minaId === minaId && n.anio === anio && n.mes === mes);
-  return calcularMargen({
+  const toneladasCarbon = totalesProduccion(filtrarPorMinasYRango(datos.produccion, minaYMes, rango)).tonCarbon;
+  const margen = calcularMargen({
     toneladasDespachadas: totalesDespacho(despachos).toneladas,
     precioTonelada: mina.precioTonelada,
     nomina: nomina?.totalPesos ?? null,
     ajustes: datos.ajustes.filter((a) => a.minaId === minaId && a.anio === anio && a.mes === mes),
   });
+  return {
+    ...margen,
+    toneladasCarbon,
+    manoDeObraPorTonelada: manoDeObraPorTonelada(margen.nomina, toneladasCarbon),
+    trabajadoresNomina: nomina?.trabajadores ?? null,
+  };
 }

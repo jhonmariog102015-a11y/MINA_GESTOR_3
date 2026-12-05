@@ -48,6 +48,40 @@ model Usuario {
   creado        DateTime  @default(now())
   ultimoIngreso DateTime?
   sesiones      Sesion[]
+  llaves        LlaveAcceso[]
+}
+
+/// Llaves de acceso (passkeys): entrar con la huella o la cara del celular o del computador.
+/// La huella nunca sale del aparato: aquí solo se guarda la llave pública que el aparato creó para esta página.
+model LlaveAcceso {
+  id           String    @id @default(cuid())
+  /// Identificador que da el aparato (base64url). Puede pasar de 191 caracteres: en MySQL es VARCHAR(512).
+  credencialId String    @unique
+  usuarioId    String
+  usuario      Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  clavePublica Bytes
+  /// Veces que el aparato dice haberla usado; si llega un número menor, la llave pudo ser copiada.
+  contador     Int       @default(0)
+  /// Cómo se comunica el aparato (internal, hybrid, usb…), separado por comas.
+  transportes  String    @default("")
+  /// Nombre para reconocerla en la lista, por ejemplo "Celular Android".
+  nombre       String
+  creada       DateTime  @default(now())
+  ultimoUso    DateTime?
+
+  @@index([usuarioId])
+}
+
+/// Reto de un solo uso para crear o usar una llave de acceso. Vence a los 5 minutos.
+model RetoAcceso {
+  id        String   @id @default(cuid())
+  reto      String
+  /// REGISTRO (con sesión: usuario que agrega una llave) o INGRESO (sin sesión).
+  tipo      String
+  usuarioId String?
+  expira    DateTime
+
+  @@index([expira])
 }
 
 /// Intentos fallidos de inicio de sesión, por correo ("correo:...") y por dirección IP ("ip:...").
@@ -155,6 +189,9 @@ model ProduccionTurno {
   registradoPor     String
   observaciones     String?
   revision          Int      @default(1)
+  /// Clave que pone el celular a cada envío: si la señal se cae después de guardar y el registro se reenvía,
+  /// el servidor devuelve el que ya existe en vez de crear otro.
+  claveEnvio        String?  @unique
   creado            DateTime @default(now())
 
   @@unique([minaId, fecha, turno])
@@ -174,6 +211,9 @@ model Despacho {
   placa         String?
   registradoPor String
   revision      Int      @default(1)
+  /// Clave que pone el celular a cada envío: si la señal se cae después de guardar y el registro se reenvía,
+  /// el servidor devuelve el que ya existe en vez de crear otro.
+  claveEnvio    String?  @unique
   creado        DateTime @default(now())
 
   @@index([minaId, fecha])
@@ -190,6 +230,9 @@ model NovedadTurno {
   tipo          String
   descripcion   String
   registradoPor String
+  /// Clave que pone el celular a cada envío: si la señal se cae después de guardar y el registro se reenvía,
+  /// el servidor devuelve el que ya existe en vez de crear otro.
+  claveEnvio    String?  @unique
   creado        DateTime @default(now())
 
   @@index([minaId, fecha])

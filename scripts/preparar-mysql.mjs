@@ -34,6 +34,7 @@ const TEXTOS_LARGOS = [
   ["SoporteRegalia", "nombre", "Text"],
   ["Trabajador", "observaciones", "Text"],
   ["NovedadTurno", "descripcion", "Text"],
+  ["LlaveAcceso", "credencialId", "VarChar(512)"], // identificador de la llave de acceso, hasta 1.023 bytes
 ];
 
 let esquema = readFileSync(RUTA, "utf8").replace(/^﻿/, "");

@@ -113,8 +113,9 @@ export function TabDespachos({ mina }: { mina: Mina }) {
             { clave: "toneladas", etiqueta: "Toneladas", valor: corrigiendo.toneladas, paso: 0.1 },
             { clave: "cenizasPct", etiqueta: "Cenizas (%)", valor: corrigiendo.cenizasPct, paso: 0.1 },
           ]}
-          onGuardar={async (v, motivo) => {
-            const ok = await datos.corregirDespacho(corrigiendo.id, { viajes: v.viajes, toneladas: v.toneladas, cenizasPct: v.cenizasPct }, motivo);
+          textos={[{ clave: "placa", etiqueta: "Placa del carro", valor: corrigiendo.placa ?? "", mayusculas: true }]}
+          onGuardar={async (v, motivo, t) => {
+            const ok = await datos.corregirDespacho(corrigiendo.id, { viajes: v.viajes, toneladas: v.toneladas, cenizasPct: v.cenizasPct, placa: t.placa }, motivo);
             if (ok) avisar(`Despacho corregido: ahora está en la revisión ${corrigiendo.revision + 1}.`);
             return ok;
           }}

@@ -22,6 +22,7 @@ export function PortadaMarca({ empresa }: { empresa: Empresa }) {
       <img
         src={empresa.portadaUrl}
         alt={`${empresa.razonSocial}: logo de la empresa`}
+        fetchPriority="high"
         className="w-[135%] max-w-none shrink-0 object-contain lg:w-[125%]"
         style={{ maskImage: desvanecido, WebkitMaskImage: desvanecido }}
       />

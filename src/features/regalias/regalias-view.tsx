@@ -9,7 +9,7 @@ import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
-import { ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON, precioBaseDe } from "@/lib/regalias";
+import { ETIQUETA_CORTA_TIPO_CARBON, ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON, TIPO_CARBON_EN_FRASE, precioBaseDe } from "@/lib/regalias";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { trimestreDeMes } from "@/lib/calculos";
@@ -25,7 +25,11 @@ const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 /** Consolidado por título: minas en filas, meses en columnas, como el Excel actual de regalías. */
 export function RegaliasView() {
   const datos = useDatos();
-  const ANIO = Number(datos.hoy.slice(0, 4));
+  // Años con regalías registradas, más el actual: en enero se puede revisar el cuarto trimestre del año anterior.
+  const actual = datos.hoy.slice(0, 4);
+  const anios = [...new Set([actual, ...datos.regalias.map((r) => String(r.anio))])].sort().reverse();
+  const [anioSel, setAnio] = useParametro<string>("anio", actual, anios);
+  const ANIO = Number(anioSel);
   const conRegalias = (tid: string) => datos.minas.some((m) => m.tituloId === tid && datos.regalias.some((r) => r.minaId === m.id));
   const porDefecto = datos.titulos.find((t) => conRegalias(t.id))?.id ?? datos.titulos[0]?.id ?? "";
   const [tituloCrudo, setTituloId] = useParametro<string>("titulo", porDefecto);
@@ -72,8 +76,12 @@ export function RegaliasView() {
             </option>
           ))}
         </Select>
-        <Select aria-label="Año" defaultValue={ANIO} className="sm:w-32">
-          <option value={ANIO}>{ANIO}</option>
+        <Select aria-label="Año" value={anioSel} onChange={(e) => setAnio(e.target.value)} className="sm:w-32">
+          {anios.map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
+          ))}
         </Select>
       </Card>
 
@@ -127,6 +135,7 @@ export function RegaliasView() {
                       return (
                         <Td key={m} num className={cn(r?.estado === "PENDIENTE" && "bg-acopio-suave")}>
                           {r ? fmtEntero(fila[i]) : <span className="text-stone-300">—</span>}
+                          {r?.estado === "PENDIENTE" && <span className="block text-xs font-medium text-amber-800">pend.</span>}
                         </Td>
                       );
                     })}
@@ -155,7 +164,8 @@ export function RegaliasView() {
           </TableWrap>
         </Card>
 
-        <PreciosBase anio={ANIO} tipoInicial={tipos[0] ?? "TERMICO"} />
+        {/* key: al cambiar de título (o de año) el panel vuelve a empezar en el tipo de carbón de ese título. */}
+        <PreciosBase key={`${tipos[0] ?? "TERMICO"}-${ANIO}`} anio={ANIO} tipoInicial={tipos[0] ?? "TERMICO"} />
       </div>
     </Restringido>
   );
@@ -192,7 +202,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
             setTipo(v);
             setEditando(null);
           }}
-          opciones={ORDEN_TIPOS_CARBON.map((x) => ({ valor: x, etiqueta: x === "METALURGICO" ? "Metalúrgico" : ETIQUETA_TIPO_CARBON[x] }))}
+          opciones={ORDEN_TIPOS_CARBON.map((x) => ({ valor: x, etiqueta: ETIQUETA_CORTA_TIPO_CARBON[x] }))}
         />
       </div>
       <ul className="divide-y divide-linea text-sm">
@@ -206,7 +216,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
                     type="number"
                     inputMode="decimal"
                     step="0.01"
-                    aria-label={`Precio base del trimestre ${p.trimestre}, carbón ${ETIQUETA_TIPO_CARBON[tipo].toLowerCase()}`}
+                    aria-label={`Precio base del trimestre ${p.trimestre}, carbón ${TIPO_CARBON_EN_FRASE[tipo]}`}
                     value={editando.valor || ""}
                     onChange={(e) => setEditando({ t: p.trimestre, valor: Number(e.target.value) })}
                     className="h-8 w-32"
@@ -217,7 +227,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
                     onClick={async () => {
                       if (await datos.cambiarPrecioBase(ANIO, p.trimestre, tipo, editando.valor)) {
                         setEditando(null);
-                        avisar(`Precio base del trimestre ${p.trimestre} (${ETIQUETA_TIPO_CARBON[tipo].toLowerCase()}) actualizado.`);
+                        avisar(`Precio base del trimestre ${p.trimestre} (${TIPO_CARBON_EN_FRASE[tipo]}) actualizado.`);
                       }
                     }}
                   >

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PortadaMarca } from "@/components/layout/portada-marca";
 import { FormularioIngreso } from "@/features/ingreso/formulario-ingreso";
+import { BotonHuella } from "@/features/ingreso/boton-huella";
 import { obtenerUsuarioActual } from "@/server/auth";
 import { cargarEmpresa } from "@/server/cargar-datos";
 
@@ -23,6 +24,7 @@ export default function IngresoPage({ searchParams }: PageProps<"/">) {
             <AvisoSesionExpirada searchParams={searchParams} />
           </Suspense>
           <FormularioIngreso />
+          <BotonHuella />
           {process.env.NODE_ENV !== "production" && (
             <p className="mt-6 rounded-xl border border-dashed border-linea p-3 text-xs text-tinta-suave">
               Modo desarrollo: los usuarios de prueba y sus contraseñas están en el archivo{" "}

@@ -10,6 +10,8 @@ export interface EntradaProduccion {
   cochesCarbon: number;
   cochesPena: number;
   observaciones?: string;
+  /** Clave del envío (la pone el celular): un reenvío con la misma clave no crea un registro nuevo. */
+  clave?: string;
 }
 
 export interface EntradaDespacho {
@@ -20,6 +22,8 @@ export interface EntradaDespacho {
   cenizasPct: number;
   destino: string;
   placa?: string;
+  /** Clave del envío (la pone el celular): un reenvío con la misma clave no crea un registro nuevo. */
+  clave?: string;
 }
 
 export interface EntradaNovedad {
@@ -28,6 +32,8 @@ export interface EntradaNovedad {
   turno: 1 | 2 | 3;
   tipo: TipoNovedad;
   descripcion: string;
+  /** Clave del envío (la pone el celular): un reenvío con la misma clave no crea un registro nuevo. */
+  clave?: string;
 }
 
 export interface EntradaMeta {

@@ -84,7 +84,7 @@ export function FiltrosTablero({
         type="button"
         onClick={() => setAbierto((a) => !a)}
         aria-expanded={abierto}
-        className="flex w-full items-center gap-2 text-left text-sm font-medium sm:hidden"
+        className="-my-2 flex min-h-11 w-full items-center gap-2 py-2 text-left text-sm font-medium sm:hidden"
       >
         <SlidersHorizontal className="size-4 shrink-0 text-tinta-suave" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{resumen}</span>

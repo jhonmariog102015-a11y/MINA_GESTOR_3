@@ -18,32 +18,13 @@ import { TabRegalias } from "./tab-regalias";
 import { TabNominaMargen } from "./tab-nomina-margen";
 import { TabNovedades } from "./tab-novedades";
 import { cn } from "@/lib/cn";
-import type { EstadoMina } from "@/lib/types";
+import { ESTADOS_MINA, type EstadoMina } from "@/lib/estado-mina";
 
 type Pestana = "resumen" | "produccion" | "novedades" | "despachos" | "personal" | "regalias" | "nomina";
 const PESTANAS: readonly Pestana[] = ["resumen", "produccion", "novedades", "despachos", "personal", "regalias", "nomina"];
 
-/** Qué implica el estado de la mina, para las que no están activas. */
-const AVISO_ESTADO: Partial<Record<EstadoMina, { titulo: string; texto: string; grave: boolean }>> = {
-  MANTENIMIENTO: {
-    titulo: "Mina en mantenimiento.",
-    texto: "No se registra producción mientras dure. Los despachos del carbón que quedó en patio sí se pueden registrar.",
-    grave: false,
-  },
-  CIERRE: {
-    titulo: "Mina en cierre.",
-    texto: "No se registra producción. Se pueden registrar los despachos del carbón que quede en patio.",
-    grave: false,
-  },
-  ABANDONO: {
-    titulo: "Mina abandonada.",
-    texto: "No se registran producción ni despachos. Los datos anteriores se conservan para consulta.",
-    grave: true,
-  },
-};
-
 function AvisoEstado({ estado }: { estado: EstadoMina }) {
-  const aviso = AVISO_ESTADO[estado];
+  const aviso = ESTADOS_MINA[estado].aviso;
   if (!aviso) return null;
   const Icono = aviso.grave ? OctagonAlert : Wrench;
   return (

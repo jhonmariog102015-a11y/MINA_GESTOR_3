@@ -12,6 +12,7 @@ import { crearAdaptador } from "../src/server/adaptador";
 import * as ejemplo from "./datos-ejemplo";
 import type { Revisable } from "../src/lib/types";
 import { USUARIOS_DE_PRUEBA } from "./usuarios-de-prueba";
+import { exigirBaseDePrueba } from "../src/server/guardia-semilla";
 
 type Entidad = "PRODUCCION" | "DESPACHO" | "REGALIA" | "NOMINA";
 
@@ -39,6 +40,8 @@ async function main() {
   const db = new PrismaClient({ adapter: crearAdaptador(url) });
 
   try {
+    // MySQL en localhost (como Hostinger) solo con SEMILLA_BASE, y nunca sobre una base con usuarios reales.
+    await exigirBaseDePrueba(db, url);
     if ((await db.usuario.count()) > 0) {
       if (!reiniciar) {
         console.log("La base ya tiene datos; no se cambió nada.");

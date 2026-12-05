@@ -1,14 +1,18 @@
 import "server-only";
 // Convierte las filas de la base de datos en los tipos que usa la interfaz.
 // La base guarda los estados como texto; aquí se les da su tipo (ya validados al escribir).
+// Estado de mina, tipo de carbón y tipo de novedad se leen con su lector: cambian con el negocio y una base
+// vieja puede traer valores que ya no existen (el estado viejo se traduce; uno desconocido es un error).
 
+import { leerEstadoMina } from "@/lib/estado-mina";
+import { leerTipoCarbon } from "@/lib/regalias";
+import { leerTipoNovedad } from "@/lib/tipo-novedad";
 import type * as BD from "@/generated/prisma/client";
 import type {
   CambioRegistro,
   CategoriaMetano,
   Despacho,
   Empresa,
-  EstadoMina,
   EstadoRegalia,
   EstadoRequerimiento,
   EstadoTrabajador,
@@ -22,8 +26,6 @@ import type {
   Regalia,
   RequerimientoANM,
   Rol,
-  TipoCarbon,
-  TipoNovedad,
   Titulo,
   Trabajador,
   Usuario,
@@ -73,11 +75,11 @@ export const aMina = (m: BD.Mina): Mina => ({
   id: m.id,
   tituloId: m.tituloId,
   nombre: m.nombre,
-  estado: m.estado as EstadoMina,
+  estado: leerEstadoMina(m.estado),
   capacidadCocheTon: m.capacidadCocheTon,
   precioTonelada: m.precioTonelada,
   categoriaMetano: (m.categoriaMetano as CategoriaMetano | null) ?? null,
-  tipoCarbon: m.tipoCarbon as TipoCarbon,
+  tipoCarbon: leerTipoCarbon(m.tipoCarbon),
   direccion: m.direccion,
   encargado: m.encargado,
 });
@@ -123,7 +125,7 @@ export const aNovedad = (n: BD.NovedadTurno): NovedadTurno => ({
   minaId: n.minaId,
   fecha: n.fecha,
   turno: n.turno as 1 | 2 | 3,
-  tipo: n.tipo as TipoNovedad,
+  tipo: leerTipoNovedad(n.tipo),
   descripcion: n.descripcion,
   registradoPor: n.registradoPor,
 });
@@ -177,7 +179,7 @@ export const aRequerimiento = (r: BD.RequerimientoANM): RequerimientoANM => ({
 export const aPrecioBase = (p: BD.PrecioBaseRegalia): PrecioBaseRegalia => ({
   anio: p.anio,
   trimestre: p.trimestre as PrecioBaseRegalia["trimestre"],
-  tipoCarbon: p.tipoCarbon as TipoCarbon,
+  tipoCarbon: leerTipoCarbon(p.tipoCarbon),
   precio: p.precio,
   fuente: p.fuente,
   confirmado: p.confirmado,

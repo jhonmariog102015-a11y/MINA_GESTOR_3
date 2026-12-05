@@ -11,20 +11,10 @@ import { ExportButtons } from "@/components/export-buttons";
 import { SelectorPeriodo, usePeriodo } from "@/components/filtros";
 import { SoloSi } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
-import { ETIQUETA_TIPO_NOVEDAD, ORDEN_TIPOS_NOVEDAD } from "@/lib/calculos";
+import { ORDEN_TIPOS_NOVEDAD, TIPOS_NOVEDAD, etiquetaTipoNovedad } from "@/lib/tipo-novedad";
 import { enRango, fechaCorta, rangoDePeriodo } from "@/lib/fechas";
 import { puedeRegistrar } from "@/lib/permisos";
 import type { Mina, TipoNovedad } from "@/lib/types";
-
-/** Tono de la etiqueta de cada tipo: lo de seguridad y gases resalta. */
-const TONO_TIPO: Record<TipoNovedad, "peligro" | "acopio" | "info" | "neutro"> = {
-  SEGURIDAD: "peligro",
-  VENTILACION: "peligro",
-  EQUIPOS: "acopio",
-  PERSONAL: "info",
-  TERRENO: "acopio",
-  OTRA: "neutro",
-};
 
 /** Novedades de turno de la mina (lo que pasó en cada turno, aparte de la producción). */
 export function TabNovedades({ mina }: { mina: Mina }) {
@@ -50,7 +40,7 @@ export function TabNovedades({ mina }: { mina: Mina }) {
             <option value="TODOS">Todos los tipos</option>
             {ORDEN_TIPOS_NOVEDAD.map((t) => (
               <option key={t} value={t}>
-                {ETIQUETA_TIPO_NOVEDAD[t]}
+                {etiquetaTipoNovedad(t)}
               </option>
             ))}
           </Select>
@@ -94,7 +84,7 @@ export function TabNovedades({ mina }: { mina: Mina }) {
                   </th>
                   <Td className="whitespace-nowrap">Turno {n.turno}</Td>
                   <Td>
-                    <Badge tono={TONO_TIPO[n.tipo]}>{ETIQUETA_TIPO_NOVEDAD[n.tipo]}</Badge>
+                    <Badge tono={TIPOS_NOVEDAD[n.tipo].tono}>{etiquetaTipoNovedad(n.tipo)}</Badge>
                   </Td>
                   <Td className="min-w-56 whitespace-pre-line">{n.descripcion}</Td>
                   <Td className="hidden text-tinta-suave md:table-cell">{n.registradoPor}</Td>

@@ -12,6 +12,7 @@ import { avanceDeMina, idsDeMinas, margenDeMina } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { sumarMargenes } from "@/lib/calculos";
+import { permite } from "@/lib/estado-mina";
 import { mesAnterior, mesesRecientes, nombreMes } from "@/lib/fechas";
 import { fmtEntero, fmtMillones, fmtPct, fmtTon } from "@/lib/formato";
 import { puedeGestionarNomina, puedeVerFinanzas } from "@/lib/permisos";
@@ -30,7 +31,7 @@ export function MargenView() {
   const [anio, mes] = mesSel.split("-").map(Number);
 
   const filas = datos.minas
-    .filter((m) => idsDeMinas(datos.minas, tituloId, "todas").includes(m.id) && m.estado !== "ABANDONO")
+    .filter((m) => idsDeMinas(datos.minas, tituloId, "todas").includes(m.id) && permite(m.estado, "enMargen"))
     .map((mina) => ({ mina, margen: margenDeMina(datos, mina.id, anio, mes), avance: avanceDeMina(datos, mina.id) }));
 
   // El margen total cuenta solo las minas con nómina del mes: sumar los ingresos de todas y la nómina de

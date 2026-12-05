@@ -10,7 +10,9 @@ import { Tabs } from "@/components/ui/tabs";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { ESTADOS_CON_DESPACHO, ESTADOS_CON_PRODUCCION, ETIQUETA_TIPO_NOVEDAD, ORDEN_TIPOS_NOVEDAD, toneladas } from "@/lib/calculos";
+import { toneladas } from "@/lib/calculos";
+import { permite } from "@/lib/estado-mina";
+import { ORDEN_TIPOS_NOVEDAD, etiquetaTipoNovedad } from "@/lib/tipo-novedad";
 import { fechaLarga, sumarDias } from "@/lib/fechas";
 import { fmtUno } from "@/lib/formato";
 import { puedeRegistrar } from "@/lib/permisos";
@@ -38,12 +40,11 @@ export function RegistroView() {
   const alEnviar = (texto: string, pendiente: boolean) => setEnviado({ texto, pendiente });
   const nombreConTitulo = useNombreConTitulo();
 
-  // Producción: solo minas activas. Despachos: activas, en mantenimiento o en cierre (carbón en patio).
-  // Novedades: cualquier mina salvo las abandonadas.
+  // Qué minas admite cada formulario lo decide el estado de la mina (src/lib/estado-mina.ts).
   const propias = (m: Mina) => usuario.rol !== "OPERADOR" || !usuario.minaId || m.id === usuario.minaId;
-  const minasProduccion = datos.minas.filter((m) => propias(m) && ESTADOS_CON_PRODUCCION.includes(m.estado));
-  const minasDespacho = datos.minas.filter((m) => propias(m) && ESTADOS_CON_DESPACHO.includes(m.estado));
-  const minasNovedad = datos.minas.filter((m) => propias(m) && m.estado !== "ABANDONO");
+  const minasProduccion = datos.minas.filter((m) => propias(m) && permite(m.estado, "produce"));
+  const minasDespacho = datos.minas.filter((m) => propias(m) && permite(m.estado, "despacha"));
+  const minasNovedad = datos.minas.filter((m) => propias(m) && permite(m.estado, "novedades"));
 
   return (
     <Restringido permitido={puedeRegistrar}>
@@ -563,7 +564,7 @@ function FormNovedad({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: str
           });
           setGuardando(false);
           if (resultado !== "error") {
-            onEnviado(`${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: ${ETIQUETA_TIPO_NOVEDAD[tipo]}.`, resultado === "pendiente");
+            onEnviado(`${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: ${etiquetaTipoNovedad(tipo)}.`, resultado === "pendiente");
           }
         }}
       >
@@ -580,7 +581,7 @@ function FormNovedad({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: str
             <Select id={id} value={tipo} onChange={(e) => setTipo(e.target.value as TipoNovedad)}>
               {ORDEN_TIPOS_NOVEDAD.map((t) => (
                 <option key={t} value={t}>
-                  {ETIQUETA_TIPO_NOVEDAD[t]}
+                  {etiquetaTipoNovedad(t)}
                 </option>
               ))}
             </Select>
@@ -605,7 +606,7 @@ function FormNovedad({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: str
             <ul className="mt-1.5 grid gap-1 text-tinta-suave">
               {delDia.map((n) => (
                 <li key={n.id}>
-                  Turno {n.turno} · {ETIQUETA_TIPO_NOVEDAD[n.tipo]}: {n.descripcion}
+                  Turno {n.turno} · {etiquetaTipoNovedad(n.tipo)}: {n.descripcion}
                 </li>
               ))}
             </ul>

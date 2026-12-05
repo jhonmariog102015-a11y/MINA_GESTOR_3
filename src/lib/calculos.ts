@@ -1,17 +1,8 @@
 // Reglas de negocio puras (sin UI ni base de datos) para que sean fáciles de probar.
 
 import { diaSemana, diasEntre, diasHabilesDelMes, enRango, finDeMes, rangoDePeriodo, sumarDias, type Rango } from "@/lib/fechas";
-import type {
-  AjusteMargen,
-  Despacho,
-  EstadoMina,
-  EstadoTrabajador,
-  MetaProduccion,
-  PeriodoMeta,
-  ProduccionTurno,
-  TipoNovedad,
-  Trabajador,
-} from "@/lib/types";
+import { permite } from "@/lib/estado-mina";
+import type { AjusteMargen, Despacho, EstadoMina, EstadoTrabajador, MetaProduccion, PeriodoMeta, ProduccionTurno, Trabajador } from "@/lib/types";
 
 /**
  * Estados que cuentan como "personal efectivo" para el rendimiento por hombre.
@@ -34,36 +25,6 @@ export const ORDEN_ESTADOS: EstadoTrabajador[] = [
   "REUBICADO",
   "RETIRADO",
 ];
-
-// ── Estados de mina ───────────────────────────────────────────────────
-
-export const ORDEN_ESTADOS_MINA: EstadoMina[] = ["ACTIVA", "MANTENIMIENTO", "CIERRE", "ABANDONO"];
-
-export const ETIQUETA_ESTADO_MINA: Record<EstadoMina, string> = {
-  ACTIVA: "Activa",
-  MANTENIMIENTO: "Mantenimiento",
-  CIERRE: "Cierre",
-  ABANDONO: "Abandono",
-};
-
-/** Estados de mina en los que se registra producción (y se espera todos los días hábiles). */
-export const ESTADOS_CON_PRODUCCION: EstadoMina[] = ["ACTIVA"];
-
-/** Estados en los que se pueden registrar despachos: en mantenimiento o cierre se despacha lo que quedó en patio. */
-export const ESTADOS_CON_DESPACHO: EstadoMina[] = ["ACTIVA", "MANTENIMIENTO", "CIERRE"];
-
-// ── Novedades de turno ────────────────────────────────────────────────
-
-export const ORDEN_TIPOS_NOVEDAD: TipoNovedad[] = ["SEGURIDAD", "VENTILACION", "EQUIPOS", "PERSONAL", "TERRENO", "OTRA"];
-
-export const ETIQUETA_TIPO_NOVEDAD: Record<TipoNovedad, string> = {
-  SEGURIDAD: "Seguridad o accidente",
-  VENTILACION: "Gases y ventilación",
-  EQUIPOS: "Equipos y maquinaria",
-  PERSONAL: "Personal",
-  TERRENO: "Terreno y sostenimiento",
-  OTRA: "Otra",
-};
 
 /** Toneladas = coches × capacidad del coche. */
 export function toneladas(coches: number, capacidadCocheTon: number): number {
@@ -321,7 +282,7 @@ export function minasSinRegistro<M extends { id: string; estado: EstadoMina }>(
   fecha: string,
 ): M[] {
   const conRegistro = new Set(produccion.filter((p) => p.fecha === fecha).map((p) => p.minaId));
-  return minas.filter((m) => ESTADOS_CON_PRODUCCION.includes(m.estado) && !conRegistro.has(m.id));
+  return minas.filter((m) => permite(m.estado, "produce") && !conRegistro.has(m.id));
 }
 
 /** Último día hábil antes de `hoy` (las minas no registran los domingos: el lunes mira el sábado). */

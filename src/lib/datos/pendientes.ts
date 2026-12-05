@@ -2,7 +2,7 @@
 // Se guardan por usuario (dos encargados en el mismo celular no se mezclan) y solo en este navegador.
 
 import { fechaLarga } from "@/lib/fechas";
-import { ETIQUETA_TIPO_NOVEDAD } from "@/lib/calculos";
+import { etiquetaTipoNovedad } from "@/lib/tipo-novedad";
 import type { EntradaDespacho, EntradaNovedad, EntradaProduccion } from "@/lib/entradas";
 
 /** Lo que se quiere registrar, antes de guardarlo como pendiente. */
@@ -81,6 +81,6 @@ export function describirPendiente(p: Pendiente) {
     case "despacho":
       return `Despacho del ${fechaLarga(p.entrada.fecha)}: ${p.entrada.viajes} ${p.entrada.viajes === 1 ? "viaje" : "viajes"}, ${p.entrada.toneladas} t${p.entrada.placa ? `, placa ${p.entrada.placa}` : ""}`;
     case "novedad":
-      return `Novedad, turno ${p.entrada.turno} del ${fechaLarga(p.entrada.fecha)}: ${ETIQUETA_TIPO_NOVEDAD[p.entrada.tipo]}`;
+      return `Novedad, turno ${p.entrada.turno} del ${fechaLarga(p.entrada.fecha)}: ${etiquetaTipoNovedad(p.entrada.tipo)}`;
   }
 }

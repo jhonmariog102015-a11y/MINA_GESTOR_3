@@ -8,6 +8,12 @@ export const TASA_REGALIA_CARBON = 0.05;
 
 export const ORDEN_TIPOS_CARBON: TipoCarbon[] = ["TERMICO", "METALURGICO", "ANTRACITA"];
 
+/** Lee el tipo de carbón guardado en la base; un valor desconocido es un error de datos. */
+export function leerTipoCarbon(valor: string): TipoCarbon {
+  if ((ORDEN_TIPOS_CARBON as string[]).includes(valor)) return valor as TipoCarbon;
+  throw new Error(`Tipo de carbón desconocido en la base: "${valor}".`);
+}
+
 export const ETIQUETA_TIPO_CARBON: Record<TipoCarbon, string> = {
   TERMICO: "Térmico",
   METALURGICO: "Metalúrgico (coquizable)",

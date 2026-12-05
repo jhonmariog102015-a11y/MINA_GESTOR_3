@@ -12,7 +12,8 @@ import { anotar, nombreMina } from "./actividad";
 import { fechaLarga, hoyEnColombia } from "@/lib/fechas";
 import { describirCambios } from "@/lib/revisiones";
 import { ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON } from "@/lib/regalias";
-import { ESTADOS_CON_DESPACHO, ESTADOS_CON_PRODUCCION, ETIQUETA_ESTADO_MINA, ORDEN_ESTADOS_MINA, ORDEN_TIPOS_NOVEDAD } from "@/lib/calculos";
+import { ORDEN_ESTADOS_MINA, etiquetaEstadoMina, leerEstadoMina, permite, type Operacion } from "@/lib/estado-mina";
+import { ORDEN_TIPOS_NOVEDAD } from "@/lib/tipo-novedad";
 import {
   puedeConsultar,
   puedeCorregir,
@@ -44,7 +45,6 @@ import type {
   DatosApp,
   Despacho,
   Empresa,
-  EstadoMina,
   EstadoRequerimiento,
   EstadoTrabajador,
   Mina,
@@ -174,7 +174,6 @@ const entero = (etiqueta: string, max: number) =>
 const decimal = (etiqueta: string, max: number) =>
   z.number().min(0, `${etiqueta} no puede ser negativo.`).max(max, `${etiqueta} es demasiado alto.`);
 
-const ESTADOS_MINA = ORDEN_ESTADOS_MINA as [EstadoMina, ...EstadoMina[]];
 const TIPOS_CARBON = ORDEN_TIPOS_CARBON as [TipoCarbon, ...TipoCarbon[]];
 const ESTADOS_TRABAJADOR = ["BAJO_TIERRA", "SUPERFICIE", "INCAPACITADO", "REUBICADO", "RETIRADO"] as const;
 const ESTADOS_REQUERIMIENTO = ["PENDIENTE", "EN_CURSO", "CUMPLIDO", "POR_VERIFICAR"] as const;
@@ -205,6 +204,39 @@ export async function cargarHistorico(antesDe: string): Promise<Resultado<Histor
 
 // ── Registro diario ───────────────────────────────────────────────────
 
+type TipoRegistro = "produccion" | "despacho" | "novedad";
+
+/** Qué debe permitir el estado de la mina para cada registro, y cómo se nombra en los mensajes. */
+const REGISTRO: Record<TipoRegistro, { operacion: Operacion; plural: string; habilitado: string }> = {
+  produccion: { operacion: "produce", plural: "la producción", habilitado: "producción habilitada" },
+  despacho: { operacion: "despacha", plural: "despachos", habilitado: "despachos habilitados" },
+  novedad: { operacion: "novedades", plural: "novedades de turno", habilitado: "novedades de turno habilitadas" },
+};
+
+/**
+ * El encargado de mina solo registra en su mina; el de acopio (sin mina) solo despachos, de cualquier mina.
+ * Va antes de todo lo demás, también antes de devolver un registro reenviado.
+ */
+function revisarAlcance(u: UsuarioSesion, minaId: string, registro: TipoRegistro) {
+  if (u.rol !== "OPERADOR") return;
+  if (!u.minaId) {
+    if (registro !== "despacho") throw new ErrorDeAccion(`Los encargados de acopio registran despachos, no ${REGISTRO[registro].plural}.`);
+    return;
+  }
+  if (u.minaId !== minaId) throw new ErrorDeAccion(`Solo puede registrar ${REGISTRO[registro].plural} de su mina.`);
+}
+
+/** La mina en la que se registra: debe existir y su estado debe permitir ese registro (src/lib/estado-mina.ts). */
+async function minaParaRegistrar(minaId: string, registro: TipoRegistro) {
+  const mina = await db.mina.findUnique({ where: { id: minaId } });
+  if (!mina || !mina.activo) throw new ErrorDeAccion("La mina no existe.");
+  const estado = leerEstadoMina(mina.estado);
+  if (!permite(estado, REGISTRO[registro].operacion)) {
+    throw new ErrorDeAccion(`Esta mina no tiene ${REGISTRO[registro].habilitado} (estado: ${etiquetaEstadoMina(estado)}).`);
+  }
+  return mina;
+}
+
 const esquemaProduccion = z.object({
   minaId: id,
   fecha,
@@ -218,20 +250,13 @@ const esquemaProduccion = z.object({
 export async function registrarProduccion(entrada: EntradaProduccion): Promise<Resultado<ProduccionTurno>> {
   return conPermiso(puedeRegistrar, async (u) => {
     const d = esquemaProduccion.parse(entrada);
-    if (u.rol === "OPERADOR") {
-      if (!u.minaId) throw new ErrorDeAccion("Los encargados de acopio registran despachos, no producción.");
-      if (u.minaId !== d.minaId) throw new ErrorDeAccion("Solo puede registrar la producción de su mina.");
-    }
+    revisarAlcance(u, d.minaId, "produccion");
     const buscar = (clave: string) => db.produccionTurno.findUnique({ where: { claveEnvio: clave } });
     const previa = await yaEnviado(d.clave, d.minaId, buscar);
     if (previa) return reenviado(mapa.aProduccion(previa, await historialDe("PRODUCCION", previa.id)));
     validarFechaDeRegistro(d.fecha);
     if (d.cochesCarbon === 0 && d.cochesPena === 0) throw new ErrorDeAccion("Registre al menos un coche.");
-    const mina = await db.mina.findUnique({ where: { id: d.minaId } });
-    if (!mina || !mina.activo) throw new ErrorDeAccion("La mina no existe.");
-    if (!ESTADOS_CON_PRODUCCION.includes(mina.estado as EstadoMina)) {
-      throw new ErrorDeAccion(`Esta mina no tiene producción habilitada (estado: ${etiquetaEstado(mina.estado)}).`);
-    }
+    const mina = await minaParaRegistrar(d.minaId, "produccion");
     const { fila, repetido } = await sinRepetidos(
       () =>
         crearUnaVez(d.clave, d.minaId, buscar, () =>
@@ -262,9 +287,6 @@ export async function registrarProduccion(entrada: EntradaProduccion): Promise<R
   }, { accion: "Registró producción", detalle: async (p) => `${await nombreMina(p.minaId)}, turno ${p.turno} del ${p.fecha}: ${p.cochesCarbon} coches de carbón y ${p.cochesPena} de peña` });
 }
 
-/** Nombre del estado de una mina para los mensajes ("Mantenimiento"). */
-const etiquetaEstado = (estado: string) => ETIQUETA_ESTADO_MINA[estado as EstadoMina] ?? estado;
-
 const esquemaDespacho = z.object({
   minaId: id,
   fecha,
@@ -280,18 +302,12 @@ const esquemaDespacho = z.object({
 export async function registrarDespacho(entrada: EntradaDespacho): Promise<Resultado<Despacho>> {
   return conPermiso(puedeRegistrar, async (u) => {
     const d = esquemaDespacho.parse(entrada);
-    if (u.rol === "OPERADOR" && u.minaId && u.minaId !== d.minaId) {
-      throw new ErrorDeAccion("Solo puede registrar despachos de su mina.");
-    }
+    revisarAlcance(u, d.minaId, "despacho");
     const buscar = (clave: string) => db.despacho.findUnique({ where: { claveEnvio: clave } });
     const previo = await yaEnviado(d.clave, d.minaId, buscar);
     if (previo) return reenviado(mapa.aDespacho(previo, await historialDe("DESPACHO", previo.id)));
     validarFechaDeRegistro(d.fecha);
-    const mina = await db.mina.findUnique({ where: { id: d.minaId } });
-    if (!mina || !mina.activo) throw new ErrorDeAccion("La mina no existe.");
-    if (!ESTADOS_CON_DESPACHO.includes(mina.estado as EstadoMina)) {
-      throw new ErrorDeAccion(`Esta mina no tiene despachos habilitados (estado: ${etiquetaEstado(mina.estado)}).`);
-    }
+    await minaParaRegistrar(d.minaId, "despacho");
     const { clave, ...campos } = d;
     const { fila, repetido } = await crearUnaVez(clave, d.minaId, buscar, () =>
       db.$transaction(async (tx) => {
@@ -313,7 +329,7 @@ const esquemaNovedad = z.object({
   minaId: id,
   fecha,
   turno: z.union([z.literal(1), z.literal(2), z.literal(3)], "El turno debe ser 1, 2 o 3."),
-  tipo: z.enum(ORDEN_TIPOS_NOVEDAD as [string, ...string[]], "Elija el tipo de novedad."),
+  tipo: z.enum(ORDEN_TIPOS_NOVEDAD, "Elija el tipo de novedad."),
   descripcion: texto("la novedad", 1000),
   clave: claveEnvio,
 });
@@ -322,16 +338,13 @@ const esquemaNovedad = z.object({
 export async function registrarNovedad(entrada: EntradaNovedad): Promise<Resultado<NovedadTurno>> {
   return conPermiso(puedeRegistrar, async (u) => {
     const d = esquemaNovedad.parse(entrada);
-    if (u.rol === "OPERADOR") {
-      if (!u.minaId) throw new ErrorDeAccion("Los encargados de acopio registran despachos, no novedades de turno.");
-      if (u.minaId !== d.minaId) throw new ErrorDeAccion("Solo puede registrar novedades de su mina.");
-    }
+    revisarAlcance(u, d.minaId, "novedad");
     const buscar = (clave: string) => db.novedadTurno.findUnique({ where: { claveEnvio: clave } });
     const previa = await yaEnviado(d.clave, d.minaId, buscar);
     if (previa) return reenviado(mapa.aNovedad(previa));
     validarFechaDeRegistro(d.fecha);
-    const mina = await db.mina.findUnique({ where: { id: d.minaId } });
-    if (!mina || !mina.activo) throw new ErrorDeAccion("La mina no existe.");
+    // Antes el servidor aceptaba novedades en minas abandonadas aunque la pantalla no las ofreciera (Q5).
+    await minaParaRegistrar(d.minaId, "novedad");
     const { clave, ...campos } = d;
     const { fila, repetido } = await crearUnaVez(clave, d.minaId, buscar, () =>
       db.novedadTurno.create({ data: { ...campos, claveEnvio: clave ?? null, registradoPor: u.nombre } }),
@@ -639,7 +652,7 @@ export async function editarTitulo(tituloId: string, entrada: EntradaTitulo): Pr
 
 const esquemaMina = z.object({
   nombre: texto("el nombre de la mina", 120),
-  estado: z.enum(ESTADOS_MINA),
+  estado: z.enum(ORDEN_ESTADOS_MINA),
   capacidadCocheTon: decimal("La capacidad del coche", 50).positive("La capacidad del coche debe ser mayor que cero."),
   direccion: z.string().trim().max(200),
   categoriaMetano: z.enum(["I", "II", "III"]).nullable(),

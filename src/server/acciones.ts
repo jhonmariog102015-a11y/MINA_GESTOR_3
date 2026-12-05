@@ -87,7 +87,7 @@ async function conPermiso<T>(
     if (!usuario) return { ok: false, error: "Su sesión terminó. Vuelva a iniciar sesión." };
     if (!permiso(usuario.rol)) return { ok: false, error: "Su usuario no tiene permiso para esta acción." };
     const dato = await fn(usuario);
-    if (nota) {
+    if (nota && !(typeof dato === "object" && dato !== null && reenviados.has(dato))) {
       // El cambio ya quedó guardado: un fallo al describirlo no debe convertirse en un error para el usuario.
       let detalle = "";
       try {
@@ -115,6 +115,45 @@ async function sinRepetidos<T>(escritura: () => Promise<T>, mensaje: string): Pr
     return await escritura();
   } catch (e) {
     if (codigoPrisma(e) === "P2002") throw new ErrorDeAccion(mensaje);
+    throw e;
+  }
+}
+
+// ── Registros enviados desde el celular ───────────────────────────────
+// Cada registro del formulario diario lleva una clave (claveEnvio) que pone el celular. Si la señal se cae
+// después de que el servidor guardó, el celular lo reenvía con la misma clave: se devuelve el que ya existe
+// en vez de crear otro. Así no se duplican despachos ni novedades.
+
+/** Registros devueltos porque ya existían: no se vuelven a anotar en la actividad. */
+const reenviados = new WeakSet<object>();
+function reenviado<T extends object>(dato: T): T {
+  reenviados.add(dato);
+  return dato;
+}
+
+const claveEnvio = z.string().trim().min(8, "La clave del envío no es válida.").max(64, "La clave del envío no es válida.").optional();
+
+/** El registro que ya se guardó con esta clave, o null. Debe ser de la misma mina. */
+async function yaEnviado<F extends { minaId: string }>(clave: string | undefined, minaId: string, buscar: (clave: string) => Promise<F | null>) {
+  if (!clave) return null;
+  const fila = await buscar(clave);
+  if (fila && fila.minaId !== minaId) throw new ErrorDeAccion("Este envío no coincide con el registro que ya se había guardado.");
+  return fila;
+}
+
+/** Crea el registro; si otro envío con la misma clave se guardó al mismo tiempo, devuelve ese. */
+async function crearUnaVez<F extends { minaId: string }>(
+  clave: string | undefined,
+  minaId: string,
+  buscar: (clave: string) => Promise<F | null>,
+  crear: () => Promise<F>,
+): Promise<{ fila: F; repetido: boolean }> {
+  try {
+    return { fila: await crear(), repetido: false };
+  } catch (e) {
+    if (codigoPrisma(e) !== "P2002") throw e;
+    const previa = await yaEnviado(clave, minaId, buscar);
+    if (previa) return { fila: previa, repetido: true };
     throw e;
   }
 }
@@ -173,6 +212,7 @@ const esquemaProduccion = z.object({
   cochesCarbon: entero("Los coches de carbón", 1000),
   cochesPena: entero("Los coches de peña", 1000),
   observaciones: z.string().trim().max(500).optional(),
+  clave: claveEnvio,
 });
 
 export async function registrarProduccion(entrada: EntradaProduccion): Promise<Resultado<ProduccionTurno>> {
@@ -182,6 +222,9 @@ export async function registrarProduccion(entrada: EntradaProduccion): Promise<R
       if (!u.minaId) throw new ErrorDeAccion("Los encargados de acopio registran despachos, no producción.");
       if (u.minaId !== d.minaId) throw new ErrorDeAccion("Solo puede registrar la producción de su mina.");
     }
+    const buscar = (clave: string) => db.produccionTurno.findUnique({ where: { claveEnvio: clave } });
+    const previa = await yaEnviado(d.clave, d.minaId, buscar);
+    if (previa) return reenviado(mapa.aProduccion(previa, await historialDe("PRODUCCION", previa.id)));
     validarFechaDeRegistro(d.fecha);
     if (d.cochesCarbon === 0 && d.cochesPena === 0) throw new ErrorDeAccion("Registre al menos un coche.");
     const mina = await db.mina.findUnique({ where: { id: d.minaId } });
@@ -189,29 +232,33 @@ export async function registrarProduccion(entrada: EntradaProduccion): Promise<R
     if (!ESTADOS_CON_PRODUCCION.includes(mina.estado as EstadoMina)) {
       throw new ErrorDeAccion(`Esta mina no tiene producción habilitada (estado: ${etiquetaEstado(mina.estado)}).`);
     }
-    const fila = await sinRepetidos(
+    const { fila, repetido } = await sinRepetidos(
       () =>
-        db.$transaction(async (tx) => {
-          const creada = await tx.produccionTurno.create({
-            data: {
-              minaId: d.minaId,
-              fecha: d.fecha,
-              turno: d.turno,
-              cochesCarbon: d.cochesCarbon,
-              cochesPena: d.cochesPena,
-              capacidadCocheTon: mina.capacidadCocheTon,
-              observaciones: d.observaciones || null,
-              registradoPor: u.nombre,
-            },
-          });
-          await tx.cambioRegistro.create({
-            data: { entidad: "PRODUCCION", registroId: creada.id, revision: 1, fecha: hoyEnColombia(), usuario: u.nombre, descripcion: "Registro creado" },
-          });
-          return creada;
-        }),
+        crearUnaVez(d.clave, d.minaId, buscar, () =>
+          db.$transaction(async (tx) => {
+            const creada = await tx.produccionTurno.create({
+              data: {
+                minaId: d.minaId,
+                fecha: d.fecha,
+                turno: d.turno,
+                cochesCarbon: d.cochesCarbon,
+                cochesPena: d.cochesPena,
+                capacidadCocheTon: mina.capacidadCocheTon,
+                observaciones: d.observaciones || null,
+                registradoPor: u.nombre,
+                claveEnvio: d.clave ?? null,
+              },
+            });
+            await tx.cambioRegistro.create({
+              data: { entidad: "PRODUCCION", registroId: creada.id, revision: 1, fecha: hoyEnColombia(), usuario: u.nombre, descripcion: "Registro creado" },
+            });
+            return creada;
+          }),
+        ),
       `Ya hay un registro del turno ${d.turno} del ${fechaLarga(d.fecha)} en esta mina. Si tiene un error, pida que lo corrijan.`,
     );
-    return mapa.aProduccion(fila, await historialDe("PRODUCCION", fila.id));
+    const p = mapa.aProduccion(fila, await historialDe("PRODUCCION", fila.id));
+    return repetido ? reenviado(p) : p;
   }, { accion: "Registró producción", detalle: async (p) => `${await nombreMina(p.minaId)}, turno ${p.turno} del ${p.fecha}: ${p.cochesCarbon} coches de carbón y ${p.cochesPena} de peña` });
 }
 
@@ -227,6 +274,7 @@ const esquemaDespacho = z.object({
   destino: texto("el destino", 120),
   // Opcional en el servidor: los despachos guardados en el celular antes de este campo llegan sin placa.
   placa: z.string().trim().toUpperCase().max(60, "La placa es demasiado larga.").optional(),
+  clave: claveEnvio,
 });
 
 export async function registrarDespacho(entrada: EntradaDespacho): Promise<Resultado<Despacho>> {
@@ -235,20 +283,27 @@ export async function registrarDespacho(entrada: EntradaDespacho): Promise<Resul
     if (u.rol === "OPERADOR" && u.minaId && u.minaId !== d.minaId) {
       throw new ErrorDeAccion("Solo puede registrar despachos de su mina.");
     }
+    const buscar = (clave: string) => db.despacho.findUnique({ where: { claveEnvio: clave } });
+    const previo = await yaEnviado(d.clave, d.minaId, buscar);
+    if (previo) return reenviado(mapa.aDespacho(previo, await historialDe("DESPACHO", previo.id)));
     validarFechaDeRegistro(d.fecha);
     const mina = await db.mina.findUnique({ where: { id: d.minaId } });
     if (!mina || !mina.activo) throw new ErrorDeAccion("La mina no existe.");
     if (!ESTADOS_CON_DESPACHO.includes(mina.estado as EstadoMina)) {
       throw new ErrorDeAccion(`Esta mina no tiene despachos habilitados (estado: ${etiquetaEstado(mina.estado)}).`);
     }
-    const fila = await db.$transaction(async (tx) => {
-      const creado = await tx.despacho.create({ data: { ...d, placa: d.placa || null, registradoPor: u.nombre } });
-      await tx.cambioRegistro.create({
-        data: { entidad: "DESPACHO", registroId: creado.id, revision: 1, fecha: hoyEnColombia(), usuario: u.nombre, descripcion: "Registro creado" },
-      });
-      return creado;
-    });
-    return mapa.aDespacho(fila, await historialDe("DESPACHO", fila.id));
+    const { clave, ...campos } = d;
+    const { fila, repetido } = await crearUnaVez(clave, d.minaId, buscar, () =>
+      db.$transaction(async (tx) => {
+        const creado = await tx.despacho.create({ data: { ...campos, placa: campos.placa || null, claveEnvio: clave ?? null, registradoPor: u.nombre } });
+        await tx.cambioRegistro.create({
+          data: { entidad: "DESPACHO", registroId: creado.id, revision: 1, fecha: hoyEnColombia(), usuario: u.nombre, descripcion: "Registro creado" },
+        });
+        return creado;
+      }),
+    );
+    const x = mapa.aDespacho(fila, await historialDe("DESPACHO", fila.id));
+    return repetido ? reenviado(x) : x;
   }, { accion: "Registró despacho", detalle: async (d) => `${await nombreMina(d.minaId)}, ${d.fecha}: ${d.viajes} viajes, ${d.toneladas} t, cenizas ${d.cenizasPct} %${d.placa ? `, placa ${d.placa}` : ""}` });
 }
 
@@ -260,6 +315,7 @@ const esquemaNovedad = z.object({
   turno: z.union([z.literal(1), z.literal(2), z.literal(3)], "El turno debe ser 1, 2 o 3."),
   tipo: z.enum(ORDEN_TIPOS_NOVEDAD as [string, ...string[]], "Elija el tipo de novedad."),
   descripcion: texto("la novedad", 1000),
+  clave: claveEnvio,
 });
 
 /** Novedad de un turno (seguridad, gases, equipos…). La registra el encargado de la mina o la administración. */
@@ -270,11 +326,18 @@ export async function registrarNovedad(entrada: EntradaNovedad): Promise<Resulta
       if (!u.minaId) throw new ErrorDeAccion("Los encargados de acopio registran despachos, no novedades de turno.");
       if (u.minaId !== d.minaId) throw new ErrorDeAccion("Solo puede registrar novedades de su mina.");
     }
+    const buscar = (clave: string) => db.novedadTurno.findUnique({ where: { claveEnvio: clave } });
+    const previa = await yaEnviado(d.clave, d.minaId, buscar);
+    if (previa) return reenviado(mapa.aNovedad(previa));
     validarFechaDeRegistro(d.fecha);
     const mina = await db.mina.findUnique({ where: { id: d.minaId } });
     if (!mina || !mina.activo) throw new ErrorDeAccion("La mina no existe.");
-    const fila = await db.novedadTurno.create({ data: { ...d, registradoPor: u.nombre } });
-    return mapa.aNovedad(fila);
+    const { clave, ...campos } = d;
+    const { fila, repetido } = await crearUnaVez(clave, d.minaId, buscar, () =>
+      db.novedadTurno.create({ data: { ...campos, claveEnvio: clave ?? null, registradoPor: u.nombre } }),
+    );
+    const n = mapa.aNovedad(fila);
+    return repetido ? reenviado(n) : n;
   }, { accion: "Registró una novedad de turno", detalle: async (n) => `${await nombreMina(n.minaId)}, turno ${n.turno} del ${n.fecha}: ${n.descripcion}` });
 }
 

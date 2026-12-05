@@ -14,6 +14,10 @@ export const ETIQUETA_TIPO_CARBON: Record<TipoCarbon, string> = {
   ANTRACITA: "Antracita",
 };
 
+/** Etiqueta corta (selectores estrechos) y la forma que va dentro de una frase ("carbón térmico"). */
+export const ETIQUETA_CORTA_TIPO_CARBON: Record<TipoCarbon, string> = { TERMICO: "Térmico", METALURGICO: "Metalúrgico", ANTRACITA: "Antracita" };
+export const TIPO_CARBON_EN_FRASE: Record<TipoCarbon, string> = { TERMICO: "térmico", METALURGICO: "metalúrgico (coquizable)", ANTRACITA: "antracita" };
+
 /** Precio base de liquidación ($/t) de un trimestre y tipo de carbón; null si la UPME aún no lo publica o no está cargado. */
 export function precioBaseDe(
   precios: { anio: number; trimestre: number; tipoCarbon: TipoCarbon; precio: number | null }[],

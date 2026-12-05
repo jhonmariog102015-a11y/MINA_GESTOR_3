@@ -9,7 +9,7 @@ import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
-import { ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON, precioBaseDe } from "@/lib/regalias";
+import { ETIQUETA_CORTA_TIPO_CARBON, ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON, TIPO_CARBON_EN_FRASE, precioBaseDe } from "@/lib/regalias";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { trimestreDeMes } from "@/lib/calculos";
@@ -202,7 +202,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
             setTipo(v);
             setEditando(null);
           }}
-          opciones={ORDEN_TIPOS_CARBON.map((x) => ({ valor: x, etiqueta: x === "METALURGICO" ? "Metalúrgico" : ETIQUETA_TIPO_CARBON[x] }))}
+          opciones={ORDEN_TIPOS_CARBON.map((x) => ({ valor: x, etiqueta: ETIQUETA_CORTA_TIPO_CARBON[x] }))}
         />
       </div>
       <ul className="divide-y divide-linea text-sm">
@@ -216,7 +216,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
                     type="number"
                     inputMode="decimal"
                     step="0.01"
-                    aria-label={`Precio base del trimestre ${p.trimestre}, carbón ${ETIQUETA_TIPO_CARBON[tipo].toLowerCase()}`}
+                    aria-label={`Precio base del trimestre ${p.trimestre}, carbón ${TIPO_CARBON_EN_FRASE[tipo]}`}
                     value={editando.valor || ""}
                     onChange={(e) => setEditando({ t: p.trimestre, valor: Number(e.target.value) })}
                     className="h-8 w-32"
@@ -227,7 +227,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
                     onClick={async () => {
                       if (await datos.cambiarPrecioBase(ANIO, p.trimestre, tipo, editando.valor)) {
                         setEditando(null);
-                        avisar(`Precio base del trimestre ${p.trimestre} (${ETIQUETA_TIPO_CARBON[tipo].toLowerCase()}) actualizado.`);
+                        avisar(`Precio base del trimestre ${p.trimestre} (${TIPO_CARBON_EN_FRASE[tipo]}) actualizado.`);
                       }
                     }}
                   >

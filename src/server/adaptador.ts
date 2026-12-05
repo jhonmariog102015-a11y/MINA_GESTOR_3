@@ -2,7 +2,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 
 /**
  * Adaptador de Prisma según DATABASE_URL:
- * - "file:..."   → error: SQLite ya no se usa (el esquema es MySQL).
+ * - "file:..."   → SQLite (desarrollo, sin instalar nada).
  * - "mysql://..." o "mariadb://..." → MySQL/MariaDB (producción en Hostinger).
  * El esquema (prisma/schema.prisma) debe tener el mismo motor: vea scripts/preparar-mysql.mjs.
  */

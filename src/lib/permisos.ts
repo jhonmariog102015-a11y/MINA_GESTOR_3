@@ -7,6 +7,12 @@ export const ETIQUETA_ROL: Record<Rol, string> = {
   OPERADOR: "Encargado de registro",
 };
 
+/** Nombre del rol de una persona: el encargado se nombra como se dice en la mina (de mina o de acopio). */
+export function etiquetaRolDe(rol: Rol, minaId: string | null | undefined): string {
+  if (rol !== "OPERADOR") return ETIQUETA_ROL[rol];
+  return minaId ? "Encargado de mina" : "Encargado de acopio";
+}
+
 export const DESCRIPCION_ROL: Record<Rol, string> = {
   SUPERADMIN: "Ve y modifica todo, incluidos los usuarios.",
   ADMIN: "Administra títulos, minas, personal y regalías.",

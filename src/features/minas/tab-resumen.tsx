@@ -175,9 +175,9 @@ function MetaDialog({
     >
       <div className="grid gap-4">
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">Periodo</span>
+          <span className="text-sm font-medium">Período</span>
           <Segmented
-            etiqueta="Periodo de la meta"
+            etiqueta="Período de la meta"
             valor={periodo}
             onChange={setPeriodo}
             opciones={[

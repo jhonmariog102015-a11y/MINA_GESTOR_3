@@ -262,13 +262,6 @@ export function manoDeObraPorTonelada(nomina: number | null, toneladasCarbon: nu
   return nomina === null || toneladasCarbon <= 0 ? null : nomina / toneladasCarbon;
 }
 
-// ── Regalías en pesos ─────────────────────────────────────────────────
-
-/** Valor de la regalía = toneladas × precio base UPME del trimestre × tasa. null si falta el precio base. */
-export function valorRegalia(toneladas: number, precioBase: number | null, tasa: number): number | null {
-  return precioBase === null ? null : toneladas * precioBase * tasa;
-}
-
 export function trimestreDeMes(mes: number): 1 | 2 | 3 | 4 {
   return Math.ceil(mes / 3) as 1 | 2 | 3 | 4;
 }

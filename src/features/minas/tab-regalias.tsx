@@ -21,7 +21,7 @@ import type { Mina, Regalia } from "@/lib/types";
 
 const MAX_PDF_MB = 5;
 
-/** Ver (descargar) el PDF de soporte de una regalía, o subirlo / reemplazarlo si el usuario puede. */
+/** Descargar el PDF de soporte de una regalía, o subirlo / reemplazarlo si el usuario puede. */
 function SoporteCelda({ regalia, puedeSubir }: { regalia: Regalia; puedeSubir: boolean }) {
   const datos = useDatos();
   const avisar = useAviso();
@@ -52,7 +52,7 @@ function SoporteCelda({ regalia, puedeSubir }: { regalia: Regalia; puedeSubir: b
           title={regalia.soporte}
           className="inline-flex items-center gap-1.5 text-marca-fuerte hover:underline"
         >
-          <FileText className="size-4" aria-hidden /> Ver soporte
+          <FileText className="size-4" aria-hidden /> Descargar soporte (PDF)
         </a>
       ) : (
         !puedeSubir && <span className="text-tinta-suave">Sin soporte</span>

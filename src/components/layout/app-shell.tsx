@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { KeyRound, LogOut, Menu } from "lucide-react";
 import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
 import { useSesion } from "@/lib/datos/sesion";
-import { ETIQUETA_ROL, puedeConsultar } from "@/lib/permisos";
+import { etiquetaRolDe, puedeConsultar } from "@/lib/permisos";
 import { cerrarSesion } from "@/server/acciones-sesion";
 import { Actualizado } from "./actualizado";
 import { LogoEmpresa } from "./logo-empresa";
@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* Con barra inferior, en el celular el nombre, la contraseña y la salida están en "Más". */}
             <div className={cn("min-w-0 text-right leading-tight", conBarra && "hidden lg:block")}>
               <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
-              <p className="truncate text-xs text-tinta-suave">{ETIQUETA_ROL[rol]}</p>
+              <p className="truncate text-xs text-tinta-suave">{etiquetaRolDe(rol, usuario.minaId)}</p>
             </div>
             <button
               type="button"

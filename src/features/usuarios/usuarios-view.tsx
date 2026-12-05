@@ -13,7 +13,7 @@ import { useAviso } from "@/components/ui/toast";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { DESCRIPCION_ROL, ETIQUETA_ROL, puedeGestionarUsuarios } from "@/lib/permisos";
+import { DESCRIPCION_ROL, ETIQUETA_ROL, etiquetaRolDe, puedeGestionarUsuarios } from "@/lib/permisos";
 import type { EntradaUsuario } from "@/lib/entradas";
 import type { Rol } from "@/lib/types";
 
@@ -78,7 +78,7 @@ export function UsuariosView() {
                   </th>
                   <Td className="text-tinta-suave">{u.email}</Td>
                   <Td>
-                    <Badge tono={TONO_ROL[u.rol]}>{ETIQUETA_ROL[u.rol]}</Badge>
+                    <Badge tono={TONO_ROL[u.rol]}>{etiquetaRolDe(u.rol, u.minaId)}</Badge>
                   </Td>
                   <Td>{u.cargo}</Td>
                   <Td className="text-tinta-suave">{u.minaId ? datos.minas.find((m) => m.id === u.minaId)?.nombre ?? "—" : "—"}</Td>

@@ -15,12 +15,10 @@ import {
   totalesDespacho,
   totalesProduccion,
   trimestreDeMes,
-  valorRegalia,
   manoDeObraPorTonelada,
   sumarMargenes,
 } from "./calculos";
 import { describirCambios } from "./revisiones";
-import { TASA_REGALIA_CARBON } from "./regalias";
 import type { Despacho, EstadoTrabajador, ProduccionTurno, Trabajador } from "./types";
 
 // ── Datos de prueba ───────────────────────────────────────────────────
@@ -215,19 +213,6 @@ describe("calcularMargen", () => {
 // ── Regalías ──────────────────────────────────────────────────────────
 
 describe("regalías", () => {
-  it("la tasa del carbón para minas pequeñas es 5 %", () => {
-    expect(TASA_REGALIA_CARBON).toBe(0.05);
-  });
-
-  it("valor = toneladas × precio base UPME × 5 %", () => {
-    // 1.000 t × $ 220.000 × 5 % = $ 11.000.000
-    expect(valorRegalia(1000, 220_000, TASA_REGALIA_CARBON)).toBeCloseTo(11_000_000);
-  });
-
-  it("sin precio base del trimestre no hay valor", () => {
-    expect(valorRegalia(1000, null, TASA_REGALIA_CARBON)).toBeNull();
-  });
-
   it("cada mes cae en su trimestre", () => {
     expect([1, 3, 4, 6, 7, 9, 10, 12].map(trimestreDeMes)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
   });

@@ -97,7 +97,7 @@ export function SubirNominaDialog({
       abierto
       onClose={onClose}
       titulo={`Subir nómina · ${mina.nombre}`}
-      descripcion="Archivo CSV (cédula; nombre; total devengado) o Excel con la plantilla de nómina."
+      descripcion="Archivo CSV (cédula; nombre; total devengado). Con un Excel, escriba a mano el total y el número de trabajadores."
       pie={
         <>
           <Button variante="secundario" onClick={onClose}>

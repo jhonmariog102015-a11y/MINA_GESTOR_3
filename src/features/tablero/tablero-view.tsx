@@ -94,7 +94,7 @@ export function TableroView() {
         <StatCard
           etiqueta="Rendimiento por hombre"
           valor={m.rendimiento === null ? "—" : `${fmtDos(m.rendimiento)} t`}
-          detalle="por persona efectiva al día"
+          detalle="por persona bajo tierra al día"
           icono={<Gauge className="size-4" aria-hidden />}
         />
       </div>

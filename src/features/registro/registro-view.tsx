@@ -71,16 +71,16 @@ export function RegistroView() {
               setEnviado(null);
             }}
             pestanas={[
-              { valor: "produccion", etiqueta: "Producción de la mina" },
-              { valor: "despacho", etiqueta: "Despacho en acopio" },
-              { valor: "novedad", etiqueta: "Novedades de turno" },
+              { valor: "produccion", etiqueta: "Producción" },
+              { valor: "despacho", etiqueta: "Despacho" },
+              { valor: "novedad", etiqueta: "Novedad" },
             ]}
           />
         )}
         <Pendientes />
         <div className="mt-5">
           {enviado ? (
-            <Card className="p-8 text-center">
+            <Card className="p-8 text-center" role="status">
               {enviado.pendiente ? (
                 <WifiOff className="mx-auto size-10 text-amber-600" aria-hidden />
               ) : (
@@ -88,7 +88,7 @@ export function RegistroView() {
               )}
               <h2 className="mt-3 font-display text-lg font-bold">{enviado.pendiente ? "Guardado en el celular" : "Registro guardado"}</h2>
               <p className="mt-1 text-sm text-tinta-suave">{enviado.texto}</p>
-              <p className="mt-3 text-xs text-tinta-suave">
+              <p className="mt-3 text-sm text-tinta-suave">
                 {enviado.pendiente
                   ? "No hubo respuesta del servidor (sin señal o señal débil). Se enviará solo cuando vuelva la conexión. Deje esta página abierta hasta que se envíe."
                   : tipo === "novedad"
@@ -234,6 +234,13 @@ ${describirPendiente(p)}`)) descartarPendiente(p.id);
   );
 }
 
+/** Dice qué falta para poder enviar, en vez de dejar el botón apagado sin explicación. */
+function Falta({ items }: { items: (string | false)[] }) {
+  const faltan = items.filter((x): x is string => Boolean(x));
+  if (faltan.length === 0) return null;
+  return <p className="mb-2 text-sm font-medium text-amber-800">Falta: {faltan.join("; ")}.</p>;
+}
+
 /** La mina con que arranca un formulario: la pedida en la dirección, si está en la lista, o la primera. */
 const minaInicial = (minas: Mina[], pedida: string | null) => minas.find((m) => m.id === pedida) ?? minas[0];
 
@@ -321,6 +328,8 @@ function FormProduccion({ minas, inicial, onEnviado }: PropsFormulario) {
   const [carbon, setCarbon] = useState(0);
   const [pena, setPena] = useState(0);
   const [observaciones, setObservaciones] = useState("");
+  // Turno sin producción (paro, falla, inundación…): cuenta como registrado, con el motivo obligatorio.
+  const [sinProduccion, setSinProduccion] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const mina = minas.find((m) => m.id === minaId) ?? minas[0];
   const registrados = turnosDelDia(hechos, mina.id, fecha);
@@ -350,15 +359,17 @@ function FormProduccion({ minas, inicial, onEnviado }: PropsFormulario) {
               minaId: mina.id,
               fecha,
               turno: Number(turno) as 1 | 2 | 3,
-              cochesCarbon: carbon,
-              cochesPena: pena,
+              cochesCarbon: sinProduccion ? 0 : carbon,
+              cochesPena: sinProduccion ? 0 : pena,
               observaciones: observaciones.trim() || undefined,
             },
           });
           setGuardando(false);
           if (resultado !== "error") {
             onEnviado(
-              `${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: ${carbon} coches de carbón (${fmtUno(toneladas(carbon, mina.capacidadCocheTon))} t) y ${pena} de peña.`,
+              sinProduccion
+                ? `${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: sin producción.`
+                : `${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: ${carbon} coches de carbón (${fmtUno(toneladas(carbon, mina.capacidadCocheTon))} t) y ${pena} de peña.`,
               resultado === "pendiente",
             );
           }
@@ -370,6 +381,7 @@ function FormProduccion({ minas, inicial, onEnviado }: PropsFormulario) {
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Turno</span>
             <Segmented
+              grande
               etiqueta="Turno"
               valor={turno}
               onChange={setTurno}
@@ -379,13 +391,19 @@ function FormProduccion({ minas, inicial, onEnviado }: PropsFormulario) {
               }))}
             />
             {yaRegistrado && (
-              <p className="text-xs text-amber-700">
-                El turno {turno} de este día ya está registrado. Si tiene un error, pida que lo corrijan.
+              <p className="text-sm font-medium text-amber-800">
+                El turno {turno} de este día ya está registrado. Si tiene un error, pídale al administrador que lo corrija.
               </p>
             )}
           </div>
         </div>
         <TurnosRegistrados registrados={registrados} capacidad={mina.capacidadCocheTon} fecha={fecha} completo={completo} />
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+          <input type="checkbox" className="size-5 accent-tinta" checked={sinProduccion} onChange={(e) => setSinProduccion(e.target.checked)} />
+          Turno sin producción (paro, falla, inundación…)
+        </label>
+        {!sinProduccion && (
+          <>
         <div className="grid gap-4 sm:grid-cols-2">
           <Contador etiqueta="Coches de carbón" valor={carbon} onChange={setCarbon} />
           <Contador etiqueta="Coches de peña" valor={pena} onChange={setPena} />
@@ -398,11 +416,27 @@ function FormProduccion({ minas, inicial, onEnviado }: PropsFormulario) {
             {fmtUno(toneladas(carbon, mina.capacidadCocheTon))} t de carbón · {fmtUno(toneladas(pena, mina.capacidadCocheTon))} t de peña
           </p>
         </div>
-        <Field etiqueta="Observaciones (opcional)">
-          {(id) => <Textarea id={id} rows={2} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={500} />}
+          </>
+        )}
+        <Field etiqueta={sinProduccion ? "¿Por qué no hubo producción?" : "Observaciones (opcional)"}>
+          {(id) => (
+            <Textarea id={id} rows={2} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={500} required={sinProduccion} />
+          )}
         </Field>
         <BarraEnviar>
-          <Button type="submit" tamano="lg" className="w-full" disabled={(carbon === 0 && pena === 0) || yaRegistrado || guardando}>
+          <Falta
+            items={[
+              yaRegistrado && "elegir un turno que no esté registrado",
+              !sinProduccion && carbon === 0 && pena === 0 && "contar al menos un coche (o marcar turno sin producción)",
+              sinProduccion && observaciones.trim().length < 3 && "escribir por qué no hubo producción",
+            ]}
+          />
+          <Button
+            type="submit"
+            tamano="lg"
+            className="w-full"
+            disabled={(sinProduccion ? observaciones.trim().length < 3 : carbon === 0 && pena === 0) || yaRegistrado || guardando}
+          >
             {guardando ? "Guardando…" : "Enviar registro"}
           </Button>
         </BarraEnviar>
@@ -534,7 +568,16 @@ function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
             {(id) => <Input id={id} placeholder="Ej. Termoeléctrica" value={destino} onChange={(e) => setDestino(e.target.value)} required />}
           </Field>
         </div>
+        <DespachosDelDia minaId={mina.id} fecha={fecha} />
         <BarraEnviar>
+          <Falta
+            items={[
+              !(Number(ton) > 0) && "toneladas",
+              !(cenizas !== "" && Number(cenizas) >= 0 && Number(cenizas) <= 100) && "cenizas (entre 0 y 100)",
+              placaLimpia.length < 3 && "placa",
+              destino.trim().length <= 1 && "destino",
+            ]}
+          />
           <Button type="submit" tamano="lg" className="w-full" disabled={!valido || guardando}>
             {guardando ? "Guardando…" : "Enviar despacho"}
           </Button>
@@ -550,14 +593,19 @@ function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
   const [minaId, setMinaId] = useState(() => minaInicial(minas, inicial).id);
   const [fecha, setFecha] = useState(datos.hoy);
   const [turno, setTurno] = useState<Turno>("1");
-  const [tipo, setTipo] = useState<TipoNovedad>("SEGURIDAD");
+  // Sin tipo por defecto: si arrancara en "Seguridad", quien no lo cambia inflaría esas estadísticas.
+  const [tipo, setTipo] = useState<TipoNovedad | "">("");
   const [descripcion, setDescripcion] = useState("");
   const [guardando, setGuardando] = useState(false);
   const mina = minas.find((m) => m.id === minaId) ?? minas[0];
-  const delDia = datos.novedades
+  // Lo registrado y lo guardado en el celular sin enviar: así no se repite una novedad sin darse cuenta.
+  const delDia = [
+    ...datos.novedades,
+    ...porEnviar(datos.pendientes).flatMap((p) => (p.tipo === "novedad" ? [{ ...p.entrada, id: p.id, pendiente: true }] : [])),
+  ]
     .filter((n) => n.minaId === mina.id && n.fecha === fecha)
     .sort((a, b) => a.turno - b.turno);
-  const valido = descripcion.trim().length >= 3;
+  const valido = descripcion.trim().length >= 3 && tipo !== "";
 
   return (
     <Card className="p-4 sm:p-6">
@@ -565,6 +613,7 @@ function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
         className="grid gap-5"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (tipo === "") return;
           setGuardando(true);
           const resultado = await datos.registrarOGuardar({
             tipo: "novedad",
@@ -581,12 +630,15 @@ function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
           <CampoFecha valor={fecha} onChange={setFecha} />
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Turno</span>
-            <Segmented etiqueta="Turno" valor={turno} onChange={setTurno} opciones={TURNOS.map((t) => ({ valor: t, etiqueta: `Turno ${t}` }))} />
+            <Segmented grande etiqueta="Turno" valor={turno} onChange={setTurno} opciones={TURNOS.map((t) => ({ valor: t, etiqueta: `Turno ${t}` }))} />
           </div>
         </div>
         <Field etiqueta="Tipo de novedad">
           {(id) => (
-            <Select id={id} value={tipo} onChange={(e) => setTipo(e.target.value as TipoNovedad)}>
+            <Select id={id} value={tipo} onChange={(e) => setTipo(e.target.value as TipoNovedad)} required>
+              <option value="" disabled>
+                Elija el tipo
+              </option>
               {ORDEN_TIPOS_NOVEDAD.map((t) => (
                 <option key={t} value={t}>
                   {etiquetaTipoNovedad(t)}
@@ -615,18 +667,51 @@ function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
               {delDia.map((n) => (
                 <li key={n.id}>
                   Turno {n.turno} · {etiquetaTipoNovedad(n.tipo)}: {n.descripcion}
+                  {"pendiente" in n && <span className="ml-1 text-amber-700">(sin enviar)</span>}
                 </li>
               ))}
             </ul>
           </div>
         )}
         <BarraEnviar>
+          <Falta items={[tipo === "" && "el tipo de novedad", descripcion.trim().length < 3 && "contar qué pasó"]} />
           <Button type="submit" tamano="lg" className="w-full" disabled={!valido || guardando}>
             {guardando ? "Guardando…" : "Enviar novedad"}
           </Button>
         </BarraEnviar>
       </form>
     </Card>
+  );
+}
+
+/** Despachos ya registrados (y los guardados sin señal) de la mina en la fecha, para no repetirlos. */
+function DespachosDelDia({ minaId, fecha }: { minaId: string; fecha: string }) {
+  const datos = useDatos();
+  const lista = [
+    ...datos.despachos.map((d) => ({ ...d, pendiente: false })),
+    ...porEnviar(datos.pendientes).flatMap((p) => (p.tipo === "despacho" ? [{ ...p.entrada, id: p.id, pendiente: true }] : [])),
+  ].filter((d) => d.minaId === minaId && d.fecha === fecha);
+  const dia = fecha === datos.hoy ? "hoy" : `el ${fechaLarga(fecha)}`;
+  if (lista.length === 0) return <p className="text-sm text-tinta-suave">Aún no hay despachos registrados {dia} en esta mina.</p>;
+  const total = lista.reduce((s, d) => s + d.toneladas, 0);
+  return (
+    <div className="rounded-xl border border-linea p-3 text-sm">
+      <p className="font-medium">Despachos registrados {dia}</p>
+      <ul className="mt-1.5 grid gap-1 text-tinta-suave">
+        {lista.map((d) => (
+          <li key={d.id} className="flex justify-between gap-2 tabular-nums">
+            <span>
+              {d.placa || "Sin placa"}
+              {d.pendiente && <span className="ml-1 text-amber-700">(sin enviar)</span>}
+            </span>
+            <span>
+              {d.viajes} {d.viajes === 1 ? "viaje" : "viajes"} · {fmtUno(d.toneladas)} t
+            </span>
+          </li>
+        ))}
+      </ul>
+      {lista.length > 1 && <p className="mt-1.5 border-t border-linea pt-1.5 text-right font-medium tabular-nums">Total: {fmtUno(total)} t</p>}
+    </div>
   );
 }
 
@@ -649,7 +734,13 @@ function Contador({
         {etiqueta}
       </span>
       <div className="flex items-center gap-2" role="group" aria-labelledby={idEtiqueta}>
-        <Button variante="secundario" tamano="lg" className="w-12 px-0!" aria-label="Restar uno" onClick={() => onChange(Math.max(minimo, valor - 1))}>
+        <Button
+          variante="secundario"
+          tamano="lg"
+          className="h-14! w-14 shrink-0 px-0!"
+          aria-label={`Restar uno a ${etiqueta.toLowerCase()}`}
+          onClick={() => onChange(Math.max(minimo, valor - 1))}
+        >
           <Minus className="size-5" aria-hidden />
         </Button>
         <Input
@@ -659,9 +750,9 @@ function Contador({
           aria-label={etiqueta}
           value={valor}
           onChange={(e) => onChange(Math.max(minimo, Number(e.target.value) || 0))}
-          className="h-12 text-center text-lg font-semibold tabular-nums"
+          className="h-14 min-w-0 text-center text-lg font-semibold tabular-nums"
         />
-        <Button variante="secundario" tamano="lg" className="w-12 px-0!" aria-label="Sumar uno" onClick={() => onChange(valor + 1)}>
+        <Button variante="secundario" tamano="lg" className="h-14! w-14 shrink-0 px-0!" aria-label={`Sumar uno a ${etiqueta.toLowerCase()}`} onClick={() => onChange(valor + 1)}>
           <Plus className="size-5" aria-hidden />
         </Button>
       </div>

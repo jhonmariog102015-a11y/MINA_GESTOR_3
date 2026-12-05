@@ -255,7 +255,10 @@ export async function registrarProduccion(entrada: EntradaProduccion): Promise<R
     const previa = await yaEnviado(d.clave, d.minaId, buscar);
     if (previa) return reenviado(mapa.aProduccion(previa, await historialDe("PRODUCCION", previa.id)));
     validarFechaDeRegistro(d.fecha);
-    if (d.cochesCarbon === 0 && d.cochesPena === 0) throw new ErrorDeAccion("Registre al menos un coche.");
+    // Un turno sin producción (paro, falla…) se registra con 0 coches, pero con el motivo en observaciones.
+    if (d.cochesCarbon === 0 && d.cochesPena === 0 && (d.observaciones ?? "").length < 3) {
+      throw new ErrorDeAccion("Registre al menos un coche o, si el turno no tuvo producción, escriba el motivo en observaciones.");
+    }
     const mina = await minaParaRegistrar(d.minaId, "produccion");
     const { fila, repetido } = await sinRepetidos(
       () =>

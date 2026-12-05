@@ -61,17 +61,23 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
   };
 
   if (!puedeConsultar(usuario.rol)) {
-    // Encargados de registro: solo su mina (o todas si es de acopio, para registrar despachos).
+    // Encargados de registro: solo su mina (o todas si es de acopio, para registrar despachos), con lo ya
+    // registrado en la ventana de registro (60 días) para que el formulario muestre lo hecho y no se repita.
+    const ventana = sumarDias(hoy, -60);
     if (usuario.minaId) {
       base.minas = base.minas.filter((m) => m.id === usuario.minaId);
-      // Los turnos de su mina en la ventana de registro (60 días), para saber cuáles ya están registrados.
-      const [turnos, novedades] = await Promise.all([
-        db.produccionTurno.findMany({ where: { minaId: usuario.minaId, fecha: { gte: sumarDias(hoy, -60) } } }),
-        // Sus novedades de turno de la última semana, para ver lo que ya reportó.
-        db.novedadTurno.findMany({ where: { minaId: usuario.minaId, fecha: { gte: sumarDias(hoy, -7) } } }),
+      const [turnos, despachos, novedades] = await Promise.all([
+        db.produccionTurno.findMany({ where: { minaId: usuario.minaId, fecha: { gte: ventana } } }),
+        db.despacho.findMany({ where: { minaId: usuario.minaId, fecha: { gte: ventana } } }),
+        db.novedadTurno.findMany({ where: { minaId: usuario.minaId, fecha: { gte: ventana } } }),
       ]);
       base.produccion = turnos.map((p) => mapa.aProduccion(p, new Map()));
+      base.despachos = despachos.map((d) => mapa.aDespacho(d, new Map()));
       base.novedades = novedades.map(mapa.aNovedad);
+    } else {
+      // Acopio: los despachos de todas las minas, que son los que registra.
+      const despachos = await db.despacho.findMany({ where: { fecha: { gte: ventana } } });
+      base.despachos = despachos.map((d) => mapa.aDespacho(d, new Map()));
     }
     return base;
   }

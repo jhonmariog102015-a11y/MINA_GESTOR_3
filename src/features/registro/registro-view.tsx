@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Minus, Plus, WifiOff } from "lucide-react";
 import { describirPendiente, porEnviar, rechazados } from "@/lib/datos/pendientes";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,8 @@ export function RegistroView() {
   const [enviado, setEnviado] = useState<{ texto: string; pendiente: boolean } | null>(null);
   const alEnviar = (texto: string, pendiente: boolean) => setEnviado({ texto, pendiente });
   const nombreConTitulo = useNombreConTitulo();
+  // ?mina=… : la pestaña Novedades de una mina abre el formulario con esa mina elegida.
+  const minaPedida = useSearchParams().get("mina");
 
   // Qué minas admite cada formulario lo decide el estado de la mina (src/lib/estado-mina.ts).
   const propias = (m: Mina) => usuario.rol !== "OPERADOR" || !usuario.minaId || m.id === usuario.minaId;
@@ -98,18 +101,18 @@ export function RegistroView() {
             </Card>
           ) : tipo === "produccion" ? (
             minasProduccion.length ? (
-              <FormProduccion minas={minasProduccion} onEnviado={alEnviar} />
+              <FormProduccion minas={minasProduccion} inicial={minaPedida} onEnviado={alEnviar} />
             ) : (
               <SinMinas texto="Su mina no tiene producción habilitada (está en mantenimiento, en cierre o abandonada)." />
             )
           ) : tipo === "despacho" ? (
             minasDespacho.length ? (
-              <FormDespacho minas={minasDespacho} onEnviado={alEnviar} />
+              <FormDespacho minas={minasDespacho} inicial={minaPedida} onEnviado={alEnviar} />
             ) : (
               <SinMinas texto="No hay minas disponibles para registrar despachos." />
             )
           ) : minasNovedad.length ? (
-            <FormNovedad minas={minasNovedad} onEnviado={alEnviar} />
+            <FormNovedad minas={minasNovedad} inicial={minaPedida} onEnviado={alEnviar} />
           ) : (
             <SinMinas texto="No hay minas disponibles para registrar novedades." />
           )}
@@ -231,6 +234,11 @@ ${describirPendiente(p)}`)) descartarPendiente(p.id);
   );
 }
 
+/** La mina con que arranca un formulario: la pedida en la dirección, si está en la lista, o la primera. */
+const minaInicial = (minas: Mina[], pedida: string | null) => minas.find((m) => m.id === pedida) ?? minas[0];
+
+type PropsFormulario = { minas: Mina[]; inicial: string | null; onEnviado: (msg: string, pendiente: boolean) => void };
+
 function SinMinas({ texto }: { texto: string }) {
   return <Card className="p-8 text-center text-sm text-tinta-suave">{texto}</Card>;
 }
@@ -295,7 +303,7 @@ function siguienteTurno(registrados: TurnoHecho[]): Turno {
   return TURNOS.find((t) => !registrados.some((p) => String(p.turno) === t)) ?? "1";
 }
 
-function FormProduccion({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: string, pendiente: boolean) => void }) {
+function FormProduccion({ minas, inicial, onEnviado }: PropsFormulario) {
   const datos = useDatos();
   // Lo registrado más lo guardado en el celular sin señal: ambos cuentan para proponer el turno siguiente.
   const hechos: TurnoHecho[] = [
@@ -306,10 +314,10 @@ function FormProduccion({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: 
         : [],
     ),
   ];
-  const [minaId, setMinaIdBase] = useState(minas[0].id);
+  const [minaId, setMinaIdBase] = useState(() => minaInicial(minas, inicial).id);
   const [fecha, setFechaBase] = useState(datos.hoy);
   // Propone el primer turno que falta: después de guardar el turno 1, el formulario abre en el turno 2.
-  const [turno, setTurno] = useState<Turno>(() => siguienteTurno(turnosDelDia(hechos, minas[0].id, datos.hoy)));
+  const [turno, setTurno] = useState<Turno>(() => siguienteTurno(turnosDelDia(hechos, minaInicial(minas, inicial).id, datos.hoy)));
   const [carbon, setCarbon] = useState(0);
   const [pena, setPena] = useState(0);
   const [observaciones, setObservaciones] = useState("");
@@ -450,9 +458,9 @@ function TurnosRegistrados({
   );
 }
 
-function FormDespacho({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: string, pendiente: boolean) => void }) {
+function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
   const datos = useDatos();
-  const [minaId, setMinaId] = useState(minas[0].id);
+  const [minaId, setMinaId] = useState(() => minaInicial(minas, inicial).id);
   const [fecha, setFecha] = useState(datos.hoy);
   const [viajes, setViajes] = useState(1);
   const [ton, setTon] = useState("");
@@ -537,9 +545,9 @@ function FormDespacho({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: st
 }
 
 /** Novedades de turno: lo que pasó en el turno (seguridad, gases, equipos…), aparte de la producción. */
-function FormNovedad({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: string, pendiente: boolean) => void }) {
+function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
   const datos = useDatos();
-  const [minaId, setMinaId] = useState(minas[0].id);
+  const [minaId, setMinaId] = useState(() => minaInicial(minas, inicial).id);
   const [fecha, setFecha] = useState(datos.hoy);
   const [turno, setTurno] = useState<Turno>("1");
   const [tipo, setTipo] = useState<TipoNovedad>("SEGURIDAD");

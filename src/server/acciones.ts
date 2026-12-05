@@ -354,6 +354,48 @@ export async function registrarNovedad(entrada: EntradaNovedad): Promise<Resulta
   }, { accion: "Registró una novedad de turno", detalle: async (n) => `${await nombreMina(n.minaId)}, turno ${n.turno} del ${n.fecha}: ${n.descripcion}` });
 }
 
+/** Qué se puede cambiar de una novedad ya registrada (por ejemplo, si quedó en la mina o el turno equivocados). */
+const esquemaCorreccionNovedad = esquemaNovedad.pick({ minaId: true, fecha: true, turno: true, tipo: true, descripcion: true });
+
+/** Describe una novedad para el registro de actividad. */
+async function textoNovedad(n: { minaId: string; fecha: string; turno: number; tipo: string; descripcion: string }) {
+  return `${await nombreMina(n.minaId)}, turno ${n.turno} del ${n.fecha} (${n.tipo}): ${n.descripcion}`;
+}
+
+/** Corrige una novedad de turno. Queda en el registro de actividad con lo que había antes y el motivo. */
+export async function corregirNovedad(
+  registroId: string,
+  cambios: Pick<EntradaNovedad, "minaId" | "fecha" | "turno" | "tipo" | "descripcion">,
+  motivoCrudo: string,
+): Promise<Resultado<NovedadTurno>> {
+  let antes = "";
+  let motivoGuardado = "";
+  return conPermiso(puedeCorregir, async () => {
+    const c = esquemaCorreccionNovedad.parse(cambios);
+    motivoGuardado = motivo.parse(motivoCrudo);
+    const actual = await db.novedadTurno.findUnique({ where: { id: registroId } });
+    if (!actual) throw new ErrorDeAccion("La novedad ya no existe.");
+    if (c.minaId !== actual.minaId) await minaParaRegistrar(c.minaId, "novedad");
+    const igual = (["minaId", "fecha", "turno", "tipo", "descripcion"] as const).every((k) => actual[k] === c[k]);
+    if (igual) throw new ErrorDeAccion("No hay cambios para guardar.");
+    antes = await textoNovedad(actual);
+    return mapa.aNovedad(await db.novedadTurno.update({ where: { id: registroId }, data: c }));
+  }, { accion: "Corrigió una novedad de turno", detalle: async (n) => `Antes: ${antes}. Ahora: ${await textoNovedad(n)}. Motivo: ${motivoGuardado}` });
+}
+
+/** Borra una novedad registrada por error. El texto completo y el motivo quedan en el registro de actividad. */
+export async function borrarNovedad(registroId: string, motivoCrudo: string): Promise<Resultado<string>> {
+  let detalle = "";
+  return conPermiso(puedeCorregir, async () => {
+    const m = motivo.parse(motivoCrudo);
+    const actual = await db.novedadTurno.findUnique({ where: { id: registroId } });
+    if (!actual) throw new ErrorDeAccion("La novedad ya no existe.");
+    detalle = `${await textoNovedad(actual)}. Motivo: ${m}`;
+    await db.novedadTurno.delete({ where: { id: registroId } });
+    return registroId;
+  }, { accion: "Borró una novedad de turno", detalle: () => detalle });
+}
+
 // ── Correcciones (suben el número de revisión) ────────────────────────
 
 export async function corregirProduccion(registroId: string, cambios: { cochesCarbon: number; cochesPena: number }, motivoCrudo: string): Promise<Resultado<ProduccionTurno>> {

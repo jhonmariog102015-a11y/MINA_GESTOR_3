@@ -110,6 +110,10 @@ function crearAcciones(
       ejecutar(() => acciones.corregirProduccion(id, cambios, motivo), (p, d) => ({ ...d, produccion: reemplazar(d.produccion, p, porId) })),
     corregirDespacho: (id: string, cambios: { viajes: number; toneladas: number; cenizasPct: number }, motivo: string) =>
       ejecutar(() => acciones.corregirDespacho(id, cambios, motivo), (x, d) => ({ ...d, despachos: reemplazar(d.despachos, x, porId) })),
+    corregirNovedad: (id: string, cambios: Parameters<typeof acciones.corregirNovedad>[1], motivo: string) =>
+      ejecutar(() => acciones.corregirNovedad(id, cambios, motivo), (n, d) => ({ ...d, novedades: reemplazar(d.novedades, n, porId) })),
+    borrarNovedad: (id: string, motivo: string) =>
+      ejecutar(() => acciones.borrarNovedad(id, motivo), (borrada, d) => ({ ...d, novedades: d.novedades.filter((n) => n.id !== borrada) })),
     corregirRegalia: (id: string, cambios: { toneladasDeclaradas: number }, motivo: string) =>
       ejecutar(() => acciones.corregirRegalia(id, cambios, motivo), (r, d) => ({ ...d, regalias: reemplazar(d.regalias, r, porId) })),
     subirSoporteRegalia: (regaliaId: string, formulario: FormData) =>

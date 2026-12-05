@@ -67,6 +67,7 @@ prisma/
 
 - **Sesiones en base de datos:** la cookie (`httpOnly`, `sameSite=lax`, `secure` en producción) guarda un token aleatorio; la base solo guarda su hash SHA-256. Duran 14 días y se borran al salir o al desactivar al usuario.
 - **Contraseñas** con bcrypt. Tras 5 intentos fallidos, el correo queda bloqueado 10 minutos; tras 20 desde una misma IP, esa IP también. Los intentos se guardan en la base (tabla `IntentoIngreso`), así que el bloqueo sigue aunque se reinicie el servidor. El mensaje de error no revela si el correo existe ni si el usuario está desactivado.
+- **Entrar con huella** (llaves de acceso o *passkeys*, estándar WebAuthn, con `@simplewebauthn`): el celular o el computador crea un par de llaves para esta página y la huella, la cara o el PIN del aparato solo la desbloquean; la huella nunca sale del aparato y el servidor solo guarda la llave pública (tabla `LlaveAcceso`). Siempre exige la huella (no basta con tener el aparato). Cada reto se guarda en la base (tabla `RetoAcceso`), vence en 5 minutos y se borra al usarlo, así que una firma copiada no sirve dos veces. Los intentos fallidos cuentan en el mismo límite por IP que las contraseñas. La llave queda atada al dominio: al pasar de Vercel a Hostinger hay que volver a activarla. Si hay un proxy que cambia la dirección, se puede fijar con la variable `ORIGEN_PUBLICO` (por ejemplo `https://gestor.carbotrans.com`). Lógica en `src/server/llaves.ts`.
 - **Cabeceras de seguridad** (`next.config.ts`): política de contenido (CSP), prohibido mostrar la página dentro de otro sitio, HSTS en producción y sin la cabecera `x-powered-by`.
 - **Servidor de desarrollo solo en este PC:** `npm run dev` escucha en `localhost`. Para probar desde el celular en la misma red wifi, usar `npm run dev:red`.
 - **Cada acción del servidor** revisa la sesión y el permiso del rol, y valida los datos con zod. Lo que la interfaz oculta no es la protección: la protección está en el servidor.
@@ -116,7 +117,7 @@ Para que el cliente pruebe la página en internet sin pagar hosting: la aplicaci
 Lo que ya está en el repositorio:
 
 - `vercel.json`: Vercel compila con `node scripts/vercel-build.mjs`, en la región `iad1` (Washington), la misma de la base en AWS `us-east-1`. Solo se publica la rama `main` (producción): las ramas de prueba no se compilan, así nunca tocan la base.
-- `scripts/vercel-build.mjs`: cambia el esquema a MySQL en la copia de Vercel (el repositorio sigue en SQLite), crea o actualiza las tablas con `prisma db push`, carga los datos de ejemplo **una sola vez** (si la base está vacía) y compila. Si un cambio del esquema fuera a borrar datos, la compilación se detiene y la versión anterior sigue en línea.
+- `scripts/vercel-build.mjs`: cambia el esquema a MySQL en la copia de Vercel (el repositorio sigue en SQLite), compara la base con el esquema (`prisma migrate diff`) y ejecuta los cambios, carga los datos de ejemplo **una sola vez** (si la base está vacía) y compila. Las tablas, columnas e índices nuevos se aplican solos; si un cambio borra o transforma columnas o tablas, la compilación se detiene y la versión anterior sigue en línea.
 - `src/server/direccion-mysql.ts`: la conexión va cifrada (TLS) cuando la dirección trae `sslaccept=strict`, como la entrega TiDB.
 - Cuentas: los mismos correos de `USUARIOS-DE-PRUEBA.md`, todas con la clave de `DEMO_CLAVE`. Las contraseñas de ese archivo no funcionan en Vercel, porque el repositorio es público.
 
@@ -127,11 +128,12 @@ Variables en Vercel (Settings → Environment Variables, entorno *Production*):
 | `DATABASE_URL` | La dirección que da TiDB en **Connect → Connect With: Prisma**, terminada en `?sslaccept=strict` |
 | `DEMO_CLAVE` | Clave para todas las cuentas de prueba, de al menos 12 caracteres. Sin ella no se cargan datos de ejemplo |
 
-Límites de la prueba: los PDF de regalías pueden pesar hasta unos 4 MB (Vercel no recibe envíos de más de 4,5 MB); el plan gratis de TiDB trae 5 GiB y 50 millones de unidades de consulta al mes. Para la producción real se sigue el apartado de Hostinger (con migraciones, no `db push`).
+Límites de la prueba: los PDF de regalías pueden pesar hasta unos 4 MB (Vercel no recibe envíos de más de 4,5 MB); el plan gratis de TiDB trae 5 GiB y 50 millones de unidades de consulta al mes. Para la producción real se sigue el apartado de Hostinger (con migraciones).
 
 ## Funciones agregadas
 
-- **Contraseñas:** cada usuario cambia la suya con el ícono de la llave (arriba a la derecha); el administrador restablece la de otro desde Usuarios. Ambas cierran las sesiones abiertas del usuario.
+- **Contraseñas:** cada usuario cambia la suya con el ícono de la llave (arriba a la derecha); el administrador restablece la de otro desde Usuarios. Ambas cierran las sesiones abiertas del usuario; restablecer también quita sus huellas (por si perdió el celular).
+- **Entrar con huella:** con el ícono de la huella (arriba a la derecha, o en "Más" en el celular) cada usuario la activa en sus aparatos, ve en cuáles la tiene y la quita. En la pantalla de inicio, "Entrar con huella" entra sin escribir el correo. Funciona en celulares Android y iPhone, y en computadores con lector de huella, cara o PIN (Windows Hello, Mac); necesita HTTPS, salvo en `localhost`.
 - **Registro del encargado:** propone el turno que falta y muestra lo ya registrado ese día.
 - **Registro sin señal:** si no hay conexión al enviar, el registro se guarda en el celular (`src/lib/datos/pendientes.ts`) y se envía solo cuando vuelve la señal. Funciona si la página ya estaba abierta; abrir la página sin señal todavía no es posible.
 - **Tablero:** avisa qué minas no han registrado producción hoy y el último día hábil.

@@ -849,6 +849,8 @@ export async function restablecerContrasena(usuarioId: string, nueva: string): P
     await db.$transaction([
       db.usuario.update({ where: { id: usuarioId }, data: { passwordHash: await hashPassword(n) } }),
       db.sesion.deleteMany({ where: { usuarioId } }),
+      // Restablecer quita también sus huellas: sirve cuando perdió el celular.
+      db.llaveAcceso.deleteMany({ where: { usuarioId } }),
       // Si estaba bloqueado por intentos fallidos, ya puede entrar con la nueva.
       db.intentoIngreso.deleteMany({ where: { clave: `correo:${destino.email}` } }),
     ]);

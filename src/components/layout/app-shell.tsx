@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { KeyRound, LogOut, Menu } from "lucide-react";
+import { Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
 import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
+import { HuellaDialog } from "@/components/huella-dialog";
 import { useSesion } from "@/lib/datos/sesion";
 import { etiquetaRolDe, puedeConsultar } from "@/lib/permisos";
 import { cerrarSesion } from "@/server/acciones-sesion";
@@ -27,6 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // y la contraseña y la salida quedan arriba. Con más secciones, la barra lleva "Más" con el resto.
   const conBarra = enBarra.length > 1;
   const [cambiarClave, setCambiarClave] = useState(false);
+  const [huella, setHuella] = useState(false);
   const [mas, setMas] = useState(false);
   const masActivo = enMas.some((n) => esActiva(pathname, n.href));
 
@@ -83,6 +85,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <button
               type="button"
+              onClick={() => setHuella(true)}
+              aria-label="Entrar con huella"
+              title="Entrar con huella"
+              className={cn(
+                "size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta",
+                FOCO,
+                conBarra ? "hidden lg:grid" : "grid",
+              )}
+            >
+              <Fingerprint className="size-[18px]" aria-hidden />
+            </button>
+            <button
+              type="button"
               onClick={() => setCambiarClave(true)}
               aria-label="Cambiar contraseña"
               title="Cambiar contraseña"
@@ -101,6 +116,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className={cn("mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6", conBarra ? "pb-28 lg:pb-10" : "pb-10")}>{children}</main>
       {cambiarClave && <CambiarContrasenaDialog onClose={() => setCambiarClave(false)} />}
+      {huella && <HuellaDialog onClose={() => setHuella(false)} />}
 
       {/* Barra inferior (celular y tableta) */}
       {conBarra && (
@@ -152,6 +168,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onCambiarClave={() => {
             setMas(false);
             setCambiarClave(true);
+          }}
+          onHuella={() => {
+            setMas(false);
+            setHuella(true);
           }}
           salir={<BotonSalir usuarioId={usuario.id} enMenu />}
         />

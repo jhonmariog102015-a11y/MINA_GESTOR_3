@@ -65,6 +65,8 @@ async function main() {
       console.log("Borrando los datos de la base local…");
       await db.$transaction([
         db.sesion.deleteMany(),
+        db.retoAcceso.deleteMany(),
+        db.llaveAcceso.deleteMany(),
         db.intentoIngreso.deleteMany(),
         db.actividad.deleteMany(),
         db.cambioRegistro.deleteMany(),

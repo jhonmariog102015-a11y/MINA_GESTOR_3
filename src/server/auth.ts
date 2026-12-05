@@ -119,6 +119,22 @@ export async function verificarCredenciales(emailCrudo: string, password: string
   return { ok: true, usuarioId: usuario.id };
 }
 
+/**
+ * Cuenta un intento de entrar con huella desde la IP actual, con el mismo tope que las contraseñas (comparten
+ * el contador "ip:"). Devuelve un mensaje si la IP está bloqueada, o null si puede intentar.
+ */
+export async function contarIntentoConLlave(): Promise<string | null> {
+  const claveIp = `ip:${await ipDelCliente()}`;
+  if (await estaBloqueado([claveIp])) return MENSAJE_BLOQUEO;
+  if (await contarIntento(claveIp, MAX_INTENTOS_IP)) return MENSAJE_BLOQUEO;
+  return null;
+}
+
+/** Entrar con huella salió bien: ese intento no cuenta como fallo. */
+export async function descontarIntentoConLlave() {
+  await descontarIntento(`ip:${await ipDelCliente()}`);
+}
+
 /** Crea la sesión en la base de datos y guarda el token en una cookie httpOnly. */
 export async function crearSesion(usuarioId: string) {
   const token = randomBytes(32).toString("base64url");

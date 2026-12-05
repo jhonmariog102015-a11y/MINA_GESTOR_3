@@ -109,7 +109,7 @@ export function RestablecerContrasenaDialog({ usuario, onClose }: { usuario: { i
       abierto
       onClose={onClose}
       titulo={`Restablecer contraseña de ${usuario.nombre}`}
-      descripcion="Sus sesiones abiertas se cierran y tendrá que entrar con la contraseña nueva."
+      descripcion="Sus sesiones abiertas se cierran, sus huellas se quitan y tendrá que entrar con la contraseña nueva."
       pie={
         <>
           <Button variante="secundario" onClick={onClose}>Cancelar</Button>

@@ -31,7 +31,7 @@ function SoporteCelda({ regalia, puedeSubir }: { regalia: Regalia; puedeSubir: b
   async function subir(archivo: File | undefined) {
     if (!archivo) return;
     if (archivo.size > MAX_PDF_MB * 1024 * 1024) {
-      avisar(`El PDF pesa demasiado (máximo ${MAX_PDF_MB} MB).`);
+      avisar(`El PDF pesa demasiado (máximo ${MAX_PDF_MB} MB).`, "error");
       return;
     }
     const formulario = new FormData();

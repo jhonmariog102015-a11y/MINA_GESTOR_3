@@ -11,7 +11,7 @@ export function TableWrap({
   children: React.ReactNode;
 }) {
   return (
-    <div role="region" aria-label={titulo} tabIndex={0} className={cn("max-h-[560px] overflow-auto", className)}>
+    <div role="region" aria-label={titulo} tabIndex={0} className={cn("overflow-x-auto lg:max-h-[560px] lg:overflow-auto", className)}>
       <table className="w-full border-collapse text-sm tabular-nums">
         <caption className="sr-only">{titulo}</caption>
         {children}

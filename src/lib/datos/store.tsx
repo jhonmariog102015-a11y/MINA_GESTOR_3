@@ -227,11 +227,11 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
       try {
         resultado = await llamada();
       } catch {
-        avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.");
+        avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.", "error");
         return false;
       }
       if (!resultado.ok) {
-        avisar(resultado.error);
+        avisar(resultado.error, "error");
         if (resultado.error.startsWith("Su sesión terminó")) router.push("/?sesion=expirada");
         return false;
       }
@@ -345,7 +345,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
         return "pendiente";
       }
       if (!resultado.ok) {
-        avisar(resultado.error);
+        avisar(resultado.error, "error");
         if (resultado.error.startsWith("Su sesión terminó")) router.push("/?sesion=expirada");
         return "error";
       }
@@ -385,7 +385,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
           break; // sigue sin conexión: se reintenta más tarde
         }
         if (!r.ok && r.error.startsWith("Su sesión terminó")) {
-          avisar("Hay registros guardados en el celular. Vuelva a iniciar sesión para enviarlos.");
+          avisar("Hay registros guardados en el celular. Vuelva a iniciar sesión para enviarlos.", "error");
           break;
         }
         if (r.ok) {
@@ -410,6 +410,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
         rechazados === 1
           ? "Un registro guardado en el celular no se pudo enviar. Revíselo en Registro diario."
           : `${rechazados} registros guardados en el celular no se pudieron enviar. Revíselos en Registro diario.`,
+        "error",
       );
     }
     return estado;

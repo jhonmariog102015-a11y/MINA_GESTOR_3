@@ -26,6 +26,7 @@
   --color-fondo: #f6f4ef;
   --color-panel: #ffffff;
   --color-linea: #e7e3da;
+  --color-borde-campo: #8a8379;    /* contorno de campos: 3,75:1 sobre blanco (objetos de interfaz piden 3:1) */
   --color-tinta: #1a1612;
   --color-tinta-suave: #57514a;
   --color-riel: #15120f;
@@ -53,6 +54,13 @@ button,
 a,
 [role="tab"] {
   touch-action: manipulation;
+}
+
+/* Tailwind 4 deja la flecha en los botones; en el PC la mano indica que se pueden tocar. */
+button:not(:disabled),
+[role="tab"],
+[role="radio"] {
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {

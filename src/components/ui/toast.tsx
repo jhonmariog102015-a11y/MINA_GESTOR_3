@@ -1,14 +1,22 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Info } from "lucide-react";
+import { AlertTriangle, Info, X } from "lucide-react";
+
+type TipoAviso = "info" | "error";
 
 interface Aviso {
   id: number;
   texto: string;
+  tipo: TipoAviso;
 }
 
-const AvisoContext = createContext<((texto: string) => void) | null>(null);
+type Avisar = (texto: string, tipo?: TipoAviso) => void;
+
+const AvisoContext = createContext<Avisar | null>(null);
+
+/** Una confirmación se lee rápido; un error dura más (y se puede cerrar) para que alcance a leerse al sol. */
+const DURACION: Record<TipoAviso, number> = { info: 4000, error: 9000 };
 
 let siguienteId = 1;
 
@@ -26,36 +34,55 @@ export function AvisoProvider({ children }: { children: React.ReactNode }) {
     if (avisos.length > 0) c.showPopover();
   }, [avisos]);
 
-  const avisar = useCallback((texto: string) => {
-    const id = siguienteId++;
-    setAvisos((a) => [...a, { id, texto }]);
-    setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), 3800);
-  }, []);
+  const quitar = useCallback((id: number) => setAvisos((a) => a.filter((x) => x.id !== id)), []);
+  const avisar = useCallback<Avisar>(
+    (texto, tipo = "info") => {
+      const id = siguienteId++;
+      setAvisos((a) => [...a, { id, texto, tipo }]);
+      setTimeout(() => quitar(id), DURACION[tipo]);
+    },
+    [quitar],
+  );
 
   return (
     <AvisoContext.Provider value={avisar}>
       {children}
+      {/* En el celular van arriba, para no tapar el botón Enviar fijo abajo. */}
       <div
         ref={capa}
         popover="manual"
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 top-auto bottom-20 z-50 m-0 h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 px-4 open:flex lg:bottom-6"
+        className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-auto z-50 m-0 h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 px-4 open:flex lg:top-auto lg:bottom-6"
       >
-        {avisos.map((a) => (
-          <div
-            key={a.id}
-            className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl bg-tinta px-4 py-3 text-sm text-white shadow-lg"
-          >
-            <Info className="mt-0.5 size-4 shrink-0 text-marca-suave" aria-hidden />
-            <span>{a.texto}</span>
-          </div>
-        ))}
+        <div aria-live="polite" className="contents">
+          {avisos.filter((a) => a.tipo === "info").map((a) => (
+            <div key={a.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl bg-tinta px-4 py-3 text-sm text-white shadow-lg">
+              <Info className="mt-0.5 size-4 shrink-0 text-marca-suave" aria-hidden />
+              <span>{a.texto}</span>
+            </div>
+          ))}
+        </div>
+        <div role="alert" className="contents">
+          {avisos.filter((a) => a.tipo === "error").map((a) => (
+            <div key={a.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl bg-rose-700 py-3 pr-2 pl-4 text-sm text-white shadow-lg">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span className="flex-1">{a.texto}</span>
+              <button
+                type="button"
+                onClick={() => quitar(a.id)}
+                aria-label="Cerrar el aviso"
+                className="-my-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-rose-800 focus-visible:outline-2 focus-visible:outline-white"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
     </AvisoContext.Provider>
   );
 }
 
-/** Muestra un mensaje temporal (confirmaciones y errores). */
+/** Muestra un mensaje temporal. Con "error" sale en rojo, se anuncia de inmediato y dura más. */
 export function useAviso() {
   const avisar = useContext(AvisoContext);
   if (!avisar) throw new Error("useAviso debe usarse dentro de <AvisoProvider>");

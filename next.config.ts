@@ -2,23 +2,8 @@ import type { NextConfig } from "next";
 
 const esDesarrollo = process.env.NODE_ENV === "development";
 
-// Política de contenido: la página solo carga sus propios archivos y no se deja mostrar dentro de otro sitio.
-// En desarrollo React necesita 'unsafe-eval' para sus mensajes de error; en producción no.
-const politicaContenido = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${esDesarrollo ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:",
-  "font-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  ...(esDesarrollo ? [] : ["upgrade-insecure-requests"]),
-].join("; ");
-
+// La política de contenido (CSP) no va aquí: lleva un nonce distinto en cada petición y la pone src/proxy.ts.
 const cabecerasSeguridad = [
-  { key: "Content-Security-Policy", value: politicaContenido },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -28,8 +13,8 @@ const cabecerasSeguridad = [
 ];
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Sin Cache Components: la CSP con nonce exige que cada página se arme en la petición, y el prerenderizado
+  // parcial sirve un armazón hecho al compilar, cuyos scripts no tendrían el nonce.
   poweredByHeader: false,
   experimental: {
     // Soportes de regalías en PDF de hasta 5 MB (más el sobrecosto del formulario).

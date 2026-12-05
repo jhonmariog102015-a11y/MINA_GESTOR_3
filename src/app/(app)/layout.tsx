@@ -8,7 +8,7 @@ import { obtenerUsuarioActual } from "@/server/auth";
 import { cargarDatos } from "@/server/cargar-datos";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  // La sesión se lee en cada visita, así que va detrás de <Suspense> (requisito de Cache Components).
+  // La sesión se lee en cada visita; <Suspense> muestra la pantalla de carga mientras tanto.
   return (
     <Suspense fallback={<PantallaCargando />}>
       <ConSesion>{children}</ConSesion>

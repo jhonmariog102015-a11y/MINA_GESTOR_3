@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { Inter, Montserrat } from "next/font/google";
 import { AvisoProvider } from "@/components/ui/toast";
 import "./globals.css";
@@ -19,7 +20,10 @@ export const viewport: Viewport = {
   themeColor: "#15120f",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Cada página se arma en la petición: así Next.js pone en sus scripts el nonce de la política de
+  // contenido que generó src/proxy.ts. Una página armada al compilar no lo tendría y el navegador la bloquearía.
+  await connection();
   return (
     <html lang="es" className={`${inter.variable} ${montserrat.variable} h-full antialiased`}>
       <body className="min-h-dvh font-sans">

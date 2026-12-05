@@ -35,7 +35,7 @@ import type {
   EntradaTrabajador,
   EntradaUsuario,
 } from "@/lib/entradas";
-import type { DatosApp, Despacho, Empresa, EstadoRequerimiento, EstadoTrabajador, MetaProduccion, NovedadTurno, ProduccionTurno, TipoCarbon } from "@/lib/types";
+import type { DatosApp, Empresa, EstadoRequerimiento, EstadoTrabajador, MetaProduccion, TipoCarbon } from "@/lib/types";
 
 /** Reemplaza (o agrega) un elemento de una lista por su clave. */
 function reemplazar<T>(lista: T[], nuevo: T, clave: (x: T) => string): T[] {
@@ -46,20 +46,27 @@ function reemplazar<T>(lista: T[], nuevo: T, clave: (x: T) => string): T[] {
 
 const porId = (x: { id: string }) => x.id;
 
-type DatoRegistro = ProduccionTurno | Despacho | NovedadTurno;
+/** Cambio que se aplica a los datos de la pantalla cuando el servidor guardó un registro. */
+type Aplicar = (d: DatosApp) => DatosApp;
+
+/** Convierte la respuesta del servidor en el cambio a aplicar, conservando el tipo de cada registro. */
+function aplicando<T>(r: Resultado<T>, aplicar: (dato: T, d: DatosApp) => DatosApp): Resultado<Aplicar> {
+  return r.ok ? { ok: true, dato: (d) => aplicar(r.dato, d) } : r;
+}
 
 /**
- * Envía al servidor un registro del registro diario (producción, despacho o novedad de turno).
- * La clave hace seguro el reenvío: si el servidor ya lo había guardado, devuelve ese mismo registro.
+ * Envía al servidor un registro del registro diario (producción, despacho o novedad de turno) y devuelve
+ * el cambio para la pantalla. La clave hace seguro el reenvío: si el servidor ya lo había guardado, devuelve
+ * ese mismo registro, y como se reemplaza por id (no se agrega), tampoco se ve dos veces.
  */
-function enviarRegistro(p: NuevoRegistro, clave: string): Promise<Resultado<DatoRegistro>> {
+async function enviarRegistro(p: NuevoRegistro, clave: string): Promise<Resultado<Aplicar>> {
   switch (p.tipo) {
     case "produccion":
-      return servidor.registrarProduccion({ ...p.entrada, clave });
+      return aplicando(await servidor.registrarProduccion({ ...p.entrada, clave }), (x, d) => ({ ...d, produccion: reemplazar(d.produccion, x, porId) }));
     case "despacho":
-      return servidor.registrarDespacho({ ...p.entrada, clave });
+      return aplicando(await servidor.registrarDespacho({ ...p.entrada, clave }), (x, d) => ({ ...d, despachos: reemplazar(d.despachos, x, porId) }));
     case "novedad":
-      return servidor.registrarNovedad({ ...p.entrada, clave });
+      return aplicando(await servidor.registrarNovedad({ ...p.entrada, clave }), (x, d) => ({ ...d, novedades: reemplazar(d.novedades, x, porId) }));
   }
 }
 
@@ -84,18 +91,6 @@ function conLimite<T>(promesa: Promise<T>): Promise<T | typeof SIN_RESPUESTA> {
       },
     );
   });
-}
-
-/** Agrega a los datos de la pantalla el registro que devolvió el servidor. */
-function agregarRegistro(tipo: NuevoRegistro["tipo"], dato: DatoRegistro, d: DatosApp): DatosApp {
-  switch (tipo) {
-    case "produccion":
-      return { ...d, produccion: [...d.produccion, dato as ProduccionTurno] };
-    case "despacho":
-      return { ...d, despachos: [...d.despachos, dato as Despacho] };
-    case "novedad":
-      return { ...d, novedades: [...d.novedades, dato as NovedadTurno] };
-  }
 }
 
 function crearAcciones(
@@ -331,7 +326,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
       // El id del pendiente es también la clave del envío: si este intento llega al servidor pero la respuesta
       // se pierde, el reenvío desde el celular devuelve el mismo registro en vez de crear otro.
       const pendiente = nuevoPendiente(p);
-      let resultado: Resultado<DatoRegistro> | null = null;
+      let resultado: Resultado<Aplicar> | null = null;
       if (!sinSenal) {
         try {
           const r = await conLimite(enviarRegistro(p, claveDe(pendiente)));
@@ -349,8 +344,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
         if (resultado.error.startsWith("Su sesión terminó")) router.push("/?sesion=expirada");
         return "error";
       }
-      const dato = resultado.dato;
-      setDatos((d) => agregarRegistro(p.tipo, dato, d));
+      setDatos(resultado.dato);
       return "enviado";
     },
     [actualizarPendientes, avisar, router],
@@ -371,7 +365,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     let estado: "listo" | "sin-senal" = "listo";
     try {
       for (const p of lista) {
-        let r: Resultado<DatoRegistro>;
+        let r: Resultado<Aplicar>;
         try {
           // Con tiempo límite: si la petición sí llegó, el reenvío con la misma clave no duplica el registro.
           const respuesta = await conLimite(enviarRegistro(p, claveDe(p)));
@@ -391,8 +385,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
         if (r.ok) {
           enviados++;
           actualizarPendientes((l) => l.filter((x) => x.id !== p.id));
-          const dato = r.dato;
-          setDatos((d) => agregarRegistro(p.tipo, dato, d));
+          setDatos(r.dato);
         } else {
           // Rechazado (turno ya registrado, mina cerrada…): no se borra. Queda en "No se pudieron enviar"
           // con el motivo, hasta que el encargado lo vuelva a intentar o lo descarte.

@@ -63,7 +63,7 @@ import type {
   UsuarioSesion,
 } from "@/lib/types";
 
-// ── Infraestructura ───────────────────────────────────────────────────
+// Infraestructura
 
 class ErrorDeAccion extends Error {}
 
@@ -120,7 +120,7 @@ async function sinRepetidos<T>(escritura: () => Promise<T>, mensaje: string): Pr
   }
 }
 
-// ── Registros enviados desde el celular ───────────────────────────────
+// Registros enviados desde el celular
 // Cada registro del formulario diario lleva una clave (claveEnvio) que pone el celular. Si la señal se cae
 // después de que el servidor guardó, el celular lo reenvía con la misma clave: se devuelve el que ya existe
 // en vez de crear otro. Así no se duplican despachos ni novedades.
@@ -163,7 +163,7 @@ async function historialDe(entidad: mapa.EntidadRevisable, registroId: string) {
   return mapa.agruparHistorial(await db.cambioRegistro.findMany({ where: { entidad, registroId } }));
 }
 
-// ── Validaciones comunes ──────────────────────────────────────────────
+// Validaciones comunes
 
 const id = z.string().min(1, "Falta el identificador.");
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha no es válida.");
@@ -190,7 +190,7 @@ function validarFechaDeRegistro(valor: string) {
   if (valor < limite) throw new ErrorDeAccion("Para registros de hace más de 60 días, hable con ingeniería.");
 }
 
-// ── Consultas (solo lectura) ──────────────────────────────────────────
+// Consultas (solo lectura)
 
 /**
  * Vuelve a cargar lo que el usuario puede ver, con lo que otros registraron después de que abrió la página.
@@ -205,7 +205,7 @@ export async function cargarHistorico(antesDe: string): Promise<Resultado<Histor
   return conPermiso(puedeConsultar, async () => cargarHistoricoAntesDe(fecha.parse(antesDe)));
 }
 
-// ── Registro diario ───────────────────────────────────────────────────
+// Registro diario
 
 type TipoRegistro = "produccion" | "despacho" | "novedad";
 
@@ -329,7 +329,7 @@ export async function registrarDespacho(entrada: EntradaDespacho): Promise<Resul
   }, { accion: "Registró despacho", detalle: async (d) => `${await nombreMina(d.minaId)}, ${d.fecha}: ${d.viajes} viajes, ${d.toneladas} t, cenizas ${d.cenizasPct} %${d.placa ? `, placa ${d.placa}` : ""}` });
 }
 
-// ── Novedades de turno ────────────────────────────────────────────────
+// Novedades de turno
 
 const esquemaNovedad = z.object({
   minaId: id,
@@ -402,7 +402,7 @@ export async function borrarNovedad(registroId: string, motivoCrudo: string): Pr
   }, { accion: "Borró una novedad de turno", detalle: () => detalle });
 }
 
-// ── Correcciones (suben el número de revisión) ────────────────────────
+// Correcciones (suben el número de revisión)
 
 export async function corregirProduccion(registroId: string, cambios: { cochesCarbon: number; cochesPena: number }, motivoCrudo: string): Promise<Resultado<ProduccionTurno>> {
   return conPermiso(puedeCorregir, async (u) => {
@@ -475,7 +475,7 @@ export async function corregirRegalia(registroId: string, cambios: { toneladasDe
   }, { accion: "Corrigió regalía", detalle: async (r) => `${await nombreMina(r.minaId)}, ${r.mes}/${r.anio} (revisión ${r.revision}): ${r.historial.at(-1)?.descripcion ?? ""}` });
 }
 
-// ── Soportes de regalías ──────────────────────────────────────────────
+// Soportes de regalías
 
 // (Un archivo "use server" solo puede exportar funciones: el límite queda privado; la interfaz repite 5 MB.)
 const MAX_SOPORTE_BYTES = 5 * 1024 * 1024;
@@ -509,7 +509,7 @@ export async function subirSoporteRegalia(
   );
 }
 
-// ── Metas, nómina y margen ────────────────────────────────────────────
+// Metas, nómina y margen
 
 export async function guardarMeta(entrada: EntradaMeta): Promise<Resultado<MetaProduccion>> {
   return conPermiso(puedeEditarMeta, async (u) => {
@@ -607,7 +607,7 @@ export async function quitarAjuste(ajusteId: string): Promise<Resultado<string>>
   );
 }
 
-// ── Regalías: precio base UPME ────────────────────────────────────────
+// Regalías: precio base UPME
 
 export async function cambiarPrecioBase(anio: number, trimestre: number, tipoCarbon: TipoCarbon, precio: number): Promise<Resultado<PrecioBaseRegalia>> {
   return conPermiso(puedeEditarPrecioBase, async (u) => {
@@ -625,7 +625,7 @@ export async function cambiarPrecioBase(anio: number, trimestre: number, tipoCar
   }, { accion: "Cambió el precio base de regalías", detalle: (p) => `${ETIQUETA_TIPO_CARBON[p.tipoCarbon]}, trimestre ${p.trimestre} de ${p.anio}: $ ${p.precio}` });
 }
 
-// ── Requerimientos de la ANM ──────────────────────────────────────────
+// Requerimientos de la ANM
 
 export async function agregarRequerimiento(entrada: EntradaRequerimiento): Promise<Resultado<RequerimientoANM>> {
   return conPermiso(puedeGestionarRequerimientos, async () => {
@@ -654,7 +654,7 @@ export async function cambiarEstadoRequerimiento(requerimientoId: string, estado
   }, { accion: "Cambió el estado de un requerimiento", detalle: (r) => `${r.acto}: ${r.estado}` });
 }
 
-// ── Empresa ───────────────────────────────────────────────────────────
+// Empresa
 
 const imagen = z
   .string()
@@ -680,7 +680,7 @@ export async function actualizarEmpresa(cambios: Partial<Empresa>): Promise<Resu
   }, { accion: "Cambió los datos de la empresa", detalle: () => `Campos: ${Object.keys(cambios).join(", ")}` });
 }
 
-// ── Títulos, minas y personal ─────────────────────────────────────────
+// Títulos, minas y personal
 
 const esquemaTitulo = z.object({
   codigo: texto("la placa del título", 30),
@@ -780,7 +780,7 @@ export async function cambiarEstadoTrabajador(trabajadorId: string, estado: Esta
   }, { accion: "Cambió el estado de un trabajador", detalle: (t) => `${t.nombre}: ${t.estado}` });
 }
 
-// ── Usuarios ──────────────────────────────────────────────────────────
+// Usuarios
 
 export async function crearUsuario(entrada: EntradaUsuario): Promise<Resultado<Usuario>> {
   return conPermiso(puedeGestionarUsuarios, async (u) => {

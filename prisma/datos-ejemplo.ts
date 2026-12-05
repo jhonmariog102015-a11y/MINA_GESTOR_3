@@ -401,7 +401,7 @@ export const AJUSTES: AjusteMargen[] = MINAS.filter((m) => PERFIL[m.id].turnos >
   }),
 );
 
-// ── Requerimientos de la autoridad minera ─────────────────────────────
+// Requerimientos de la autoridad minera
 
 const ANM_ESTADO_171_2022 =
   "https://anm.gov.co/sites/default/files/atencion_minero/ESTADO%20171%20DE%2030%20DE%20SEPTIEMBRE%20DE%202022.pdf";
@@ -497,7 +497,7 @@ export const REQUERIMIENTOS: RequerimientoANM[] = [
   },
 ];
 
-// ── Regalías ──────────────────────────────────────────────────────────
+// Regalías
 
 /**
  * Precio base UPME de carbón térmico de consumo interno ($/t). Si el carbón de la mina es metalúrgico,

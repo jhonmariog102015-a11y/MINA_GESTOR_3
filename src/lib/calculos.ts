@@ -124,7 +124,7 @@ export function serieDiaria(registros: ProduccionTurno[]): PuntoDiario[] {
   return [...porFecha.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-// ── Meta de producción ────────────────────────────────────────────────
+// Meta de producción
 
 export const ETIQUETA_PERIODO_META: Record<PeriodoMeta, string> = {
   DIARIA: "diaria",
@@ -185,7 +185,7 @@ export function metaMensualEquivalente(meta: MetaProduccion, anio: number, mes: 
   return meta.toneladas * diasHabilesDelMes(anio, mes);
 }
 
-// ── Margen ────────────────────────────────────────────────────────────
+// Margen
 
 export interface Margen {
   toneladasDespachadas: number;
@@ -266,7 +266,7 @@ export function trimestreDeMes(mes: number): 1 | 2 | 3 | 4 {
   return Math.ceil(mes / 3) as 1 | 2 | 3 | 4;
 }
 
-// ── Registro diario pendiente ─────────────────────────────────────────
+// Registro diario pendiente
 
 /** Minas que deberían registrar producción y no tienen ningún turno en esa fecha. */
 export function minasSinRegistro<M extends { id: string; estado: EstadoMina }>(
@@ -284,7 +284,7 @@ export function diaHabilAnterior(hoy: string): string {
   return diaSemana(ayer) === 0 ? sumarDias(hoy, -2) : ayer;
 }
 
-// ── Plazos de requerimientos ──────────────────────────────────────────
+// Plazos de requerimientos
 
 export type SituacionPlazo = "VENCIDO" | "POR_VENCER" | "AL_DIA" | "SIN_PLAZO" | "CERRADO";
 

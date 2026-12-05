@@ -264,7 +264,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     setCargandoHistorico(false);
   }, [datos.cargadoDesde, ejecutar]);
 
-  // ── Actualización automática ─────────────────────────────────────────
+  // Actualización automática
   // Los datos llegan una vez al entrar. Para que el tablero no se quede viejo mientras está abierto,
   // se vuelven a pedir cada pocos minutos (solo con la página a la vista) y al volver a la pestaña.
   const [actualizadoEn, setActualizadoEn] = useState(() => Date.now());
@@ -311,7 +311,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     };
   }, [actualizar]);
 
-  // ── Registros sin señal ──────────────────────────────────────────────
+  // Registros sin señal
   // Si al enviar un registro no hay conexión, se guarda en el celular y se envía solo al volver la señal.
   const { usuario } = useSesion();
   // La lista vive en el almacenamiento del navegador; en el servidor no hay pendientes.

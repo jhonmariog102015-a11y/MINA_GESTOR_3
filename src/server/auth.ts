@@ -16,7 +16,7 @@ export async function hashPassword(password: string) {
   return bcrypt.hash(password, 10);
 }
 
-// ── Protección contra intentos repetidos ──────────────────────────────
+// Protección contra intentos repetidos
 // Se cuenta por correo y dirección IP juntos (adivinar la contraseña de una cuenta desde un lugar), por IP
 // (probar una contraseña común contra muchos correos) y por correo desde cualquier IP, con un tope más alto
 // (adivinar desde muchas IP). Así, quien conoce un correo no puede bloquear al dueño con 5 intentos desde su

@@ -21,7 +21,7 @@ import {
 import { describirCambios } from "./revisiones";
 import type { Despacho, EstadoTrabajador, ProduccionTurno, Trabajador } from "./types";
 
-// ── Datos de prueba ───────────────────────────────────────────────────
+// Datos de prueba
 
 let n = 0;
 function turno(fecha: string, cochesCarbon: number, cochesPena = 0, capacidadCocheTon = 2.5, minaId = "m1"): ProduccionTurno {
@@ -39,7 +39,7 @@ function trabajador(estado: EstadoTrabajador): Trabajador {
   return { id: `t${++n}`, minaId: "m1", cedula: "12345", nombre: "Prueba", estado, fechaIngreso: "2026-01-01", observaciones: null };
 }
 
-// ── Producción ────────────────────────────────────────────────────────
+// Producción
 
 describe("toneladas", () => {
   it("toneladas = coches × capacidad del coche", () => {
@@ -75,7 +75,7 @@ describe("serieDiaria", () => {
   });
 });
 
-// ── Despachos ─────────────────────────────────────────────────────────
+// Despachos
 
 describe("totalesDespacho", () => {
   it("las cenizas son un promedio ponderado por toneladas", () => {
@@ -91,7 +91,7 @@ describe("totalesDespacho", () => {
   });
 });
 
-// ── Personal y rendimiento ────────────────────────────────────────────
+// Personal y rendimiento
 
 describe("personal", () => {
   const gente = [
@@ -124,7 +124,7 @@ describe("rendimientoPorHombre", () => {
   });
 });
 
-// ── Metas ─────────────────────────────────────────────────────────────
+// Metas
 
 describe("avanceMeta", () => {
   it("meta mensual: acumulado del mes y proyección al cierre", () => {
@@ -181,7 +181,7 @@ describe("metaMensualEquivalente", () => {
   });
 });
 
-// ── Margen ────────────────────────────────────────────────────────────
+// Margen
 
 describe("calcularMargen", () => {
   it("margen = ingresos − nómina + ajustes", () => {
@@ -210,7 +210,7 @@ describe("calcularMargen", () => {
   });
 });
 
-// ── Regalías ──────────────────────────────────────────────────────────
+// Regalías
 
 describe("regalías", () => {
   it("cada mes cae en su trimestre", () => {
@@ -218,7 +218,7 @@ describe("regalías", () => {
   });
 });
 
-// ── Registro pendiente ────────────────────────────────────────────────
+// Registro pendiente
 
 describe("manoDeObraPorTonelada", () => {
   it("divide la nómina del mes entre las toneladas de carbón producidas", () => {
@@ -256,7 +256,7 @@ describe("diaHabilAnterior", () => {
   });
 });
 
-// ── Requerimientos de la ANM ──────────────────────────────────────────
+// Requerimientos de la ANM
 
 describe("situacionPlazo", () => {
   const hoy = "2026-11-29";
@@ -279,7 +279,7 @@ describe("situacionPlazo", () => {
   });
 });
 
-// ── Revisiones ────────────────────────────────────────────────────────
+// Revisiones
 
 describe("describirCambios", () => {
   it("describe solo los campos que cambiaron", () => {

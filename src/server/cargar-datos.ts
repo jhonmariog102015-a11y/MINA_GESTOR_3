@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { db } from "./db";
 import * as mapa from "./mapeo";
 import { hoyEnColombia, inicioCargaInicial, sumarDias } from "@/lib/fechas";
-import { puedeConsultar, puedeGestionarUsuarios } from "@/lib/permisos";
+import { puedeConsultar, puedeGestionarUsuarios, puedeVerFinanzas } from "@/lib/permisos";
 import type { DatosApp, Despacho, Empresa, NovedadTurno, ProduccionTurno, UsuarioSesion } from "@/lib/types";
 
 const EMPRESA_VACIA: Empresa = {
@@ -45,7 +45,8 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
     cargadoDesde: desde,
     empresa,
     titulos: titulos.map(mapa.aTitulo),
-    minas: minas.map(mapa.aMina),
+    // El precio de venta por tonelada es dato comercial: no sale del servidor para quien no ve finanzas.
+    minas: minas.map((m) => (puedeVerFinanzas(usuario.rol) ? mapa.aMina(m) : { ...mapa.aMina(m), precioTonelada: 0 })),
     trabajadores: [],
     produccion: [],
     despachos: [],

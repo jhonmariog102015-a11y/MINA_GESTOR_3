@@ -1,15 +1,19 @@
-// Prepara el esquema de Prisma para MySQL (producción en Hostinger).
+// Revisa que el esquema de Prisma esté listo para MySQL.
 //
 //   node scripts/preparar-mysql.mjs
 //
-// Hace dos cambios en prisma/schema.prisma:
-//  1. provider = "sqlite" → provider = "mysql".
-//  2. Da a los textos largos un tipo de MySQL que los admita. Sin esto, MySQL guarda cada texto como
+// Desde el 5 de diciembre de 2026 prisma/schema.prisma ya es MySQL y las migraciones de prisma/migrations
+// son de MySQL (un solo historial para desarrollo, Vercel con TiDB y Hostinger), así que normalmente este
+// script no cambia nada. Se conserva porque la compilación de la prueba en Vercel lo llama, y como
+// protección: si alguien vuelve a poner provider = "sqlite" o quita un tipo de texto largo, lo corrige.
+//
+// Lo que asegura en prisma/schema.prisma:
+//  1. provider = "mysql".
+//  2. Un tipo de MySQL que admita los textos largos. Sin esto, MySQL guarda cada texto como
 //     VARCHAR(191) y falla al guardar, por ejemplo, el logo (hasta 700 KB), una observación de 500 letras
 //     o la descripción de un requerimiento de la ANM (hasta 1.000).
 //
 // Se puede correr varias veces: lo que ya está cambiado no se toca.
-// Después: borrar prisma/migrations (son de SQLite) y crear las de MySQL con `npx prisma migrate dev --name inicial`.
 
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -60,4 +64,4 @@ for (const [modelo, campo, tipo] of TEXTOS_LARGOS) {
 
 writeFileSync(RUTA, esquema, "utf8");
 console.log(cambios.length ? `Esquema listo para MySQL:\n  ${cambios.join("\n  ")}` : "El esquema ya estaba listo para MySQL.");
-console.log("\nSiguiente paso: borrar prisma/migrations y correr  npx prisma migrate dev --name inicial");
+if (cambios.length) console.log("\nSi el esquema cambió, cree la migración con  npm run db:migrate  contra un MySQL de pruebas.");

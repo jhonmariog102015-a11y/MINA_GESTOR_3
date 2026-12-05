@@ -1,14 +1,16 @@
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 
 /**
  * Adaptador de Prisma según DATABASE_URL:
- * - "file:..."   → SQLite (desarrollo, sin instalar nada).
+ * - "file:..."   → error: SQLite ya no se usa (el esquema es MySQL).
  * - "mysql://..." o "mariadb://..." → MySQL/MariaDB (producción en Hostinger).
  * El esquema (prisma/schema.prisma) debe tener el mismo motor: vea scripts/preparar-mysql.mjs.
  */
 export function crearAdaptador(url: string) {
-  if (url.startsWith("file:")) return new PrismaBetterSqlite3({ url });
+  if (url.startsWith("file:")) {
+    // Desde el 5 de diciembre de 2026 el esquema es MySQL en todas partes (un solo historial de migraciones).
+    throw new Error("SQLite ya no se usa: ponga en DATABASE_URL la dirección de un MySQL local (vea .env.example y el README).");
+  }
   if (url.startsWith("mysql://") || url.startsWith("mariadb://")) {
     // El conector de MariaDB lee la dirección con el prefijo "mariadb://"; funciona igual con MySQL 8 y 9.
     const conexion = new URL(url.replace(/^mysql:/, "mariadb:"));

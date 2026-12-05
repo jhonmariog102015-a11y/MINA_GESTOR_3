@@ -14,10 +14,10 @@
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:seed": "prisma db seed",
-    "db:reiniciar": "prisma db seed -- --reiniciar"
+    "db:reiniciar": "prisma db seed -- --reiniciar",
+    "db:respaldar-salarios": "node --env-file=.env scripts/respaldar-salarios.mjs"
   },
   "dependencies": {
-    "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",

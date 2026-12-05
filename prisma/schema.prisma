@@ -1,9 +1,9 @@
 // Esquema de la base de datos de Mina Gestor (Carbotrans).
 //
-// Desarrollo: SQLite (archivo prisma/dev.db, no requiere instalar nada).
-// Producción (Hostinger): cambiar provider a "mysql" y usar el adaptador @prisma/adapter-mariadb.
+// Motor: MySQL en todas partes (desarrollo, prueba en Vercel con TiDB y producción en Hostinger), con un
+// solo historial de migraciones en prisma/migrations. Conexión con el adaptador @prisma/adapter-mariadb.
 //
-// Convenciones para que el esquema funcione igual en SQLite y MySQL:
+// Convenciones:
 // - Las fechas de calendario (día de producción, mes de nómina) se guardan como texto "YYYY-MM-DD":
 //   no tienen hora ni zona horaria, así que no se corren un día al cambiar de zona.
 // - Los estados (rol, estado de mina, etc.) son texto validado en la aplicación con zod.
@@ -15,7 +15,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "mysql"
 }
 
 /// Datos de la empresa (una sola fila, id = 1).
@@ -25,11 +25,11 @@ model Empresa {
   nombreCorto        String
   nit                String
   actividad          String
-  domicilio          String
+  domicilio          String @db.Text
   representanteLegal String
   /// URL o imagen en base64 (data URL) del logo.
-  logoUrl            String?
-  portadaUrl         String?
+  logoUrl            String? @db.MediumText
+  portadaUrl         String? @db.MediumText
   actualizado        DateTime @updatedAt
 }
 
@@ -67,7 +67,7 @@ model Actividad {
   usuarioId String?
   usuario   String
   accion    String
-  detalle   String
+  detalle   String @db.Text
 
   @@index([fecha])
 }
@@ -114,7 +114,7 @@ model Mina {
   categoriaMetano   String?
   /// TERMICO | METALURGICO | ANTRACITA. Define el precio base UPME con que se liquidan sus regalías.
   tipoCarbon        String             @default("TERMICO")
-  direccion         String
+  direccion         String @db.Text
   encargado         String
   activo            Boolean            @default(true)
   creado            DateTime           @default(now())
@@ -153,7 +153,7 @@ model ProduccionTurno {
   /// Capacidad del coche congelada el día del registro.
   capacidadCocheTon Float
   registradoPor     String
-  observaciones     String?
+  observaciones     String? @db.Text
   revision          Int      @default(1)
   /// Clave que pone el celular a cada envío: si la señal se cae después de guardar y el registro se reenvía,
   /// el servidor devuelve el que ya existe en vez de crear otro.
@@ -194,7 +194,7 @@ model NovedadTurno {
   turno         Int
   /// SEGURIDAD | VENTILACION | EQUIPOS | PERSONAL | TERRENO | OTRA
   tipo          String
-  descripcion   String
+  descripcion   String @db.Text
   registradoPor String
   /// Clave que pone el celular a cada envío: si la señal se cae después de guardar y el registro se reenvía,
   /// el servidor devuelve el que ya existe en vez de crear otro.
@@ -215,7 +215,7 @@ model Trabajador {
   estado        String
   fechaIngreso  String
   /// Observaciones sobre el trabajador (restricciones médicas, dotación, permisos…).
-  observaciones String?
+  observaciones String? @db.Text
   actualizado   DateTime @updatedAt
 
   @@index([minaId, estado])
@@ -231,7 +231,7 @@ model Regalia {
   /// DECLARADO | PENDIENTE
   estado              String
   /// Nombre de referencia del radicado (datos de ejemplo). El archivo real está en SoporteRegalia.
-  soporte             String?
+  soporte             String? @db.Text
   revision            Int             @default(1)
   archivoSoporte      SoporteRegalia?
 
@@ -243,7 +243,7 @@ model Regalia {
 model SoporteRegalia {
   regaliaId String   @id
   regalia   Regalia  @relation(fields: [regaliaId], references: [id], onDelete: Cascade)
-  nombre    String
+  nombre    String @db.Text
   tamano    Int
   datos     Bytes
   subidoPor String
@@ -256,7 +256,7 @@ model NominaMes {
   mina         Mina   @relation(fields: [minaId], references: [id])
   anio         Int
   mes          Int
-  archivo      String
+  archivo      String @db.Text
   trabajadores Int
   totalPesos   Int
   cargadoPor   String
@@ -275,7 +275,7 @@ model CambioRegistro {
   revision    Int
   fecha       String
   usuario     String
-  descripcion String
+  descripcion String @db.Text
   creado      DateTime @default(now())
 
   @@index([entidad, registroId])
@@ -300,14 +300,14 @@ model RequerimientoANM {
   titulo      Titulo   @relation(fields: [tituloId], references: [id])
   minaId      String?
   mina        Mina?    @relation(fields: [minaId], references: [id])
-  acto        String
+  acto        String @db.Text
   fecha       String
-  descripcion String
-  norma       String?
+  descripcion String @db.Text
+  norma       String? @db.Text
   vence       String?
   /// PENDIENTE | EN_CURSO | CUMPLIDO | POR_VERIFICAR
   estado      String
-  fuente      String?
+  fuente      String? @db.Text
   creado      DateTime @default(now())
 
   @@index([tituloId])
@@ -321,7 +321,7 @@ model PrecioBaseRegalia {
   /// TERMICO | METALURGICO | ANTRACITA (carbón de consumo interno).
   tipoCarbon String  @default("TERMICO")
   precio     Float?
-  fuente     String
+  fuente     String @db.Text
   confirmado Boolean @default(false)
 
   @@unique([anio, trimestre, tipoCarbon])

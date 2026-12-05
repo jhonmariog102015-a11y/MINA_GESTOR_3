@@ -36,6 +36,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# respaldos de datos personales (scripts/respaldar-salarios.mjs): no van al repositorio
+/respaldos/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

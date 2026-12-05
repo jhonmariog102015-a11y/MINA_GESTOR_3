@@ -6,13 +6,19 @@ Página web para registrar y consultar la producción, los despachos de acopio, 
 
 ## Cómo correrlo en local
 
+La base es MySQL también en desarrollo (MySQL 8 o 9 instalado en el PC). Antes, cree la base vacía, por ejemplo desde MySQL Workbench: `CREATE DATABASE mina_gestor;`.
+
 ```bash
 npm install                 # instala y genera el cliente de Prisma
-cp .env.example .env        # en Windows: copy .env.example .env
-npm run db:migrate          # crea la base local prisma/dev.db (SQLite)
-npm run db:seed             # carga datos de ejemplo y usuarios de prueba
+cp .env.example .env        # en Windows: copy .env.example .env  (y ponga la clave de su MySQL)
+npm run db:migrate          # crea las tablas en la base mina_gestor
+npm run db:seed             # carga datos de ejemplo y usuarios de prueba (con SEMILLA_BASE, ver abajo)
 npm run dev
 ```
+
+La semilla solo llena un MySQL de este PC si se le dice el nombre de la base, para que nunca corra por error contra la de producción. En PowerShell: `$env:SEMILLA_BASE="mina_gestor"; npm run db:seed`.
+
+La base SQLite anterior (`prisma/dev.db`) ya no se usa desde el 5 de diciembre de 2026: hay un solo historial de migraciones, el de MySQL, para desarrollo, la prueba en Vercel (TiDB) y Hostinger.
 
 Abrir <http://localhost:3000> y entrar con una de las cuentas de `USUARIOS-DE-PRUEBA.md`.
 
@@ -24,7 +30,7 @@ npm run test:watch  # las vuelve a correr al guardar un archivo
 ```
 
 Las pruebas (`src/lib/*.test.ts`, con Vitest) revisan las reglas de negocio: toneladas, rendimiento por hombre, metas y proyección, margen, regalías, plazos de la ANM y períodos de fechas. Si se cambia una regla, la prueba que falle muestra qué cifra cambió.
-Para borrar lo registrado y volver a los datos de ejemplo: `npm run db:reiniciar`.
+Para borrar lo registrado y volver a los datos de ejemplo: `npm run db:reiniciar` (también con `SEMILLA_BASE`).
 
 ## Pantallas
 
@@ -95,19 +101,19 @@ prisma/
 
 ## Stack
 
-Next.js 16 (App Router, Cache Components, Server Actions), React 19, TypeScript, Tailwind CSS 4, Prisma 7 (SQLite en desarrollo), bcryptjs, zod, Recharts, lucide-react.
+Next.js 16 (App Router, Cache Components, Server Actions), React 19, TypeScript, Tailwind CSS 4, Prisma 7 con MySQL, bcryptjs, zod, Recharts, lucide-react.
 
 ## Pasar a producción (Hostinger con MySQL)
 
-Probado el 30 de noviembre de 2026 con MySQL 9.5 en local: migraciones, datos de ejemplo, inicio de sesión, registro, tablero, histórico, margen y regalías funcionan igual que con SQLite.
+El esquema y las migraciones ya son de MySQL: lo que se prueba en este PC es lo mismo que se aplica en el hosting.
 
-1. `node scripts/preparar-mysql.mjs` — cambia el motor del esquema a MySQL y da tipo `TEXT`/`MEDIUMTEXT` a los textos largos (logo, observaciones, descripciones). Sin esto MySQL los corta a 191 caracteres y falla al guardar.
-2. Borrar `prisma/migrations` (son de SQLite) y crear las de MySQL contra una base de pruebas: `npx prisma migrate dev --name inicial`, y después `npx prisma generate`.
-3. Nada que cambiar en el código: `src/server/adaptador.ts` usa SQLite o MySQL según empiece `DATABASE_URL` (`file:` o `mysql://`).
+1. Si va a pasar datos de una base creada antes del 1 de diciembre de 2026, respalde primero los salarios de los trabajadores (esa columna ya no existe): `npm run db:respaldar-salarios` con el `DATABASE_URL` de esa base. Deja un CSV en `respaldos/`, que no se sube al repositorio. Una base nueva no lo necesita.
+2. Cada cambio del esquema se hace con `npm run db:migrate` contra el MySQL de este PC; la migración que crea queda en `prisma/migrations` y se sube con el cambio.
+3. Nada que cambiar en el código: `src/server/adaptador.ts` se conecta con la dirección `mysql://` de `DATABASE_URL`.
 4. En el hosting, poner `DATABASE_URL="mysql://USUARIO:CONTRASEÑA@HOST:3306/BASE"` y ejecutar `npx prisma migrate deploy`. Si delante de la aplicación hay más de un proxy (por ejemplo, Cloudflare y el del hosting), poner `PROXIES_DE_CONFIANZA` con cuántos son: el límite de intentos de inicio de sesión lee la IP del cliente desde el final de `x-forwarded-for` (ver `src/server/ip-cliente.ts`).
 5. Crear los usuarios reales. La semilla de ejemplo no corre en producción ni contra una base que no sea local; tampoco sobre una base que ya tenga un usuario real (correo fuera de `@carbotrans.test`), y con un MySQL en `localhost` exige `SEMILLA_BASE=<nombre de la base>` (en PowerShell: `$env:SEMILLA_BASE="mina_gestor"; npm run db:seed`).
 
-Para probar MySQL en este PC sin tocar nada instalado: crear una base vacía en un MySQL local, poner su dirección `mysql://root@127.0.0.1:PUERTO/mina_gestor` en el `.env` de una copia del proyecto, seguir los pasos 1 y 2 y correr `npm run db:seed`.
+Para ensayar el paso a producción en este PC: crear otra base vacía en el MySQL local, poner su dirección en el `.env`, correr `npx prisma migrate deploy` (lo mismo que en el hosting) y después la semilla con `SEMILLA_BASE`.
 
 ## Funciones agregadas
 

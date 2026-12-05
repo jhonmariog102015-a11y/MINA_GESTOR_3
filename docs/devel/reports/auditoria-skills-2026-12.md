@@ -595,3 +595,28 @@ Fuera del proyecto, en la carpeta temporal de la sesión:
 Los revisores de thermos solo leyeron archivos y corrieron comprobaciones de lectura (`tsc`, `eslint`, `vitest`, `prisma migrate status`, `prisma migrate diff` y una consulta de lectura a `prisma/dev.db`). No modificaron nada.
 
 Ninguna herramienta creó archivos en `.impeccable/`, `anti-slop/` ni en la carpeta de resultados de `security-audit`.
+
+---
+
+## 13. Estado de los arreglos (5 de diciembre de 2026)
+
+Los arreglos van en tres ramas apiladas, una por etapa. Se unen en orden: etapa 1, después la 2 y al final la 3.
+
+| Rama | Qué corrige |
+|---|---|
+| `claude/project-thread-vzp8aj` (etapa 1) | S1, D1 a D5, T4, S2, S3, S4, S8, Q2, Q3, S6, S12 (N1 y N4). Incluye la migración `20261205070000_clave_envio`. |
+| `claude/project-thread-vzp8aj-etapa-2` | Q5, Q11, Q18, Q19, Q22, Q25, Q27, Q12, Q13, A1 a A4, A6 a A8, A10 a A12, D6, D9 a D12, M1 a M10, Q7. |
+| `claude/project-thread-vzp8aj-etapa-3` | D7, D8, D13 a D15, D17 a D19, D22, U1, U5, U6, T1, T3, T5 a T8, C1 a C3, Q4, Q10, Q14 a Q16, Q20, Q21, Q23, Q24, Q28 (en parte). |
+
+**Decisión de Jhon sobre Q13 (5 de diciembre):** las observaciones de los trabajadores solo las ven el administrador y el superadministrador. El texto ya no se copia en el registro de actividad.
+
+**Pendiente, con el motivo:**
+
+- **S5 (CSP con nonce):** Next 16 no admite nonce si está activo `cacheComponents` (prerenderizado parcial). Quitarlo cambia el rendimiento de toda la app. Hay que decidir si vale la pena.
+- **S7 (TLS hacia MySQL):** lo resuelve el PR 1 (`src/server/direccion-mysql.ts`).
+- **S9, S10, S11, S13:** endurecimientos bajos. No se tocaron.
+- **N2 y N3 (`effect` en Prisma):** a la espera de una versión de Prisma 7 que lo actualice.
+- **Q8 y Q9:** respaldar `salario` antes de migrar una base real, y decidir un solo historial de migraciones con MySQL. Son decisiones de despliegue.
+- **Q6:** dividir `acciones.ts` por área (hoy tiene unas 880 líneas).
+- **Q17:** nota de despliegue sobre los precios base de METALURGICO y ANTRACITA.
+- **Q26, Q29, Q28 (columna `Titulo.nombre`), D16 (agrupar pestañas de la mina), U3 (traer solo los cambios), U4 (logo fuera de la base), T9 (texto oculto "sin dato"), A13:** bajos o de diseño.

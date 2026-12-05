@@ -104,7 +104,7 @@ Probado el 30 de noviembre de 2026 con MySQL 9.5 en local: migraciones, datos de
 1. `node scripts/preparar-mysql.mjs` — cambia el motor del esquema a MySQL y da tipo `TEXT`/`MEDIUMTEXT` a los textos largos (logo, observaciones, descripciones). Sin esto MySQL los corta a 191 caracteres y falla al guardar.
 2. Borrar `prisma/migrations` (son de SQLite) y crear las de MySQL contra una base de pruebas: `npx prisma migrate dev --name inicial`, y después `npx prisma generate`.
 3. Nada que cambiar en el código: `src/server/adaptador.ts` usa SQLite o MySQL según empiece `DATABASE_URL` (`file:` o `mysql://`).
-4. En el hosting, poner `DATABASE_URL="mysql://USUARIO:CONTRASEÑA@HOST:3306/BASE"` y ejecutar `npx prisma migrate deploy`.
+4. En el hosting, poner `DATABASE_URL="mysql://USUARIO:CONTRASEÑA@HOST:3306/BASE"` y ejecutar `npx prisma migrate deploy`. Si delante de la aplicación hay más de un proxy (por ejemplo, Cloudflare y el del hosting), poner `PROXIES_DE_CONFIANZA` con cuántos son: el límite de intentos de inicio de sesión lee la IP del cliente desde el final de `x-forwarded-for` (ver `src/server/ip-cliente.ts`).
 5. Crear los usuarios reales. La semilla de ejemplo no corre en producción ni contra una base que no sea local; tampoco sobre una base que ya tenga un usuario real (correo fuera de `@carbotrans.test`), y con un MySQL en `localhost` exige `SEMILLA_BASE=<nombre de la base>` (en PowerShell: `$env:SEMILLA_BASE="mina_gestor"; npm run db:seed`).
 
 Para probar MySQL en este PC sin tocar nada instalado: crear una base vacía en un MySQL local, poner su dirección `mysql://root@127.0.0.1:PUERTO/mina_gestor` en el `.env` de una copia del proyecto, seguir los pasos 1 y 2 y correr `npm run db:seed`.

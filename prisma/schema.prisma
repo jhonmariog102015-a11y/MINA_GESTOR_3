@@ -85,15 +85,18 @@ model Sesion {
 }
 
 model Titulo {
-  id             String           @id @default(cuid())
-  codigo         String           @unique
+  id             String             @id @default(cuid())
+  /// Placa del título (en la interfaz se llama "Placa del título"; la columna conserva el nombre "codigo").
+  codigo         String             @unique
   nombre         String
   municipio      String
   titular        String
   /// TITULAR | OPERADOR
   relacion       String
-  activo         Boolean          @default(true)
-  creado         DateTime         @default(now())
+  /// Modalidad del título (contrato de concesión, licencia de explotación, etc.). Vacío si no se ha registrado.
+  modalidad      String?
+  activo         Boolean            @default(true)
+  creado         DateTime           @default(now())
   minas          Mina[]
   requerimientos RequerimientoANM[]
 }
@@ -103,12 +106,14 @@ model Mina {
   tituloId          String
   titulo            Titulo             @relation(fields: [tituloId], references: [id])
   nombre            String
-  /// ACTIVA | PROYECTO | DEPOSITO | SUSPENDIDA
+  /// ACTIVA | MANTENIMIENTO | CIERRE | ABANDONO
   estado            String
   capacidadCocheTon Float
   precioTonelada    Int
   /// I | II | III; vacío si no se conoce.
   categoriaMetano   String?
+  /// TERMICO | METALURGICO | ANTRACITA. Define el precio base UPME con que se liquidan sus regalías.
+  tipoCarbon        String             @default("TERMICO")
   direccion         String
   encargado         String
   activo            Boolean            @default(true)
@@ -122,6 +127,7 @@ model Mina {
   ajustes           AjusteMargen[]
   requerimientos    RequerimientoANM[]
   usuarios          Usuario[]
+  novedades         NovedadTurno[]
 
   @@index([tituloId])
 }
@@ -164,6 +170,8 @@ model Despacho {
   toneladas     Float
   cenizasPct    Float
   destino       String
+  /// Placa del carro (camión) que sale con el carbón; vacío en los despachos anteriores a este campo.
+  placa         String?
   registradoPor String
   revision      Int      @default(1)
   creado        DateTime @default(now())
@@ -171,26 +179,43 @@ model Despacho {
   @@index([minaId, fecha])
 }
 
+/// Novedad de un turno en una mina (seguridad, gases, equipos, personal, terreno…). Aparte de la producción.
+model NovedadTurno {
+  id            String   @id @default(cuid())
+  minaId        String
+  mina          Mina     @relation(fields: [minaId], references: [id])
+  fecha         String
+  turno         Int
+  /// SEGURIDAD | VENTILACION | EQUIPOS | PERSONAL | TERRENO | OTRA
+  tipo          String
+  descripcion   String
+  registradoPor String
+  creado        DateTime @default(now())
+
+  @@index([minaId, fecha])
+  @@index([fecha])
+}
+
 model Trabajador {
-  id           String   @id @default(cuid())
-  minaId       String
-  mina         Mina     @relation(fields: [minaId], references: [id])
-  cedula       String   @unique
-  nombre       String
+  id            String   @id @default(cuid())
+  minaId        String
+  mina          Mina     @relation(fields: [minaId], references: [id])
+  cedula        String   @unique
+  nombre        String
   /// BAJO_TIERRA | SUPERFICIE | INCAPACITADO | REUBICADO | RETIRADO
-  estado       String
-  fechaIngreso String
-  /// Costo mensual de referencia (salario + prestaciones), para la vista previa de la nómina.
-  salario      Int      @default(0)
-  actualizado  DateTime @updatedAt
+  estado        String
+  fechaIngreso  String
+  /// Observaciones sobre el trabajador (restricciones médicas, dotación, permisos…).
+  observaciones String?
+  actualizado   DateTime @updatedAt
 
   @@index([minaId, estado])
 }
 
 model Regalia {
-  id                  String  @id @default(cuid())
+  id                  String          @id @default(cuid())
   minaId              String
-  mina                Mina    @relation(fields: [minaId], references: [id])
+  mina                Mina            @relation(fields: [minaId], references: [id])
   anio                Int
   mes                 Int
   toneladasDeclaradas Float
@@ -198,7 +223,7 @@ model Regalia {
   estado              String
   /// Nombre de referencia del radicado (datos de ejemplo). El archivo real está en SoporteRegalia.
   soporte             String?
-  revision            Int     @default(1)
+  revision            Int             @default(1)
   archivoSoporte      SoporteRegalia?
 
   @@unique([minaId, anio, mes])
@@ -284,9 +309,11 @@ model PrecioBaseRegalia {
   id         String  @id @default(cuid())
   anio       Int
   trimestre  Int
+  /// TERMICO | METALURGICO | ANTRACITA (carbón de consumo interno).
+  tipoCarbon String  @default("TERMICO")
   precio     Float?
   fuente     String
   confirmado Boolean @default(false)
 
-  @@unique([anio, trimestre])
+  @@unique([anio, trimestre, tipoCarbon])
 }

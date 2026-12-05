@@ -1,7 +1,7 @@
 // Formas de los datos que la interfaz envía a las acciones del servidor.
 // El servidor las vuelve a validar con zod: estos tipos ayudan al editor, no reemplazan la validación.
 
-import type { CategoriaMetano, EstadoMina, EstadoTrabajador, PeriodoMeta, Rol } from "@/lib/types";
+import type { CategoriaMetano, EstadoMina, EstadoTrabajador, PeriodoMeta, Rol, TipoCarbon, TipoNovedad } from "@/lib/types";
 
 export interface EntradaProduccion {
   minaId: string;
@@ -19,6 +19,15 @@ export interface EntradaDespacho {
   toneladas: number;
   cenizasPct: number;
   destino: string;
+  placa?: string;
+}
+
+export interface EntradaNovedad {
+  minaId: string;
+  fecha: string;
+  turno: 1 | 2 | 3;
+  tipo: TipoNovedad;
+  descripcion: string;
 }
 
 export interface EntradaMeta {
@@ -55,7 +64,9 @@ export interface EntradaRequerimiento {
 }
 
 export interface EntradaTitulo {
+  /** Placa del título. */
   codigo: string;
+  modalidad: string;
   municipio: string;
   titular: string;
   relacion: "TITULAR" | "OPERADOR";
@@ -67,6 +78,7 @@ export interface EntradaMina {
   capacidadCocheTon: number;
   direccion: string;
   categoriaMetano: CategoriaMetano | null;
+  tipoCarbon: TipoCarbon;
 }
 
 export interface EntradaTrabajador {
@@ -75,7 +87,7 @@ export interface EntradaTrabajador {
   cedula: string;
   fechaIngreso: string;
   estado: EstadoTrabajador;
-  salario?: number;
+  observaciones?: string;
 }
 
 export interface EntradaUsuario {

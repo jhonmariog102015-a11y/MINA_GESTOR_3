@@ -11,6 +11,8 @@ import { cargarDatos, cargarHistoricoAntesDe, type Historico } from "./cargar-da
 import { anotar, nombreMina } from "./actividad";
 import { fechaLarga, hoyEnColombia } from "@/lib/fechas";
 import { describirCambios } from "@/lib/revisiones";
+import { ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON } from "@/lib/regalias";
+import { ESTADOS_CON_DESPACHO, ESTADOS_CON_PRODUCCION, ETIQUETA_ESTADO_MINA, ORDEN_ESTADOS_MINA, ORDEN_TIPOS_NOVEDAD } from "@/lib/calculos";
 import {
   puedeConsultar,
   puedeCorregir,
@@ -30,6 +32,7 @@ import type {
   EntradaMeta,
   EntradaMina,
   EntradaNomina,
+  EntradaNovedad,
   EntradaProduccion,
   EntradaRequerimiento,
   EntradaTitulo,
@@ -41,16 +44,19 @@ import type {
   DatosApp,
   Despacho,
   Empresa,
+  EstadoMina,
   EstadoRequerimiento,
   EstadoTrabajador,
   Mina,
   MetaProduccion,
   NominaMes,
+  NovedadTurno,
   PrecioBaseRegalia,
   ProduccionTurno,
   Regalia,
   RequerimientoANM,
   Rol,
+  TipoCarbon,
   Titulo,
   Trabajador,
   Usuario,
@@ -129,7 +135,8 @@ const entero = (etiqueta: string, max: number) =>
 const decimal = (etiqueta: string, max: number) =>
   z.number().min(0, `${etiqueta} no puede ser negativo.`).max(max, `${etiqueta} es demasiado alto.`);
 
-const ESTADOS_MINA = ["ACTIVA", "PROYECTO", "DEPOSITO", "SUSPENDIDA"] as const;
+const ESTADOS_MINA = ORDEN_ESTADOS_MINA as [EstadoMina, ...EstadoMina[]];
+const TIPOS_CARBON = ORDEN_TIPOS_CARBON as [TipoCarbon, ...TipoCarbon[]];
 const ESTADOS_TRABAJADOR = ["BAJO_TIERRA", "SUPERFICIE", "INCAPACITADO", "REUBICADO", "RETIRADO"] as const;
 const ESTADOS_REQUERIMIENTO = ["PENDIENTE", "EN_CURSO", "CUMPLIDO", "POR_VERIFICAR"] as const;
 const ROLES = ["SUPERADMIN", "ADMIN", "VISUALIZADOR", "OPERADOR"] as const;
@@ -179,8 +186,8 @@ export async function registrarProduccion(entrada: EntradaProduccion): Promise<R
     if (d.cochesCarbon === 0 && d.cochesPena === 0) throw new ErrorDeAccion("Registre al menos un coche.");
     const mina = await db.mina.findUnique({ where: { id: d.minaId } });
     if (!mina || !mina.activo) throw new ErrorDeAccion("La mina no existe.");
-    if (mina.estado === "SUSPENDIDA" || mina.estado === "DEPOSITO") {
-      throw new ErrorDeAccion("Esta mina no tiene producción habilitada (suspendida o depósito).");
+    if (!ESTADOS_CON_PRODUCCION.includes(mina.estado as EstadoMina)) {
+      throw new ErrorDeAccion(`Esta mina no tiene producción habilitada (estado: ${etiquetaEstado(mina.estado)}).`);
     }
     const fila = await sinRepetidos(
       () =>
@@ -208,6 +215,9 @@ export async function registrarProduccion(entrada: EntradaProduccion): Promise<R
   }, { accion: "Registró producción", detalle: async (p) => `${await nombreMina(p.minaId)}, turno ${p.turno} del ${p.fecha}: ${p.cochesCarbon} coches de carbón y ${p.cochesPena} de peña` });
 }
 
+/** Nombre del estado de una mina para los mensajes ("Mantenimiento"). */
+const etiquetaEstado = (estado: string) => ETIQUETA_ESTADO_MINA[estado as EstadoMina] ?? estado;
+
 const esquemaDespacho = z.object({
   minaId: id,
   fecha,
@@ -215,6 +225,8 @@ const esquemaDespacho = z.object({
   toneladas: decimal("Las toneladas", 20_000).positive("Escriba las toneladas despachadas."),
   cenizasPct: decimal("Las cenizas", 100),
   destino: texto("el destino", 120),
+  // Opcional en el servidor: los despachos guardados en el celular antes de este campo llegan sin placa.
+  placa: z.string().trim().toUpperCase().max(60, "La placa es demasiado larga.").optional(),
 });
 
 export async function registrarDespacho(entrada: EntradaDespacho): Promise<Resultado<Despacho>> {
@@ -226,15 +238,44 @@ export async function registrarDespacho(entrada: EntradaDespacho): Promise<Resul
     validarFechaDeRegistro(d.fecha);
     const mina = await db.mina.findUnique({ where: { id: d.minaId } });
     if (!mina || !mina.activo) throw new ErrorDeAccion("La mina no existe.");
+    if (!ESTADOS_CON_DESPACHO.includes(mina.estado as EstadoMina)) {
+      throw new ErrorDeAccion(`Esta mina no tiene despachos habilitados (estado: ${etiquetaEstado(mina.estado)}).`);
+    }
     const fila = await db.$transaction(async (tx) => {
-      const creado = await tx.despacho.create({ data: { ...d, registradoPor: u.nombre } });
+      const creado = await tx.despacho.create({ data: { ...d, placa: d.placa || null, registradoPor: u.nombre } });
       await tx.cambioRegistro.create({
         data: { entidad: "DESPACHO", registroId: creado.id, revision: 1, fecha: hoyEnColombia(), usuario: u.nombre, descripcion: "Registro creado" },
       });
       return creado;
     });
     return mapa.aDespacho(fila, await historialDe("DESPACHO", fila.id));
-  }, { accion: "Registró despacho", detalle: async (d) => `${await nombreMina(d.minaId)}, ${d.fecha}: ${d.viajes} viajes, ${d.toneladas} t, cenizas ${d.cenizasPct} %` });
+  }, { accion: "Registró despacho", detalle: async (d) => `${await nombreMina(d.minaId)}, ${d.fecha}: ${d.viajes} viajes, ${d.toneladas} t, cenizas ${d.cenizasPct} %${d.placa ? `, placa ${d.placa}` : ""}` });
+}
+
+// ── Novedades de turno ────────────────────────────────────────────────
+
+const esquemaNovedad = z.object({
+  minaId: id,
+  fecha,
+  turno: z.union([z.literal(1), z.literal(2), z.literal(3)], "El turno debe ser 1, 2 o 3."),
+  tipo: z.enum(ORDEN_TIPOS_NOVEDAD as [string, ...string[]], "Elija el tipo de novedad."),
+  descripcion: texto("la novedad", 1000),
+});
+
+/** Novedad de un turno (seguridad, gases, equipos…). La registra el encargado de la mina o la administración. */
+export async function registrarNovedad(entrada: EntradaNovedad): Promise<Resultado<NovedadTurno>> {
+  return conPermiso(puedeRegistrar, async (u) => {
+    const d = esquemaNovedad.parse(entrada);
+    if (u.rol === "OPERADOR") {
+      if (!u.minaId) throw new ErrorDeAccion("Los encargados de acopio registran despachos, no novedades de turno.");
+      if (u.minaId !== d.minaId) throw new ErrorDeAccion("Solo puede registrar novedades de su mina.");
+    }
+    validarFechaDeRegistro(d.fecha);
+    const mina = await db.mina.findUnique({ where: { id: d.minaId } });
+    if (!mina || !mina.activo) throw new ErrorDeAccion("La mina no existe.");
+    const fila = await db.novedadTurno.create({ data: { ...d, registradoPor: u.nombre } });
+    return mapa.aNovedad(fila);
+  }, { accion: "Registró una novedad de turno", detalle: async (n) => `${await nombreMina(n.minaId)}, turno ${n.turno} del ${n.fecha}: ${n.descripcion}` });
 }
 
 // ── Correcciones (suben el número de revisión) ────────────────────────
@@ -430,17 +471,20 @@ export async function quitarAjuste(ajusteId: string): Promise<Resultado<string>>
 
 // ── Regalías: precio base UPME ────────────────────────────────────────
 
-export async function cambiarPrecioBase(anio: number, trimestre: number, precio: number): Promise<Resultado<PrecioBaseRegalia>> {
+export async function cambiarPrecioBase(anio: number, trimestre: number, tipoCarbon: TipoCarbon, precio: number): Promise<Resultado<PrecioBaseRegalia>> {
   return conPermiso(puedeEditarPrecioBase, async (u) => {
     const p = decimal("El precio base", 100_000_000).positive("El precio debe ser mayor que cero.").parse(precio);
     const t = z.number().int().min(1).max(4).parse(trimestre);
+    const a = z.number().int().min(2000).max(2100).parse(anio);
+    const tipo = z.enum(TIPOS_CARBON).parse(tipoCarbon);
+    const fuente = `Ajustado por ${u.nombre} el ${hoyEnColombia()}`;
     const fila = await db.precioBaseRegalia.upsert({
-      where: { anio_trimestre: { anio, trimestre: t } },
-      create: { anio, trimestre: t, precio: p, confirmado: true, fuente: `Ajustado por ${u.nombre} el ${hoyEnColombia()}` },
-      update: { precio: p, confirmado: true, fuente: `Ajustado por ${u.nombre} el ${hoyEnColombia()}` },
+      where: { anio_trimestre_tipoCarbon: { anio: a, trimestre: t, tipoCarbon: tipo } },
+      create: { anio: a, trimestre: t, tipoCarbon: tipo, precio: p, confirmado: true, fuente },
+      update: { precio: p, confirmado: true, fuente },
     });
     return mapa.aPrecioBase(fila);
-  }, { accion: "Cambió el precio base de regalías", detalle: (p) => `Trimestre ${p.trimestre} de ${p.anio}: $ ${p.precio}` });
+  }, { accion: "Cambió el precio base de regalías", detalle: (p) => `${ETIQUETA_TIPO_CARBON[p.tipoCarbon]}, trimestre ${p.trimestre} de ${p.anio}: $ ${p.precio}` });
 }
 
 // ── Requerimientos de la ANM ──────────────────────────────────────────
@@ -500,22 +544,34 @@ export async function actualizarEmpresa(cambios: Partial<Empresa>): Promise<Resu
 
 // ── Títulos, minas y personal ─────────────────────────────────────────
 
+const esquemaTitulo = z.object({
+  codigo: texto("la placa del título", 30),
+  modalidad: texto("la modalidad del título", 120),
+  municipio: texto("el municipio", 120),
+  titular: texto("el titular", 160),
+  relacion: z.enum(["TITULAR", "OPERADOR"]),
+});
+
 export async function crearTitulo(entrada: EntradaTitulo): Promise<Resultado<Titulo>> {
   return conPermiso(puedeEditar, async () => {
-    const d = z
-      .object({
-        codigo: texto("el código del título", 30),
-        municipio: texto("el municipio", 120),
-        titular: texto("el titular", 160),
-        relacion: z.enum(["TITULAR", "OPERADOR"]),
-      })
-      .parse(entrada);
+    const d = esquemaTitulo.parse(entrada);
     const fila = await sinRepetidos(
       () => db.titulo.create({ data: { ...d, nombre: `Título ${d.codigo}` } }),
-      `Ya existe un título con el código ${d.codigo}.`,
+      `Ya existe un título con la placa ${d.codigo}.`,
     );
     return mapa.aTitulo(fila);
-  }, { accion: "Creó un título minero", detalle: (t) => `Título ${t.codigo}, ${t.municipio}` });
+  }, { accion: "Creó un título minero", detalle: (t) => `Título ${t.codigo} (${t.modalidad ?? "sin modalidad"}), ${t.municipio}` });
+}
+
+export async function editarTitulo(tituloId: string, entrada: EntradaTitulo): Promise<Resultado<Titulo>> {
+  return conPermiso(puedeEditar, async () => {
+    const d = esquemaTitulo.parse(entrada);
+    const fila = await sinRepetidos(
+      () => db.titulo.update({ where: { id: tituloId }, data: { ...d, nombre: `Título ${d.codigo}` } }),
+      `Ya existe un título con la placa ${d.codigo}.`,
+    );
+    return mapa.aTitulo(fila);
+  }, { accion: "Editó un título minero", detalle: (t) => `Título ${t.codigo} (${t.modalidad ?? "sin modalidad"}), ${t.municipio}` });
 }
 
 const esquemaMina = z.object({
@@ -524,6 +580,7 @@ const esquemaMina = z.object({
   capacidadCocheTon: decimal("La capacidad del coche", 50).positive("La capacidad del coche debe ser mayor que cero."),
   direccion: z.string().trim().max(200),
   categoriaMetano: z.enum(["I", "II", "III"]).nullable(),
+  tipoCarbon: z.enum(TIPOS_CARBON, "Elija el tipo de carbón."),
 });
 
 export async function crearMina(tituloId: string, entrada: EntradaMina): Promise<Resultado<Mina>> {
@@ -555,15 +612,25 @@ export async function agregarTrabajador(entrada: EntradaTrabajador): Promise<Res
         cedula: z.string().trim().regex(/^\d{5,12}$/, "La cédula debe tener solo números (5 a 12 dígitos)."),
         fechaIngreso: fecha,
         estado: z.enum(ESTADOS_TRABAJADOR),
-        salario: entero("El salario", 100_000_000).optional(),
+        observaciones: observacionesTrabajador.optional(),
       })
       .parse(entrada);
     const fila = await sinRepetidos(
-      () => db.trabajador.create({ data: { ...d, salario: d.salario ?? 0 } }),
+      () => db.trabajador.create({ data: { ...d, observaciones: d.observaciones || null } }),
       `Ya existe un trabajador con la cédula ${d.cedula}.`,
     );
     return mapa.aTrabajador(fila);
   }, { accion: "Agregó un trabajador", detalle: async (t) => `${t.nombre} (cédula ${t.cedula}), ${await nombreMina(t.minaId)}` });
+}
+
+const observacionesTrabajador = z.string().trim().max(500, "Las observaciones son demasiado largas (máximo 500 letras).");
+
+/** Cambia (o borra, si llega vacío) las observaciones de un trabajador. */
+export async function editarObservacionesTrabajador(trabajadorId: string, observaciones: string): Promise<Resultado<Trabajador>> {
+  return conPermiso(puedeEditar, async () => {
+    const o = observacionesTrabajador.parse(observaciones);
+    return mapa.aTrabajador(await db.trabajador.update({ where: { id: trabajadorId }, data: { observaciones: o || null } }));
+  }, { accion: "Cambió las observaciones de un trabajador", detalle: (t) => `${t.nombre}: ${t.observaciones ?? "(sin observaciones)"}` });
 }
 
 export async function cambiarEstadoTrabajador(trabajadorId: string, estado: EstadoTrabajador): Promise<Resultado<Trabajador>> {

@@ -18,6 +18,7 @@ import type {
   MetaProduccion,
   Mina,
   NominaMes,
+  NovedadTurno,
   PeriodoMeta,
   ProduccionTurno,
   Regalia,
@@ -72,10 +73,10 @@ export const EMPRESA: Empresa = {
 const TITULAR_CLIENTE = "Carbotrans Colombia S.A.S. (por confirmar)";
 
 export const TITULOS: Titulo[] = [
-  { id: "t-833", codigo: "833", nombre: "Título 833", municipio: "Por confirmar", titular: TITULAR_CLIENTE, relacion: "TITULAR" },
-  { id: "t-1921t", codigo: "1921T", nombre: "Título 1921T", municipio: "Por confirmar", titular: TITULAR_CLIENTE, relacion: "TITULAR" },
-  { id: "t-012", codigo: "012", nombre: "Título 012", municipio: "Por confirmar", titular: TITULAR_CLIENTE, relacion: "TITULAR" },
-  { id: "t-h4", codigo: "H4", nombre: "Título H4", municipio: "Por confirmar", titular: TITULAR_CLIENTE, relacion: "TITULAR" },
+  { id: "t-833", codigo: "833", nombre: "Título 833", municipio: "Por confirmar", titular: TITULAR_CLIENTE, relacion: "TITULAR", modalidad: null },
+  { id: "t-1921t", codigo: "1921T", nombre: "Título 1921T", municipio: "Por confirmar", titular: TITULAR_CLIENTE, relacion: "TITULAR", modalidad: null },
+  { id: "t-012", codigo: "012", nombre: "Título 012", municipio: "Por confirmar", titular: TITULAR_CLIENTE, relacion: "TITULAR", modalidad: null },
+  { id: "t-h4", codigo: "H4", nombre: "Título H4", municipio: "Por confirmar", titular: TITULAR_CLIENTE, relacion: "TITULAR", modalidad: null },
   // Según publicaciones de la ANM (Estado 171 de 2022 y Estado 096 de 2023), Carbotrans Colombia S.A.S.
   // opera bocaminas dentro de este contrato de concesión, cuyo titular es PROMINCARG S.A.S.
   {
@@ -85,13 +86,14 @@ export const TITULOS: Titulo[] = [
     municipio: "Guachetá, Cundinamarca",
     titular: "Sociedad de Productores Mineros de Carbón de Guachetá S.A.S. (PROMINCARG)",
     relacion: "OPERADOR",
+    modalidad: "Contrato de concesión",
   },
 ];
 
-const MINAS_BASE: Omit<Mina, "precioTonelada" | "categoriaMetano">[] = [
+const MINAS_BASE: Omit<Mina, "precioTonelada" | "categoriaMetano" | "tipoCarbon">[] = [
   { id: "m-monserrate", tituloId: "t-833", nombre: "Monserrate", estado: "ACTIVA", capacidadCocheTon: 2, direccion: "Vereda por confirmar", encargado: "Encargado Monserrate" },
-  { id: "m-loma-proyecto", tituloId: "t-833", nombre: "Loma Proyecto", estado: "PROYECTO", capacidadCocheTon: 1.8, direccion: "Vereda por confirmar", encargado: "Encargado Loma" },
-  { id: "m-loma-deposito", tituloId: "t-833", nombre: "Loma Depósito", estado: "DEPOSITO", capacidadCocheTon: 2, direccion: "Vereda por confirmar", encargado: "Encargado Loma" },
+  { id: "m-loma-proyecto", tituloId: "t-833", nombre: "Loma Proyecto", estado: "ACTIVA", capacidadCocheTon: 1.8, direccion: "Vereda por confirmar", encargado: "Encargado Loma" },
+  { id: "m-loma-deposito", tituloId: "t-833", nombre: "Loma Depósito", estado: "MANTENIMIENTO", capacidadCocheTon: 2, direccion: "Vereda por confirmar", encargado: "Encargado Loma" },
   { id: "m-la-vega", tituloId: "t-1921t", nombre: "La Vega", estado: "ACTIVA", capacidadCocheTon: 2.5, direccion: "Vereda por confirmar", encargado: "Encargado La Vega" },
   { id: "m-1921t-b", tituloId: "t-1921t", nombre: "Mina B (por confirmar)", estado: "ACTIVA", capacidadCocheTon: 2, direccion: "Vereda por confirmar", encargado: "Encargado Mina B" },
   { id: "m-1921t-c", tituloId: "t-1921t", nombre: "Mina C (por confirmar)", estado: "ACTIVA", capacidadCocheTon: 2, direccion: "Vereda por confirmar", encargado: "Encargado Mina C" },
@@ -100,10 +102,10 @@ const MINAS_BASE: Omit<Mina, "precioTonelada" | "categoriaMetano">[] = [
   { id: "m-h4-b", tituloId: "t-h4", nombre: "Mina H4-B (por confirmar)", estado: "ACTIVA", capacidadCocheTon: 2, direccion: "Vereda por confirmar", encargado: "Encargado H4-B" },
   // Bocaminas del título 867T operadas por Carbotrans según la ANM. La capacidad del coche es de ejemplo.
   { id: "m-canales", tituloId: "t-867t", nombre: "Canales", estado: "ACTIVA", capacidadCocheTon: 1.5, direccion: "Guachetá, Cundinamarca", encargado: "Encargado Canales" },
-  { id: "m-diamante-siete", tituloId: "t-867t", nombre: "Diamante Siete", estado: "SUSPENDIDA", capacidadCocheTon: 1.5, direccion: "Guachetá, Cundinamarca", encargado: "Encargado Diamante Siete" },
+  { id: "m-diamante-siete", tituloId: "t-867t", nombre: "Diamante Siete", estado: "MANTENIMIENTO", capacidadCocheTon: 1.5, direccion: "Guachetá, Cundinamarca", encargado: "Encargado Diamante Siete" },
   { id: "m-el-mortino", tituloId: "t-867t", nombre: "El Mortiño", estado: "ACTIVA", capacidadCocheTon: 1.5, direccion: "Guachetá, Cundinamarca", encargado: "Encargado El Mortiño" },
   { id: "m-el-roble-piedro", tituloId: "t-867t", nombre: "El Roble Piedro 02P", estado: "ACTIVA", capacidadCocheTon: 1.5, direccion: "Guachetá, Cundinamarca", encargado: "Encargado El Roble" },
-  { id: "m-el-volcan", tituloId: "t-867t", nombre: "El Volcán", estado: "SUSPENDIDA", capacidadCocheTon: 1.5, direccion: "Guachetá, Cundinamarca", encargado: "Encargado El Volcán" },
+  { id: "m-el-volcan", tituloId: "t-867t", nombre: "El Volcán", estado: "MANTENIMIENTO", capacidadCocheTon: 1.5, direccion: "Guachetá, Cundinamarca", encargado: "Encargado El Volcán" },
 ];
 
 /**
@@ -137,6 +139,8 @@ export const MINAS: Mina[] = MINAS_BASE.map((m) => ({
   ...m,
   precioTonelada: PRECIO_TONELADA[m.id],
   categoriaMetano: CATEGORIA_METANO[m.id] ?? null,
+  // Por confirmar con el cliente: se asume carbón térmico de consumo interno en todas las minas.
+  tipoCarbon: "TERMICO",
 }));
 
 // Tamaño de la nómina y nivel de producción (coches de carbón por turno) de cada mina.
@@ -178,8 +182,8 @@ export const TRABAJADORES: Trabajador[] = MINAS.flatMap((mina) =>
     nombre: `${elegir(NOMBRES)} ${elegir(APELLIDOS)} ${elegir(APELLIDOS)}`,
     estado: estadoAleatorio(),
     fechaIngreso: `20${entero(15, 26)}-${String(entero(1, 12)).padStart(2, "0")}-${String(entero(1, 28)).padStart(2, "0")}`,
-    salario: 0,
-  })).map((t) => ({ ...t, salario: salarioDemo(t) })),
+    observaciones: null,
+  })),
 );
 
 // Registros desde el primer día de hace dos meses hasta ayer (hoy todavía no se ha reportado).
@@ -223,6 +227,11 @@ export const PRODUCCION: ProduccionTurno[] = MINAS.flatMap((mina) => {
 
 const DESTINOS = ["Acopio Sogamoso", "Termoeléctrica", "Coquizadora", "Cliente industrial"];
 
+// Placas de ejemplo (inventadas). Se reparten en orden para no cambiar la secuencia de números al azar.
+const PLACAS = ["TKR482", "SXK219", "WFL735", "TMB604", "SNY318", "UPQ927", "TJD150", "SWG863"];
+let placasUsadas = 0;
+const placaDemo = () => PLACAS[placasUsadas++ % PLACAS.length];
+
 /** Toneladas de carbón que produce una mina en un día típico, según su perfil. */
 function produccionDiaria(mina: Mina | Omit<Mina, "precioTonelada">) {
   const p = PERFIL[mina.id];
@@ -244,6 +253,7 @@ export const DESPACHOS: Despacho[] = MINAS.filter((m) => PERFIL[m.id].turnos > 0
       toneladas: Number((viajes * decimal(16, 32)).toFixed(1)),
       cenizasPct: decimal(7, 21),
       destino: elegir(DESTINOS),
+      placa: placaDemo(),
       ...revisionInicial(fecha, "Acopio"),
     };
     if (azar() < 0.06) {
@@ -261,6 +271,26 @@ export const DESPACHOS: Despacho[] = MINAS.filter((m) => PERFIL[m.id].turnos > 0
 });
 
 // Regalías: de enero al mes anterior declarados; el mes en curso, pendiente.
+// Algunas novedades de turno recientes, para ver cómo se muestran.
+export const NOVEDADES: NovedadTurno[] = [
+  { minaId: "m-monserrate", dias: 1, turno: 2, tipo: "EQUIPOS", descripcion: "Se dañó el malacate a media jornada; se reparó en dos horas." },
+  { minaId: "m-la-vega", dias: 1, turno: 1, tipo: "VENTILACION", descripcion: "Lectura de metano de 0,8 % en el frente 3. Se reforzó la ventilación antes de seguir." },
+  { minaId: "m-la-vega", dias: 2, turno: 3, tipo: "PERSONAL", descripcion: "Faltaron dos picadores por calamidad familiar." },
+  { minaId: "m-canales", dias: 2, turno: 1, tipo: "TERRENO", descripcion: "Caída de roca menor en la galería principal, sin lesionados. Se cambiaron dos puertas de madera." },
+  { minaId: "m-012-a", dias: 3, turno: 2, tipo: "SEGURIDAD", descripcion: "Trabajador con golpe leve en la mano; se atendió en el botiquín y siguió en superficie." },
+].map((n, i) => {
+  const fecha = sumarDias(HOY, -n.dias);
+  return {
+    id: `nov-${i + 1}`,
+    minaId: n.minaId,
+    fecha,
+    turno: n.turno as 1 | 2 | 3,
+    tipo: n.tipo as NovedadTurno["tipo"],
+    descripcion: n.descripcion,
+    registradoPor: `Encargado ${MINAS.find((m) => m.id === n.minaId)?.nombre ?? ""}`.trim(),
+  };
+});
+
 export const REGALIAS: Regalia[] = MINAS.filter((m) => PERFIL[m.id].turnos > 0).flatMap((mina) =>
   Array.from({ length: MES_HOY }, (_, i) => {
     const mes = i + 1;
@@ -322,7 +352,7 @@ export const MESES_CON_NOMINA = [mesAtras(2), mesAtras(1)];
 
 export const NOMINAS: NominaMes[] = MINAS.flatMap((mina) => {
   const activos = TRABAJADORES.filter((t) => t.minaId === mina.id && t.estado !== "RETIRADO");
-  const total = activos.reduce((s, t) => s + t.salario, 0);
+  const total = activos.reduce((s, t) => s + salarioDemo(t), 0);
   return MESES_CON_NOMINA.map(({ anio, mes }, i) => {
     const fecha = sumarDias(finDeMes(anio, mes), 3);
     const archivo = `nomina-${mina.id.replace("m-", "")}-${anio}-${mm(mes)}.xlsx`;
@@ -471,9 +501,24 @@ export const REQUERIMIENTOS: RequerimientoANM[] = [
  * Precio base UPME de carbón térmico de consumo interno ($/t). Si el carbón de la mina es metalúrgico,
  * el administrador debe ajustar el valor con la resolución correspondiente.
  */
+// Precios base de liquidación de regalías de carbón de consumo interno ($/t), por trimestre y tipo de carbón.
+// I trimestre: soporte técnico de la Res. UPME 1130 de 2025. II: Res. UPME 214 de 2026. III: Res. UPME 477 de 2026.
+const FUENTE_T1 = "Proyecto de la UPME (soporte técnico de la Res. 1130 de 2025)";
+const FUENTE_T2 = "Resolución UPME 214 de 2026";
+const FUENTE_T3 = "Resolución UPME 477 de 2026";
+const FUENTE_T4 = "Pendiente de la resolución de la UPME";
+
 export const PRECIOS_BASE_UPME: PrecioBaseRegalia[] = [
-  { anio: 2026, trimestre: 1, precio: 223_284.48, fuente: "Proyecto de la UPME (soporte técnico de la Res. 1130 de 2025)", confirmado: false },
-  { anio: 2026, trimestre: 2, precio: 226_313.88, fuente: "Resolución UPME 214 de 2026", confirmado: true },
-  { anio: 2026, trimestre: 3, precio: 222_641.32, fuente: "Proyecto UPME para el III trimestre (Circular 055 de 2026); verificar con la Res. 477 de 2026", confirmado: false },
-  { anio: 2026, trimestre: 4, precio: null, fuente: "Pendiente de la resolución de la UPME", confirmado: false },
+  { anio: 2026, trimestre: 1, tipoCarbon: "TERMICO", precio: 223_284.48, fuente: FUENTE_T1, confirmado: false },
+  { anio: 2026, trimestre: 1, tipoCarbon: "METALURGICO", precio: 306_160.72, fuente: FUENTE_T1, confirmado: false },
+  { anio: 2026, trimestre: 1, tipoCarbon: "ANTRACITA", precio: 1_410_411.96, fuente: FUENTE_T1, confirmado: false },
+  { anio: 2026, trimestre: 2, tipoCarbon: "TERMICO", precio: 226_313.88, fuente: FUENTE_T2, confirmado: true },
+  { anio: 2026, trimestre: 2, tipoCarbon: "METALURGICO", precio: 296_955.98, fuente: FUENTE_T2, confirmado: true },
+  { anio: 2026, trimestre: 2, tipoCarbon: "ANTRACITA", precio: 1_062_249.32, fuente: FUENTE_T2, confirmado: true },
+  { anio: 2026, trimestre: 3, tipoCarbon: "TERMICO", precio: 222_641.32, fuente: FUENTE_T3, confirmado: true },
+  { anio: 2026, trimestre: 3, tipoCarbon: "METALURGICO", precio: 289_629.93, fuente: FUENTE_T3, confirmado: true },
+  { anio: 2026, trimestre: 3, tipoCarbon: "ANTRACITA", precio: 659_983.94, fuente: FUENTE_T3, confirmado: true },
+  { anio: 2026, trimestre: 4, tipoCarbon: "TERMICO", precio: null, fuente: FUENTE_T4, confirmado: false },
+  { anio: 2026, trimestre: 4, tipoCarbon: "METALURGICO", precio: null, fuente: FUENTE_T4, confirmado: false },
+  { anio: 2026, trimestre: 4, tipoCarbon: "ANTRACITA", precio: null, fuente: FUENTE_T4, confirmado: false },
 ];

@@ -30,7 +30,7 @@ export function MargenView() {
   const [anio, mes] = mesSel.split("-").map(Number);
 
   const filas = datos.minas
-    .filter((m) => idsDeMinas(datos.minas, tituloId, "todas").includes(m.id) && m.estado !== "DEPOSITO")
+    .filter((m) => idsDeMinas(datos.minas, tituloId, "todas").includes(m.id) && m.estado !== "ABANDONO")
     .map((mina) => ({ mina, margen: margenDeMina(datos, mina.id, anio, mes), avance: avanceDeMina(datos, mina.id) }));
 
   const conNomina = filas.filter((f) => f.margen.nomina !== null);

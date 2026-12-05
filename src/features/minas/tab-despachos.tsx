@@ -63,6 +63,7 @@ export function TabDespachos({ mina }: { mina: Mina }) {
                 <Th num>Viajes</Th>
                 <Th num>Toneladas</Th>
                 <Th num>Cenizas</Th>
+                <Th>Placa</Th>
                 <Th>Destino</Th>
                 <Th>Rev.</Th>
                 {editor && <Th><span className="sr-only">Acciones</span></Th>}
@@ -77,6 +78,7 @@ export function TabDespachos({ mina }: { mina: Mina }) {
                   <Td num>{d.viajes}</Td>
                   <Td num className="font-medium">{fmtUno(d.toneladas)}</Td>
                   <Td num>{fmtPct(d.cenizasPct)}</Td>
+                  <Td className="font-mono text-xs whitespace-nowrap">{d.placa ?? "—"}</Td>
                   <Td className="text-tinta-suave">{d.destino}</Td>
                   <Td>
                     <RevisionBadge registro={d} titulo={`Despacho del ${fechaCorta(d.fecha)}`} />

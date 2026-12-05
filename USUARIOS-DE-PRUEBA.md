@@ -10,7 +10,7 @@ Cuentas que crea la semilla de la base de datos local (`npm run db:seed`). Los n
 | Administrador | Laura Méndez | `ingenieria@carbotrans.test` | `Carbo-Ingenieria-2026` | Todo, salvo crear o desactivar superadministradores. |
 | Solo consulta | Ricardo Salamanca (Gerencia) | `gerencia@carbotrans.test` | `Carbo-Gerencia-2026` | Tablero, títulos y minas, regalías y margen, sin modificar nada. |
 | Solo consulta | Paola Ríos (Contabilidad) | `contabilidad@carbotrans.test` | `Carbo-Contable-2026` | Igual que Gerencia. |
-| Encargado de mina | Wilson Cárdenas | `lavega@carbotrans.test` | `Carbo-LaVega-2026` | Solo el registro diario de La Vega (producción y despachos). |
+| Encargado de mina | Wilson Cárdenas | `lavega@carbotrans.test` | `Carbo-LaVega-2026` | Solo el registro diario de La Vega (producción, despachos y novedades de turno). |
 | Encargado de mina | Fredy Niño | `monserrate@carbotrans.test` | `Carbo-Monserrate-2026` | Solo el registro diario de Monserrate. |
 | Encargado de mina | Hernán Pinzón | `canales@carbotrans.test` | `Carbo-Canales-2026` | Solo el registro diario de Canales (título 867T). |
 | Encargado de acopio | Yesid Barrera | `acopio@carbotrans.test` | `Carbo-Acopio-2026` | Solo despachos en acopio, de cualquier mina. |

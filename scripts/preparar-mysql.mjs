@@ -32,6 +32,8 @@ const TEXTOS_LARGOS = [
   ["PrecioBaseRegalia", "fuente", "Text"],
   ["Actividad", "detalle", "Text"],
   ["SoporteRegalia", "nombre", "Text"],
+  ["Trabajador", "observaciones", "Text"],
+  ["NovedadTurno", "descripcion", "Text"],
 ];
 
 let esquema = readFileSync(RUTA, "utf8").replace(/^﻿/, "");

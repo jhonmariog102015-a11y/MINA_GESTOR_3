@@ -9,6 +9,7 @@ import type {
   MetaProduccion,
   PeriodoMeta,
   ProduccionTurno,
+  TipoNovedad,
   Trabajador,
 } from "@/lib/types";
 
@@ -33,6 +34,36 @@ export const ORDEN_ESTADOS: EstadoTrabajador[] = [
   "REUBICADO",
   "RETIRADO",
 ];
+
+// ── Estados de mina ───────────────────────────────────────────────────
+
+export const ORDEN_ESTADOS_MINA: EstadoMina[] = ["ACTIVA", "MANTENIMIENTO", "CIERRE", "ABANDONO"];
+
+export const ETIQUETA_ESTADO_MINA: Record<EstadoMina, string> = {
+  ACTIVA: "Activa",
+  MANTENIMIENTO: "Mantenimiento",
+  CIERRE: "Cierre",
+  ABANDONO: "Abandono",
+};
+
+/** Estados de mina en los que se registra producción (y se espera todos los días hábiles). */
+export const ESTADOS_CON_PRODUCCION: EstadoMina[] = ["ACTIVA"];
+
+/** Estados en los que se pueden registrar despachos: en mantenimiento o cierre se despacha lo que quedó en patio. */
+export const ESTADOS_CON_DESPACHO: EstadoMina[] = ["ACTIVA", "MANTENIMIENTO", "CIERRE"];
+
+// ── Novedades de turno ────────────────────────────────────────────────
+
+export const ORDEN_TIPOS_NOVEDAD: TipoNovedad[] = ["SEGURIDAD", "VENTILACION", "EQUIPOS", "PERSONAL", "TERRENO", "OTRA"];
+
+export const ETIQUETA_TIPO_NOVEDAD: Record<TipoNovedad, string> = {
+  SEGURIDAD: "Seguridad o accidente",
+  VENTILACION: "Gases y ventilación",
+  EQUIPOS: "Equipos y maquinaria",
+  PERSONAL: "Personal",
+  TERRENO: "Terreno y sostenimiento",
+  OTRA: "Otra",
+};
 
 /** Toneladas = coches × capacidad del coche. */
 export function toneladas(coches: number, capacidadCocheTon: number): number {
@@ -230,6 +261,14 @@ export function calcularMargen(params: {
   };
 }
 
+/**
+ * Costo de mano de obra por tonelada = nómina del mes ÷ toneladas de carbón producidas en el mes.
+ * null si falta la nómina o no hubo producción.
+ */
+export function manoDeObraPorTonelada(nomina: number | null, toneladasCarbon: number): number | null {
+  return nomina === null || toneladasCarbon <= 0 ? null : nomina / toneladasCarbon;
+}
+
 // ── Regalías en pesos ─────────────────────────────────────────────────
 
 /** Valor de la regalía = toneladas × precio base UPME del trimestre × tasa. null si falta el precio base. */
@@ -242,9 +281,6 @@ export function trimestreDeMes(mes: number): 1 | 2 | 3 | 4 {
 }
 
 // ── Registro diario pendiente ─────────────────────────────────────────
-
-/** Estados de mina en los que se espera producción todos los días hábiles. */
-export const ESTADOS_CON_PRODUCCION: EstadoMina[] = ["ACTIVA", "PROYECTO"];
 
 /** Minas que deberían registrar producción y no tienen ningún turno en esa fecha. */
 export function minasSinRegistro<M extends { id: string; estado: EstadoMina }>(

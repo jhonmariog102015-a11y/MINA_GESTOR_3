@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, FileSpreadsheet, Info, OctagonAlert, Truck, Users, Wallet } from "lucide-react";
+import { ClipboardList, FileSpreadsheet, Info, MessageSquareWarning, OctagonAlert, Truck, Users, Wallet, Wrench } from "lucide-react";
 import { Tabs } from "@/components/ui/tabs";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { EstadoMinaBadge } from "@/features/titulos/estado-mina";
@@ -16,9 +16,51 @@ import { TabDespachos } from "./tab-despachos";
 import { TabPersonal } from "./tab-personal";
 import { TabRegalias } from "./tab-regalias";
 import { TabNominaMargen } from "./tab-nomina-margen";
+import { TabNovedades } from "./tab-novedades";
+import { cn } from "@/lib/cn";
+import type { EstadoMina } from "@/lib/types";
 
-type Pestana = "resumen" | "produccion" | "despachos" | "personal" | "regalias" | "nomina";
-const PESTANAS: readonly Pestana[] = ["resumen", "produccion", "despachos", "personal", "regalias", "nomina"];
+type Pestana = "resumen" | "produccion" | "novedades" | "despachos" | "personal" | "regalias" | "nomina";
+const PESTANAS: readonly Pestana[] = ["resumen", "produccion", "novedades", "despachos", "personal", "regalias", "nomina"];
+
+/** Qué implica el estado de la mina, para las que no están activas. */
+const AVISO_ESTADO: Partial<Record<EstadoMina, { titulo: string; texto: string; grave: boolean }>> = {
+  MANTENIMIENTO: {
+    titulo: "Mina en mantenimiento.",
+    texto: "No se registra producción mientras dure. Los despachos del carbón que quedó en patio sí se pueden registrar.",
+    grave: false,
+  },
+  CIERRE: {
+    titulo: "Mina en cierre.",
+    texto: "No se registra producción. Se pueden registrar los despachos del carbón que quede en patio.",
+    grave: false,
+  },
+  ABANDONO: {
+    titulo: "Mina abandonada.",
+    texto: "No se registran producción ni despachos. Los datos anteriores se conservan para consulta.",
+    grave: true,
+  },
+};
+
+function AvisoEstado({ estado }: { estado: EstadoMina }) {
+  const aviso = AVISO_ESTADO[estado];
+  if (!aviso) return null;
+  const Icono = aviso.grave ? OctagonAlert : Wrench;
+  return (
+    <div
+      role="status"
+      className={cn(
+        "mb-4 flex items-start gap-2 rounded-xl border px-4 py-3 text-sm",
+        aviso.grave ? "border-rose-200 bg-rose-50 text-rose-900" : "border-amber-200 bg-amber-50 text-amber-900",
+      )}
+    >
+      <Icono className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <p>
+        <strong>{aviso.titulo}</strong> {aviso.texto}
+      </p>
+    </div>
+  );
+}
 
 export function MinaView({ minaId }: { minaId: string }) {
   // La pestaña queda en la dirección (?pestana=produccion): se conserva al recargar y se puede compartir.
@@ -45,15 +87,7 @@ export function MinaView({ minaId }: { minaId: string }) {
         }
       />
 
-      {mina.estado === "SUSPENDIDA" && (
-        <div role="status" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
-          <OctagonAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <p>
-            <strong>Labores suspendidas por la autoridad minera.</strong> No se registra producción mientras la medida
-            siga vigente. Vea los requerimientos en la pestaña Resumen.
-          </p>
-        </div>
-      )}
+      <AvisoEstado estado={mina.estado} />
 
       <Tabs
         etiqueta="Secciones de la mina"
@@ -62,6 +96,7 @@ export function MinaView({ minaId }: { minaId: string }) {
         pestanas={[
           { valor: "resumen", etiqueta: "Resumen", icono: <Info className="size-4" aria-hidden /> },
           { valor: "produccion", etiqueta: "Producción", icono: <ClipboardList className="size-4" aria-hidden /> },
+          { valor: "novedades", etiqueta: "Novedades", icono: <MessageSquareWarning className="size-4" aria-hidden /> },
           { valor: "despachos", etiqueta: "Despachos", icono: <Truck className="size-4" aria-hidden /> },
           { valor: "personal", etiqueta: "Personal", icono: <Users className="size-4" aria-hidden /> },
           { valor: "regalias", etiqueta: "Regalías", icono: <FileSpreadsheet className="size-4" aria-hidden /> },
@@ -72,6 +107,7 @@ export function MinaView({ minaId }: { minaId: string }) {
       <div className="mt-5">
         {pestana === "resumen" && <TabResumen mina={mina} tituloCodigo={titulo.codigo} />}
         {pestana === "produccion" && <TabProduccion mina={mina} />}
+        {pestana === "novedades" && <TabNovedades mina={mina} />}
         {pestana === "despachos" && <TabDespachos mina={mina} />}
         {pestana === "personal" && <TabPersonal mina={mina} />}
         {pestana === "regalias" && <TabRegalias mina={mina} />}

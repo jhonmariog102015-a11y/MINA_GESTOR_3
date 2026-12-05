@@ -4,7 +4,7 @@ import { db } from "./db";
 import * as mapa from "./mapeo";
 import { hoyEnColombia, inicioCargaInicial, sumarDias } from "@/lib/fechas";
 import { puedeConsultar, puedeGestionarUsuarios } from "@/lib/permisos";
-import type { DatosApp, Despacho, Empresa, ProduccionTurno, UsuarioSesion } from "@/lib/types";
+import type { DatosApp, Despacho, Empresa, NovedadTurno, ProduccionTurno, UsuarioSesion } from "@/lib/types";
 
 const EMPRESA_VACIA: Empresa = {
   razonSocial: "Empresa sin configurar",
@@ -49,6 +49,7 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
     trabajadores: [],
     produccion: [],
     despachos: [],
+    novedades: [],
     regalias: [],
     metas: [],
     nominas: [],
@@ -63,17 +64,23 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
     if (usuario.minaId) {
       base.minas = base.minas.filter((m) => m.id === usuario.minaId);
       // Los turnos de su mina en la ventana de registro (60 días), para saber cuáles ya están registrados.
-      const turnos = await db.produccionTurno.findMany({ where: { minaId: usuario.minaId, fecha: { gte: sumarDias(hoy, -60) } } });
+      const [turnos, novedades] = await Promise.all([
+        db.produccionTurno.findMany({ where: { minaId: usuario.minaId, fecha: { gte: sumarDias(hoy, -60) } } }),
+        // Sus novedades de turno de la última semana, para ver lo que ya reportó.
+        db.novedadTurno.findMany({ where: { minaId: usuario.minaId, fecha: { gte: sumarDias(hoy, -7) } } }),
+      ]);
       base.produccion = turnos.map((p) => mapa.aProduccion(p, new Map()));
+      base.novedades = novedades.map(mapa.aNovedad);
     }
     return base;
   }
 
-  const [trabajadores, produccion, despachos, regalias, metas, nominas, ajustes, requerimientos, precios, soportes, historial, usuarios] =
+  const [trabajadores, produccion, despachos, novedades, regalias, metas, nominas, ajustes, requerimientos, precios, soportes, historial, usuarios] =
     await Promise.all([
       db.trabajador.findMany({ orderBy: { nombre: "asc" } }),
       db.produccionTurno.findMany({ where: { fecha: { gte: desde } } }),
       db.despacho.findMany({ where: { fecha: { gte: desde } } }),
+      db.novedadTurno.findMany({ where: { fecha: { gte: desde } } }),
       db.regalia.findMany(),
       db.metaProduccion.findMany(),
       db.nominaMes.findMany(),
@@ -97,6 +104,7 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
     trabajadores: trabajadores.map(mapa.aTrabajador),
     produccion: produccion.map((p) => mapa.aProduccion(p, h)),
     despachos: despachos.map((d) => mapa.aDespacho(d, h)),
+    novedades: novedades.map(mapa.aNovedad),
     // "soporte" es el nombre del PDF guardado; los nombres de ejemplo sin archivo no se muestran.
     regalias: regalias.map((r) => ({ ...mapa.aRegalia(r, h), soporte: nombreSoporte.get(r.id) })),
     metas: metas.map(mapa.aMeta),
@@ -111,13 +119,15 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
 export interface Historico {
   produccion: ProduccionTurno[];
   despachos: Despacho[];
+  novedades: NovedadTurno[];
 }
 
-/** Producción y despachos anteriores a `antesDe` (lo que no trae la carga inicial), con su historial de cambios. */
+/** Producción, despachos y novedades anteriores a `antesDe` (lo que no trae la carga inicial), con su historial de cambios. */
 export async function cargarHistoricoAntesDe(antesDe: string): Promise<Historico> {
-  const [produccion, despachos] = await Promise.all([
+  const [produccion, despachos, novedades] = await Promise.all([
     db.produccionTurno.findMany({ where: { fecha: { lt: antesDe } } }),
     db.despacho.findMany({ where: { fecha: { lt: antesDe } } }),
+    db.novedadTurno.findMany({ where: { fecha: { lt: antesDe } } }),
   ]);
   // Todo el historial de producción y despachos: el anterior a `antesDe` y también las correcciones recientes
   // de registros viejos (un turno de hace meses corregido hoy). Cada registro toma solo los suyos.
@@ -126,5 +136,6 @@ export async function cargarHistoricoAntesDe(antesDe: string): Promise<Historico
   return {
     produccion: produccion.map((p) => mapa.aProduccion(p, h)),
     despachos: despachos.map((d) => mapa.aDespacho(d, h)),
+    novedades: novedades.map(mapa.aNovedad),
   };
 }

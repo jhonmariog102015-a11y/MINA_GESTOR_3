@@ -16,6 +16,7 @@ import {
   totalesProduccion,
   trimestreDeMes,
   valorRegalia,
+  manoDeObraPorTonelada,
 } from "./calculos";
 import { describirCambios } from "./revisiones";
 import { TASA_REGALIA_CARBON } from "./regalias";
@@ -32,11 +33,11 @@ function turno(fecha: string, cochesCarbon: number, cochesPena = 0, capacidadCoc
 }
 
 function despacho(toneladas: number, cenizasPct: number, viajes = 1): Despacho {
-  return { id: `d${++n}`, minaId: "m1", fecha: "2026-11-10", viajes, toneladas, cenizasPct, destino: "Planta", revision: 1, historial: [] };
+  return { id: `d${++n}`, minaId: "m1", fecha: "2026-11-10", viajes, toneladas, cenizasPct, destino: "Planta", placa: null, revision: 1, historial: [] };
 }
 
 function trabajador(estado: EstadoTrabajador): Trabajador {
-  return { id: `t${++n}`, minaId: "m1", cedula: "12345", nombre: "Prueba", estado, fechaIngreso: "2026-01-01", salario: 0 };
+  return { id: `t${++n}`, minaId: "m1", cedula: "12345", nombre: "Prueba", estado, fechaIngreso: "2026-01-01", observaciones: null };
 }
 
 // ── Producción ────────────────────────────────────────────────────────
@@ -233,20 +234,30 @@ describe("regalías", () => {
 
 // ── Registro pendiente ────────────────────────────────────────────────
 
+describe("manoDeObraPorTonelada", () => {
+  it("divide la nómina del mes entre las toneladas de carbón producidas", () => {
+    expect(manoDeObraPorTonelada(90_000_000, 1500)).toBe(60_000);
+  });
+  it("sin nómina o sin producción no hay costo por tonelada", () => {
+    expect(manoDeObraPorTonelada(null, 1500)).toBeNull();
+    expect(manoDeObraPorTonelada(90_000_000, 0)).toBeNull();
+  });
+});
+
 describe("minasSinRegistro", () => {
   const minas = [
     { id: "a", estado: "ACTIVA" as const },
     { id: "b", estado: "ACTIVA" as const },
-    { id: "p", estado: "PROYECTO" as const },
-    { id: "s", estado: "SUSPENDIDA" as const },
-    { id: "d", estado: "DEPOSITO" as const },
+    { id: "m", estado: "MANTENIMIENTO" as const },
+    { id: "c", estado: "CIERRE" as const },
+    { id: "x", estado: "ABANDONO" as const },
   ];
-  it("lista las minas activas o en proyecto sin ningún turno ese día", () => {
+  it("lista las minas activas sin ningún turno ese día", () => {
     const prod = [turno("2026-11-30", 5, 0, 2.5, "a"), turno("2026-11-29", 5, 0, 2.5, "b")];
-    expect(minasSinRegistro(minas, prod, "2026-11-30").map((m) => m.id)).toEqual(["b", "p"]);
+    expect(minasSinRegistro(minas, prod, "2026-11-30").map((m) => m.id)).toEqual(["b"]);
   });
-  it("no exige registro a minas suspendidas ni depósitos", () => {
-    expect(minasSinRegistro(minas, [], "2026-11-30").map((m) => m.id)).toEqual(["a", "b", "p"]);
+  it("no exige registro a minas en mantenimiento, cierre ni abandono", () => {
+    expect(minasSinRegistro(minas, [], "2026-11-30").map((m) => m.id)).toEqual(["a", "b"]);
   });
 });
 

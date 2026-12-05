@@ -15,12 +15,15 @@ import type {
   Mina,
   MetaProduccion,
   NominaMes,
+  NovedadTurno,
   PeriodoMeta,
   PrecioBaseRegalia,
   ProduccionTurno,
   Regalia,
   RequerimientoANM,
   Rol,
+  TipoCarbon,
+  TipoNovedad,
   Titulo,
   Trabajador,
   Usuario,
@@ -63,6 +66,7 @@ export const aTitulo = (t: BD.Titulo): Titulo => ({
   municipio: t.municipio,
   titular: t.titular,
   relacion: t.relacion as Titulo["relacion"],
+  modalidad: t.modalidad,
 });
 
 export const aMina = (m: BD.Mina): Mina => ({
@@ -73,6 +77,7 @@ export const aMina = (m: BD.Mina): Mina => ({
   capacidadCocheTon: m.capacidadCocheTon,
   precioTonelada: m.precioTonelada,
   categoriaMetano: (m.categoriaMetano as CategoriaMetano | null) ?? null,
+  tipoCarbon: m.tipoCarbon as TipoCarbon,
   direccion: m.direccion,
   encargado: m.encargado,
 });
@@ -84,7 +89,7 @@ export const aTrabajador = (t: BD.Trabajador): Trabajador => ({
   nombre: t.nombre,
   estado: t.estado as EstadoTrabajador,
   fechaIngreso: t.fechaIngreso,
-  salario: t.salario,
+  observaciones: t.observaciones,
 });
 
 export const aProduccion = (p: BD.ProduccionTurno, h: HistorialPorRegistro): ProduccionTurno => ({
@@ -108,8 +113,19 @@ export const aDespacho = (d: BD.Despacho, h: HistorialPorRegistro): Despacho => 
   toneladas: d.toneladas,
   cenizasPct: d.cenizasPct,
   destino: d.destino,
+  placa: d.placa,
   revision: d.revision,
   historial: historialDe(h, "DESPACHO", d.id),
+});
+
+export const aNovedad = (n: BD.NovedadTurno): NovedadTurno => ({
+  id: n.id,
+  minaId: n.minaId,
+  fecha: n.fecha,
+  turno: n.turno as 1 | 2 | 3,
+  tipo: n.tipo as TipoNovedad,
+  descripcion: n.descripcion,
+  registradoPor: n.registradoPor,
 });
 
 export const aRegalia = (r: BD.Regalia, h: HistorialPorRegistro): Regalia => ({
@@ -161,6 +177,7 @@ export const aRequerimiento = (r: BD.RequerimientoANM): RequerimientoANM => ({
 export const aPrecioBase = (p: BD.PrecioBaseRegalia): PrecioBaseRegalia => ({
   anio: p.anio,
   trimestre: p.trimestre as PrecioBaseRegalia["trimestre"],
+  tipoCarbon: p.tipoCarbon as TipoCarbon,
   precio: p.precio,
   fuente: p.fuente,
   confirmado: p.confirmado,

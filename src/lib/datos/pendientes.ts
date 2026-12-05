@@ -2,14 +2,16 @@
 // Se guardan por usuario (dos encargados en el mismo celular no se mezclan) y solo en este navegador.
 
 import { fechaLarga } from "@/lib/fechas";
-import type { EntradaDespacho, EntradaProduccion } from "@/lib/entradas";
-
-export type Pendiente =
-  | { id: string; tipo: "produccion"; entrada: EntradaProduccion; guardado: string }
-  | { id: string; tipo: "despacho"; entrada: EntradaDespacho; guardado: string };
+import { ETIQUETA_TIPO_NOVEDAD } from "@/lib/calculos";
+import type { EntradaDespacho, EntradaNovedad, EntradaProduccion } from "@/lib/entradas";
 
 /** Lo que se quiere registrar, antes de guardarlo como pendiente. */
-export type NuevoRegistro = { tipo: "produccion"; entrada: EntradaProduccion } | { tipo: "despacho"; entrada: EntradaDespacho };
+export type NuevoRegistro =
+  | { tipo: "produccion"; entrada: EntradaProduccion }
+  | { tipo: "despacho"; entrada: EntradaDespacho }
+  | { tipo: "novedad"; entrada: EntradaNovedad };
+
+export type Pendiente = NuevoRegistro & { id: string; guardado: string };
 
 const clave = (usuarioId: string) => `mg_pendientes_${usuarioId}`;
 const EVENTO = "mg-pendientes";
@@ -60,7 +62,12 @@ export function nuevoPendiente(p: NuevoRegistro): Pendiente {
 
 /** Describe un pendiente para mostrarlo en la lista ("Turno 2 del 30 nov"). */
 export function describirPendiente(p: Pendiente) {
-  return p.tipo === "produccion"
-    ? `Producción, turno ${p.entrada.turno} del ${fechaLarga(p.entrada.fecha)}: ${p.entrada.cochesCarbon} coches de carbón y ${p.entrada.cochesPena} de peña`
-    : `Despacho del ${fechaLarga(p.entrada.fecha)}: ${p.entrada.viajes} viajes, ${p.entrada.toneladas} t`;
+  switch (p.tipo) {
+    case "produccion":
+      return `Producción, turno ${p.entrada.turno} del ${fechaLarga(p.entrada.fecha)}: ${p.entrada.cochesCarbon} coches de carbón y ${p.entrada.cochesPena} de peña`;
+    case "despacho":
+      return `Despacho del ${fechaLarga(p.entrada.fecha)}: ${p.entrada.viajes} viajes, ${p.entrada.toneladas} t${p.entrada.placa ? `, placa ${p.entrada.placa}` : ""}`;
+    case "novedad":
+      return `Novedad, turno ${p.entrada.turno} del ${fechaLarga(p.entrada.fecha)}: ${ETIQUETA_TIPO_NOVEDAD[p.entrada.tipo]}`;
+  }
 }

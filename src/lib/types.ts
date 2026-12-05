@@ -3,13 +3,23 @@
 
 export type Rol = "SUPERADMIN" | "ADMIN" | "VISUALIZADOR" | "OPERADOR";
 
-export type EstadoMina = "ACTIVA" | "PROYECTO" | "DEPOSITO" | "SUSPENDIDA";
+/**
+ * Activa: produce y despacha. Mantenimiento: sin producción por un tiempo; puede despachar lo que hay en patio.
+ * Cierre: en proceso de cierre; sin producción, puede despachar lo que queda. Abandono: sin producción ni despachos.
+ */
+export type EstadoMina = "ACTIVA" | "MANTENIMIENTO" | "CIERRE" | "ABANDONO";
 
 /**
  * Clasificación de la mina según la concentración de gas metano (Decreto 1886 de 2015).
  * La categoría III obliga, entre otras cosas, a voladura en húmedo y monitoreo continuo de metano y oxígeno.
  */
 export type CategoriaMetano = "I" | "II" | "III";
+
+/**
+ * Tipo de carbón para liquidar regalías. Son las tres categorías de consumo interno con que la UPME fija
+ * cada trimestre el precio base de liquidación (por ejemplo, Resolución UPME 214 de 2026).
+ */
+export type TipoCarbon = "TERMICO" | "METALURGICO" | "ANTRACITA";
 
 export type EstadoRequerimiento = "PENDIENTE" | "EN_CURSO" | "CUMPLIDO" | "POR_VERIFICAR";
 
@@ -36,6 +46,7 @@ export interface RequerimientoANM {
 export interface PrecioBaseRegalia {
   anio: number;
   trimestre: 1 | 2 | 3 | 4;
+  tipoCarbon: TipoCarbon;
   /** null mientras la UPME no lo publique. */
   precio: number | null;
   fuente: string;
@@ -114,6 +125,7 @@ export interface AjusteMargen {
 
 export interface Titulo {
   id: string;
+  /** Placa del título (en la base, la columna "codigo"). */
   codigo: string;
   nombre: string;
   municipio: string;
@@ -121,6 +133,8 @@ export interface Titulo {
   titular: string;
   /** Si la empresa es la titular o solo opera minas dentro del título. */
   relacion: "TITULAR" | "OPERADOR";
+  /** Modalidad del título (contrato de concesión, licencia de explotación…); null si no se ha registrado. */
+  modalidad: string | null;
 }
 
 export interface Mina {
@@ -134,6 +148,8 @@ export interface Mina {
   precioTonelada: number;
   /** null mientras no se conozca la clasificación de la mina. */
   categoriaMetano: CategoriaMetano | null;
+  /** Tipo de carbón que explota la mina: define el precio base de sus regalías. */
+  tipoCarbon: TipoCarbon;
   direccion: string;
   encargado: string;
 }
@@ -159,6 +175,22 @@ export interface Despacho extends Revisable {
   toneladas: number;
   cenizasPct: number;
   destino: string;
+  /** Placa del carro; null en despachos registrados antes de pedirla. */
+  placa: string | null;
+}
+
+export type TipoNovedad = "SEGURIDAD" | "VENTILACION" | "EQUIPOS" | "PERSONAL" | "TERRENO" | "OTRA";
+
+/** Novedad de un turno en una mina. Se registra aparte de la producción. */
+export interface NovedadTurno {
+  id: string;
+  minaId: string;
+  /** Fecha ISO YYYY-MM-DD. */
+  fecha: string;
+  turno: 1 | 2 | 3;
+  tipo: TipoNovedad;
+  descripcion: string;
+  registradoPor: string;
 }
 
 export interface Trabajador {
@@ -168,8 +200,8 @@ export interface Trabajador {
   nombre: string;
   estado: EstadoTrabajador;
   fechaIngreso: string;
-  /** Costo mensual de referencia (salario + prestaciones) para la vista previa de la nómina. */
-  salario: number;
+  /** Observaciones sobre el trabajador; null si no tiene. */
+  observaciones: string | null;
 }
 
 export interface Regalia extends Revisable {
@@ -214,6 +246,7 @@ export interface DatosApp {
   trabajadores: Trabajador[];
   produccion: ProduccionTurno[];
   despachos: Despacho[];
+  novedades: NovedadTurno[];
   regalias: Regalia[];
   metas: MetaProduccion[];
   nominas: NominaMes[];

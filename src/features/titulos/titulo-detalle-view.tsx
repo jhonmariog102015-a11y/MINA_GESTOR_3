@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader, Restringido, SoloSi } from "@/components/layout/page-header";
@@ -16,12 +16,13 @@ import { puedeConsultar, puedeEditar } from "@/lib/permisos";
 import { EstadoMinaBadge } from "./estado-mina";
 import { Badge } from "@/components/ui/badge";
 import { RequerimientosCard } from "@/features/requerimientos/requerimientos-card";
-import { NuevaMinaDialog } from "./formularios";
+import { NuevaMinaDialog, TituloDialog } from "./formularios";
 import { useTituloDePestana } from "@/lib/use-titulo-pestana";
 
 export function TituloDetalleView({ tituloId }: { tituloId: string }) {
   const datos = useDatos();
   const [nueva, setNueva] = useState(false);
+  const [editando, setEditando] = useState(false);
   const titulo = datos.titulos.find((t) => t.id === tituloId);
   const minas = datos.minas.filter((m) => m.tituloId === tituloId);
   const rango = rangoDePeriodo("quincena", datos.hoy);
@@ -38,6 +39,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
             <span>
               {minas.length} {minas.length === 1 ? "mina" : "minas"} · municipio: {titulo.municipio}
             </span>
+            <span>Modalidad: {titulo.modalidad ?? "por registrar"}</span>
             <span className="inline-flex flex-wrap items-center gap-2">
               Titular: {titulo.titular}
               <Badge tono={titulo.relacion === "OPERADOR" ? "info" : "marca"}>
@@ -48,6 +50,9 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
         }
         acciones={
           <SoloSi permitido={puedeEditar}>
+            <Button variante="secundario" onClick={() => setEditando(true)}>
+              <Pencil className="size-4" aria-hidden /> Editar título
+            </Button>
             <Button variante="secundario" onClick={() => setNueva(true)}>
               <Plus className="size-4" aria-hidden /> Agregar mina
             </Button>
@@ -105,6 +110,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
         <RequerimientosCard tituloId={tituloId} />
       </div>
 
+      {editando && <TituloDialog titulo={titulo} onClose={() => setEditando(false)} />}
       {nueva && <NuevaMinaDialog onClose={() => setNueva(false)} tituloId={titulo.id} tituloCodigo={titulo.codigo} />}
     </Restringido>
   );

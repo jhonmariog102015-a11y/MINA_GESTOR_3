@@ -10,9 +10,10 @@ import { useAviso } from "@/components/ui/toast";
 import { RevisionBadge } from "@/components/revision";
 import { SoloSi } from "@/components/layout/page-header";
 import { margenDeMina } from "@/lib/datos/consultas";
+import { filtrarPorMinasYRango, manoDeObraPorTonelada, totalesProduccion } from "@/lib/calculos";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { fechaCorta, mesAnterior, mesesRecientes, nombreMes } from "@/lib/fechas";
+import { fechaCorta, mesAnterior, mesesRecientes, nombreMes, rangoDeMes } from "@/lib/fechas";
 import { fmtEntero, fmtMillones, fmtPct, fmtPesos, fmtTon } from "@/lib/formato";
 import { puedeGestionarNomina } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
@@ -66,7 +67,7 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
         <StatCard
           etiqueta="Nómina"
           valor={m.nomina === null ? "Pendiente" : fmtMillones(m.nomina)}
-          detalle={m.nomina === null ? "Aún no se ha subido" : "Costo del mes"}
+          detalle={m.nomina === null ? "Aún no se ha subido" : "Mano de obra del mes"}
           acento="carbon"
         />
         <StatCard etiqueta="Ajustes" valor={fmtMillones(m.ajustes)} detalle={`${ajustes.length} ${ajustes.length === 1 ? "concepto" : "conceptos"}`} />
@@ -141,11 +142,37 @@ function ParametrosMargen({ mina, anio, mes, editable }: { mina: Mina; anio: num
   const [valor, setValor] = useState(0);
   const [tipo, setTipo] = useState<"costo" | "ingreso">("costo");
   const ajustes = datos.ajustes.filter((a) => a.minaId === mina.id && a.anio === anio && a.mes === mes);
+  // Mano de obra: la nómina del mes repartida entre las toneladas de carbón que se sacaron ese mes.
+  const nomina = datos.nominas.find((n) => n.minaId === mina.id && n.anio === anio && n.mes === mes);
+  const tonCarbon = totalesProduccion(filtrarPorMinasYRango(datos.produccion, new Set([mina.id]), rangoDeMes(anio, mes))).tonCarbon;
+  const porTonelada = manoDeObraPorTonelada(nomina?.totalPesos ?? null, tonCarbon);
 
   return (
     <Card>
-      <CardHeader titulo="Cómo se calcula el margen" descripcion="Ingresos − nómina + ajustes" />
+      <CardHeader titulo="Cómo se calcula el margen" descripcion="Ingresos − nómina (mano de obra) + ajustes" />
       <div className="grid gap-5 p-4 sm:p-5">
+        <div>
+          <p className="text-sm font-medium capitalize">Mano de obra de {nombreMes(mes)}</p>
+          <dl className="mt-2 divide-y divide-linea rounded-lg border border-linea text-sm">
+            <div className="flex items-center justify-between gap-3 px-3 py-2">
+              <dt>Nómina mensual</dt>
+              <dd className="font-medium tabular-nums">{nomina ? fmtPesos(nomina.totalPesos) : "Pendiente"}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-3 py-2">
+              <dt>Carbón producido en el mes</dt>
+              <dd className="tabular-nums">{fmtTon(tonCarbon)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 bg-stone-50 px-3 py-2">
+              <dt className="font-medium">Mano de obra por tonelada</dt>
+              <dd className="font-semibold tabular-nums">{porTonelada === null ? "—" : `${fmtPesos(porTonelada)}/t`}</dd>
+            </div>
+          </dl>
+          <p className="mt-1 text-xs text-tinta-suave">
+            {nomina
+              ? `Nómina mensual ÷ toneladas de carbón producidas${nomina.trabajadores ? `; ${fmtEntero(nomina.trabajadores)} trabajadores en la nómina.` : "."}`
+              : "Se calcula cuando se suba la nómina del mes."}
+          </p>
+        </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-48 flex-1">
             <Field etiqueta="Precio por tonelada despachada (COP)">

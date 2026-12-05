@@ -14,8 +14,8 @@ import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { nombreMes } from "@/lib/fechas";
 import { fmtEntero, fmtPesos } from "@/lib/formato";
-import { trimestreDeMes, valorRegalia } from "@/lib/calculos";
-import { TASA_REGALIA_CARBON } from "@/lib/regalias";
+import { trimestreDeMes } from "@/lib/calculos";
+import { ETIQUETA_TIPO_CARBON, precioBaseDe } from "@/lib/regalias";
 import { puedeCorregir, puedeEditar } from "@/lib/permisos";
 import type { Mina, Regalia } from "@/lib/types";
 
@@ -84,8 +84,10 @@ export function TabRegalias({ mina }: { mina: Mina }) {
   const avisar = useAviso();
   const [corrigiendo, setCorrigiendo] = useState<Regalia | null>(null);
   const editor = puedeCorregir(rol);
-  const precioBase = (mes: number) =>
-    datos.preciosBase.find((p) => p.anio === anio && p.trimestre === trimestreDeMes(mes))?.precio ?? null;
+  // Precio base de liquidación de la UPME para el tipo de carbón de la mina en el trimestre del mes.
+  const precioBase = (mes: number) => precioBaseDe(datos.preciosBase, anio, trimestreDeMes(mes), mina.tipoCarbon);
+  const fmtPrecio = (p: number | null) => (p === null ? <Badge tono="acopio">Pendiente</Badge> : `${fmtPesos(p)}/t`);
+  const tipo = ETIQUETA_TIPO_CARBON[mina.tipoCarbon];
   const filas = datos.regalias.filter((r) => r.minaId === mina.id && r.anio === anio);
   const trimestres = [1, 2, 3, 4].map((t) => ({
     t,
@@ -100,7 +102,7 @@ export function TabRegalias({ mina }: { mina: Mina }) {
     <Card>
       <CardHeader
         titulo={`Regalías ${anio}`}
-        descripcion="Toneladas declaradas y su valor (toneladas × precio base UPME × 5 %), por mes y trimestre"
+        descripcion={`Toneladas declaradas y precio base de liquidación de la UPME para carbón ${tipo.toLowerCase()} de consumo interno, por mes y trimestre`}
         accion={
           <div className="flex gap-2">
             <ExportButtons que="las regalías" />
@@ -112,7 +114,8 @@ export function TabRegalias({ mina }: { mina: Mina }) {
           <tr>
             <Th>Mes</Th>
             <Th num>Toneladas declaradas</Th>
-            <Th num>Valor regalía</Th>
+            <Th num>Precio base de liquidación</Th>
+            <Th>Tipo de carbón</Th>
             <Th>Estado</Th>
             <Th>Rev.</Th>
             <Th>Soporte</Th>
@@ -129,7 +132,8 @@ export function TabRegalias({ mina }: { mina: Mina }) {
                       {nombreMes(r.mes)}
                     </th>
                     <Td num>{fmtEntero(r.toneladasDeclaradas)}</Td>
-                    <Td num>{fmtPesos(valorRegalia(r.toneladasDeclaradas, precioBase(r.mes), TASA_REGALIA_CARBON))}</Td>
+                    <Td num className="whitespace-nowrap">{fmtPrecio(precioBase(r.mes))}</Td>
+                    <Td className="whitespace-nowrap text-tinta-suave">{tipo}</Td>
                     <Td>
                       <Badge tono={r.estado === "DECLARADO" ? "exito" : "acopio"}>
                         {r.estado === "DECLARADO" ? "Declarado" : "Pendiente"}
@@ -159,10 +163,8 @@ export function TabRegalias({ mina }: { mina: Mina }) {
                     Trimestre {t}
                   </th>
                   <Td num>{fmtEntero(meses.reduce((s, r) => s + r.toneladasDeclaradas, 0))}</Td>
-                  <Td num>
-                    {fmtPesos(valorRegalia(meses.reduce((s, r) => s + r.toneladasDeclaradas, 0), precioBase(meses[0].mes), TASA_REGALIA_CARBON))}
-                  </Td>
-                  <Td colSpan={editor ? 4 : 3} />
+                  <Td num className="whitespace-nowrap">{fmtPrecio(precioBase(meses[0].mes))}</Td>
+                  <Td colSpan={editor ? 5 : 4} />
                 </tr>
               </Fragment>
             ),

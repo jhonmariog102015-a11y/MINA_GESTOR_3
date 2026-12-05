@@ -57,6 +57,7 @@ async function main() {
         db.nominaMes.deleteMany(),
         db.regalia.deleteMany(),
         db.trabajador.deleteMany(),
+        db.novedadTurno.deleteMany(),
         db.despacho.deleteMany(),
         db.produccionTurno.deleteMany(),
         db.metaProduccion.deleteMany(),
@@ -80,6 +81,7 @@ async function main() {
     await db.trabajador.createMany({ data: ejemplo.TRABAJADORES });
     await db.produccionTurno.createMany({ data: produccion.filas });
     await db.despacho.createMany({ data: despachos.filas.map((d) => ({ ...d, registradoPor: "Acopio" })) });
+    await db.novedadTurno.createMany({ data: ejemplo.NOVEDADES });
     await db.regalia.createMany({ data: regalias.filas });
     await db.nominaMes.createMany({ data: nominas.filas });
     await db.cambioRegistro.createMany({

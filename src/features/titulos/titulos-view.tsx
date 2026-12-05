@@ -12,7 +12,7 @@ import { rangoDePeriodo } from "@/lib/fechas";
 import { fmtTon } from "@/lib/formato";
 import { puedeConsultar, puedeEditar } from "@/lib/permisos";
 import { EstadoMinaBadge } from "./estado-mina";
-import { NuevoTituloDialog } from "./formularios";
+import { TituloDialog } from "./formularios";
 
 export function TitulosView() {
   const datos = useDatos();
@@ -44,8 +44,9 @@ export function TitulosView() {
                 className="group flex items-center justify-between gap-4 rounded-t-xl border-b border-linea p-4 hover:bg-stone-50 sm:p-5"
               >
                 <div>
-                  <p className="text-xs font-medium tracking-wide text-tinta-suave uppercase">Título minero</p>
+                  <p className="text-xs font-medium tracking-wide text-tinta-suave uppercase">Placa del título</p>
                   <p className="mt-0.5 font-mono text-2xl font-semibold">{t.codigo}</p>
+                  <p className="mt-0.5 text-xs text-tinta-suave">{t.modalidad ?? "Modalidad por registrar"}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-tinta-suave">Carbón, quincena actual</p>
@@ -74,7 +75,7 @@ export function TitulosView() {
         })}
       </div>
 
-      {nuevo && <NuevoTituloDialog onClose={() => setNuevo(false)} />}
+      {nuevo && <TituloDialog onClose={() => setNuevo(false)} />}
     </Restringido>
   );
 }

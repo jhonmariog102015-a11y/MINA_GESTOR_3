@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Pencil, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Input, Select } from "@/components/ui/fields";
+import { Field, Input, Select, Textarea } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { ExportButtons } from "@/components/export-buttons";
@@ -16,7 +16,7 @@ import { ETIQUETA_ESTADO, ORDEN_ESTADOS, conteoPorEstado, nominaActiva, personal
 import { fechaCorta } from "@/lib/fechas";
 import { puedeEditar } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
-import type { EstadoTrabajador, Mina } from "@/lib/types";
+import type { EstadoTrabajador, Mina, Trabajador } from "@/lib/types";
 
 const COLOR_ESTADO: Record<EstadoTrabajador, string> = {
   BAJO_TIERRA: "bg-carbon",
@@ -33,12 +33,14 @@ export function TabPersonal({ mina }: { mina: Mina }) {
   const [filtro, setFiltro] = useState<EstadoTrabajador | "TODOS">("TODOS");
   const [busqueda, setBusqueda] = useState("");
   const [nuevo, setNuevo] = useState(false);
+  const [anotando, setAnotando] = useState<Trabajador | null>(null);
+  const editor = puedeEditar(rol);
 
   const conteo = conteoPorEstado(gente);
   const q = busqueda.trim().toLowerCase();
   const visibles = gente
     .filter((t) => filtro === "TODOS" || t.estado === filtro)
-    .filter((t) => !q || t.nombre.toLowerCase().includes(q) || t.cedula.includes(q))
+    .filter((t) => !q || t.nombre.toLowerCase().includes(q) || t.cedula.includes(q) || t.observaciones?.toLowerCase().includes(q))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
   function cambiarEstado(id: string, estado: EstadoTrabajador) {
@@ -73,7 +75,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
       <Card>
         <CardHeader
           titulo="Trabajadores"
-          descripcion="Busque por nombre o cédula"
+          descripcion="Busque por nombre, cédula u observaciones"
           accion={
             <div className="flex flex-wrap gap-2">
               <ExportButtons que="la lista de personal" />
@@ -90,8 +92,8 @@ export function TabPersonal({ mina }: { mina: Mina }) {
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-tinta-suave" aria-hidden />
             <Input
               type="search"
-              aria-label="Buscar trabajador por nombre o cédula"
-              placeholder="Nombre o cédula"
+              aria-label="Buscar trabajador por nombre, cédula u observaciones"
+              placeholder="Nombre, cédula u observación"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               className="pl-9"
@@ -105,6 +107,8 @@ export function TabPersonal({ mina }: { mina: Mina }) {
               <Th className="hidden sm:table-cell">Cédula</Th>
               <Th>Estado</Th>
               <Th className="hidden md:table-cell">Ingreso</Th>
+              <Th className="hidden lg:table-cell">Observaciones</Th>
+              {editor && <Th className="lg:hidden"><span className="sr-only">Observaciones</span></Th>}
             </tr>
           </thead>
           <tbody>
@@ -114,10 +118,14 @@ export function TabPersonal({ mina }: { mina: Mina }) {
                   {t.nombre}
                   {/* En el celular la cédula va debajo del nombre para que el estado quepa completo. */}
                   <span className="block font-mono text-xs font-normal text-tinta-suave sm:hidden">C.C. {t.cedula}</span>
+                  {/* En pantallas angostas la observación va debajo del nombre. */}
+                  {t.observaciones && (
+                    <span className="block max-w-64 text-xs font-normal whitespace-pre-line text-tinta-suave lg:hidden">{t.observaciones}</span>
+                  )}
                 </th>
                 <Td className="hidden font-mono text-xs sm:table-cell">{t.cedula}</Td>
                 <Td className="w-0">
-                  {puedeEditar(rol) ? (
+                  {editor ? (
                     <Select
                       aria-label={`Estado de ${t.nombre}`}
                       value={t.estado}
@@ -138,11 +146,22 @@ export function TabPersonal({ mina }: { mina: Mina }) {
                   )}
                 </Td>
                 <Td className="hidden text-tinta-suave md:table-cell">{fechaCorta(t.fechaIngreso)} {t.fechaIngreso.slice(0, 4)}</Td>
+                <Td className="hidden min-w-48 lg:table-cell">
+                  <span className="flex items-start justify-between gap-2">
+                    <span className={cn("whitespace-pre-line", !t.observaciones && "text-tinta-suave")}>{t.observaciones ?? "—"}</span>
+                    {editor && <BotonObservaciones trabajador={t} onClick={() => setAnotando(t)} />}
+                  </span>
+                </Td>
+                {editor && (
+                  <Td className="w-0 lg:hidden">
+                    <BotonObservaciones trabajador={t} onClick={() => setAnotando(t)} />
+                  </Td>
+                )}
               </tr>
             ))}
             {visibles.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-3 py-10 text-center text-tinta-suave">
+                <td colSpan={6} className="px-3 py-10 text-center text-tinta-suave">
                   Nadie coincide con la búsqueda.
                 </td>
               </tr>
@@ -152,7 +171,61 @@ export function TabPersonal({ mina }: { mina: Mina }) {
       </Card>
 
       {nuevo && <NuevoTrabajadorDialog mina={mina} onClose={() => setNuevo(false)} />}
+      {anotando && <ObservacionesDialog key={anotando.id} trabajador={anotando} onClose={() => setAnotando(null)} />}
     </div>
+  );
+}
+
+function BotonObservaciones({ trabajador, onClick }: { trabajador: Trabajador; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Observaciones de ${trabajador.nombre}`}
+      title="Editar observaciones"
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-marca-fuerte hover:bg-stone-100 print:hidden"
+    >
+      <Pencil className="size-3.5" aria-hidden />
+    </button>
+  );
+}
+
+function ObservacionesDialog({ trabajador, onClose }: { trabajador: Trabajador; onClose: () => void }) {
+  const datos = useDatos();
+  const avisar = useAviso();
+  const [texto, setTexto] = useState(trabajador.observaciones ?? "");
+  const [guardando, setGuardando] = useState(false);
+  const sinCambios = texto.trim() === (trabajador.observaciones ?? "");
+
+  async function guardar() {
+    setGuardando(true);
+    const ok = await datos.editarObservacionesTrabajador(trabajador.id, texto.trim());
+    setGuardando(false);
+    if (ok) {
+      avisar(`Observaciones de ${trabajador.nombre} guardadas.`);
+      onClose();
+    }
+  }
+
+  return (
+    <Dialog
+      abierto
+      onClose={onClose}
+      titulo="Observaciones del trabajador"
+      descripcion={`${trabajador.nombre} · C.C. ${trabajador.cedula}`}
+      pie={
+        <>
+          <Button variante="secundario" onClick={onClose}>Cancelar</Button>
+          <Button disabled={sinCambios || guardando} onClick={guardar}>
+            {guardando ? "Guardando…" : "Guardar"}
+          </Button>
+        </>
+      }
+    >
+      <Field etiqueta="Observaciones" ayuda="Restricciones médicas, dotación, permisos, etc. Déjelo vacío para borrarlas.">
+        {(id) => <Textarea id={id} rows={4} maxLength={500} value={texto} onChange={(e) => setTexto(e.target.value)} />}
+      </Field>
+    </Dialog>
   );
 }
 
@@ -190,12 +263,18 @@ function NuevoTrabajadorDialog({ mina, onClose }: { mina: Mina; onClose: () => v
   const datos = useDatos();
   const avisar = useAviso();
   const [guardando, setGuardando] = useState(false);
-  const [form, setForm] = useState({ nombre: "", cedula: "", fechaIngreso: datos.hoy, estado: "BAJO_TIERRA" as EstadoTrabajador, salario: 0 });
+  const [form, setForm] = useState({ nombre: "", cedula: "", fechaIngreso: datos.hoy, estado: "BAJO_TIERRA" as EstadoTrabajador, observaciones: "" });
   const valido = form.nombre.trim().length > 3 && /^\d{5,12}$/.test(form.cedula.trim());
 
   async function guardar() {
     setGuardando(true);
-    const ok = await datos.agregarTrabajador({ minaId: mina.id, ...form, nombre: form.nombre.trim(), cedula: form.cedula.trim() });
+    const ok = await datos.agregarTrabajador({
+      minaId: mina.id,
+      ...form,
+      nombre: form.nombre.trim(),
+      cedula: form.cedula.trim(),
+      observaciones: form.observaciones.trim() || undefined,
+    });
     setGuardando(false);
     if (ok) {
       avisar(`${form.nombre.trim()} quedó registrado en ${mina.nombre}.`);
@@ -241,19 +320,19 @@ function NuevoTrabajadorDialog({ mina, onClose }: { mina: Mina; onClose: () => v
             </Select>
           )}
         </Field>
-        <Field etiqueta="Costo mensual de referencia (COP)" ayuda="Salario + prestaciones. Opcional.">
-          {(id) => (
-            <Input
-              id={id}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1000}
-              value={form.salario || ""}
-              onChange={(e) => setForm((f) => ({ ...f, salario: Number(e.target.value) }))}
-            />
-          )}
-        </Field>
+        <div className="sm:col-span-2">
+          <Field etiqueta="Observaciones (opcional)" ayuda="Restricciones médicas, dotación, permisos, etc.">
+            {(id) => (
+              <Textarea
+                id={id}
+                rows={3}
+                maxLength={500}
+                value={form.observaciones}
+                onChange={(e) => setForm((f) => ({ ...f, observaciones: e.target.value }))}
+              />
+            )}
+          </Field>
+        </div>
       </div>
     </Dialog>
   );

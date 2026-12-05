@@ -10,17 +10,20 @@ import { Tabs } from "@/components/ui/tabs";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { toneladas } from "@/lib/calculos";
+import { ESTADOS_CON_DESPACHO, ESTADOS_CON_PRODUCCION, ETIQUETA_TIPO_NOVEDAD, ORDEN_TIPOS_NOVEDAD, toneladas } from "@/lib/calculos";
 import { fechaLarga, sumarDias } from "@/lib/fechas";
 import { fmtUno } from "@/lib/formato";
 import { puedeRegistrar } from "@/lib/permisos";
-import type { Mina, ProduccionTurno } from "@/lib/types";
+import { useParametro } from "@/lib/use-parametro";
+import type { Mina, ProduccionTurno, TipoNovedad } from "@/lib/types";
 
-type Tipo = "produccion" | "despacho";
+type Tipo = "produccion" | "despacho" | "novedad";
+const TIPOS_ACOPIO: readonly Tipo[] = ["despacho"];
+const TIPOS_MINA: readonly Tipo[] = ["produccion", "despacho", "novedad"];
 
 /**
  * Registro diario.
- * - Encargado de mina: producción y despachos de su mina.
+ * - Encargado de mina: producción, despachos y novedades de turno de su mina.
  * - Encargado de acopio (sin mina asignada): solo despachos, de cualquier mina.
  * - Administración: todo.
  */
@@ -28,16 +31,19 @@ export function RegistroView() {
   const datos = useDatos();
   const { usuario } = useSesion();
   const esAcopio = usuario.rol === "OPERADOR" && !usuario.minaId;
-  const tipos: Tipo[] = esAcopio ? ["despacho"] : ["produccion", "despacho"];
-  const [tipo, setTipo] = useState<Tipo>(tipos[0]);
+  const tipos = esAcopio ? TIPOS_ACOPIO : TIPOS_MINA;
+  // El tipo queda en la dirección (?tipo=novedad): la pestaña Novedades de la mina enlaza directo al formulario.
+  const [tipo, setTipo] = useParametro<Tipo>("tipo", tipos[0], tipos);
   const [enviado, setEnviado] = useState<{ texto: string; pendiente: boolean } | null>(null);
   const alEnviar = (texto: string, pendiente: boolean) => setEnviado({ texto, pendiente });
   const nombreConTitulo = useNombreConTitulo();
 
-  // Producción: no en depósitos ni minas suspendidas. Despachos: cualquier mina salvo depósitos.
+  // Producción: solo minas activas. Despachos: activas, en mantenimiento o en cierre (carbón en patio).
+  // Novedades: cualquier mina salvo las abandonadas.
   const propias = (m: Mina) => usuario.rol !== "OPERADOR" || !usuario.minaId || m.id === usuario.minaId;
-  const minasProduccion = datos.minas.filter((m) => propias(m) && m.estado !== "DEPOSITO" && m.estado !== "SUSPENDIDA");
-  const minasDespacho = datos.minas.filter((m) => propias(m) && m.estado !== "DEPOSITO");
+  const minasProduccion = datos.minas.filter((m) => propias(m) && ESTADOS_CON_PRODUCCION.includes(m.estado));
+  const minasDespacho = datos.minas.filter((m) => propias(m) && ESTADOS_CON_DESPACHO.includes(m.estado));
+  const minasNovedad = datos.minas.filter((m) => propias(m) && m.estado !== "ABANDONO");
 
   return (
     <Restringido permitido={puedeRegistrar}>
@@ -48,7 +54,7 @@ export function RegistroView() {
             usuario.rol === "OPERADOR"
               ? esAcopio
                 ? "Registre los despachos del acopio."
-                : `Registre la producción y los despachos de ${nombreConTitulo(datos.minas[0])}.`
+                : `Registre la producción, los despachos y las novedades de turno de ${nombreConTitulo(datos.minas[0])}.`
               : "Formulario rápido para los encargados de mina y de acopio."
           }
         />
@@ -63,6 +69,7 @@ export function RegistroView() {
             pestanas={[
               { valor: "produccion", etiqueta: "Producción de la mina" },
               { valor: "despacho", etiqueta: "Despacho en acopio" },
+              { valor: "novedad", etiqueta: "Novedades de turno" },
             ]}
           />
         )}
@@ -80,7 +87,9 @@ export function RegistroView() {
               <p className="mt-3 text-xs text-tinta-suave">
                 {enviado.pendiente
                   ? "No hay señal. Se enviará solo cuando vuelva la conexión; no cierre sesión mientras tanto."
-                  : "Ya aparece en el tablero y en la página de la mina."}
+                  : tipo === "novedad"
+                    ? "Ya aparece en la pestaña Novedades de la mina."
+                    : "Ya aparece en el tablero y en la página de la mina."}
               </p>
               <Button className="mt-5" onClick={() => setEnviado(null)}>
                 Hacer otro registro
@@ -90,12 +99,18 @@ export function RegistroView() {
             minasProduccion.length ? (
               <FormProduccion minas={minasProduccion} onEnviado={alEnviar} />
             ) : (
-              <SinMinas texto="Su mina no tiene producción habilitada (está suspendida o es un depósito)." />
+              <SinMinas texto="Su mina no tiene producción habilitada (está en mantenimiento, en cierre o abandonada)." />
             )
-          ) : minasDespacho.length ? (
-            <FormDespacho minas={minasDespacho} onEnviado={alEnviar} />
+          ) : tipo === "despacho" ? (
+            minasDespacho.length ? (
+              <FormDespacho minas={minasDespacho} onEnviado={alEnviar} />
+            ) : (
+              <SinMinas texto="No hay minas disponibles para registrar despachos." />
+            )
+          ) : minasNovedad.length ? (
+            <FormNovedad minas={minasNovedad} onEnviado={alEnviar} />
           ) : (
-            <SinMinas texto="No hay minas disponibles para registrar despachos." />
+            <SinMinas texto="No hay minas disponibles para registrar novedades." />
           )}
         </div>
       </div>
@@ -374,9 +389,12 @@ function FormDespacho({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: st
   const [ton, setTon] = useState("");
   const [cenizas, setCenizas] = useState("");
   const [destino, setDestino] = useState("");
+  const [placa, setPlaca] = useState("");
   const [guardando, setGuardando] = useState(false);
   const mina = minas.find((m) => m.id === minaId) ?? minas[0];
-  const valido = Number(ton) > 0 && cenizas !== "" && Number(cenizas) >= 0 && Number(cenizas) <= 100 && destino.trim().length > 1;
+  const placaLimpia = placa.trim().toUpperCase();
+  const valido =
+    Number(ton) > 0 && cenizas !== "" && Number(cenizas) >= 0 && Number(cenizas) <= 100 && destino.trim().length > 1 && placaLimpia.length >= 3;
 
   return (
     <Card className="p-4 sm:p-6">
@@ -394,12 +412,13 @@ function FormDespacho({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: st
               toneladas: Number(ton),
               cenizasPct: Number(cenizas),
               destino: destino.trim(),
+              placa: placaLimpia,
             },
           });
           setGuardando(false);
           if (resultado !== "error") {
             onEnviado(
-              `Despacho de ${mina.nombre} del ${fechaLarga(fecha)}: ${viajes} ${viajes === 1 ? "viaje" : "viajes"}, ${fmtUno(Number(ton))} t, cenizas ${fmtUno(Number(cenizas))} %.`,
+              `Despacho de ${mina.nombre} del ${fechaLarga(fecha)}: ${viajes} ${viajes === 1 ? "viaje" : "viajes"}, ${fmtUno(Number(ton))} t, cenizas ${fmtUno(Number(cenizas))} %, placa ${placaLimpia}.`,
               resultado === "pendiente",
             );
           }
@@ -418,12 +437,115 @@ function FormDespacho({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: st
             )}
           </Field>
         </div>
-        <Field etiqueta="Destino">
-          {(id) => <Input id={id} placeholder="Ej. Termoeléctrica" value={destino} onChange={(e) => setDestino(e.target.value)} required />}
-        </Field>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field etiqueta="Placa del carro" ayuda={viajes > 1 ? "Si fueron varios carros, separe las placas con comas." : undefined}>
+            {(id) => (
+              <Input
+                id={id}
+                placeholder="Ej. TKR482"
+                autoCapitalize="characters"
+                autoComplete="off"
+                maxLength={60}
+                value={placa}
+                onChange={(e) => setPlaca(e.target.value.toUpperCase())}
+                className="uppercase"
+                required
+              />
+            )}
+          </Field>
+          <Field etiqueta="Destino">
+            {(id) => <Input id={id} placeholder="Ej. Termoeléctrica" value={destino} onChange={(e) => setDestino(e.target.value)} required />}
+          </Field>
+        </div>
         <BarraEnviar>
           <Button type="submit" tamano="lg" className="w-full" disabled={!valido || guardando}>
             {guardando ? "Guardando…" : "Enviar despacho"}
+          </Button>
+        </BarraEnviar>
+      </form>
+    </Card>
+  );
+}
+
+/** Novedades de turno: lo que pasó en el turno (seguridad, gases, equipos…), aparte de la producción. */
+function FormNovedad({ minas, onEnviado }: { minas: Mina[]; onEnviado: (msg: string, pendiente: boolean) => void }) {
+  const datos = useDatos();
+  const [minaId, setMinaId] = useState(minas[0].id);
+  const [fecha, setFecha] = useState(datos.hoy);
+  const [turno, setTurno] = useState<Turno>("1");
+  const [tipo, setTipo] = useState<TipoNovedad>("SEGURIDAD");
+  const [descripcion, setDescripcion] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const mina = minas.find((m) => m.id === minaId) ?? minas[0];
+  const delDia = datos.novedades
+    .filter((n) => n.minaId === mina.id && n.fecha === fecha)
+    .sort((a, b) => a.turno - b.turno);
+  const valido = descripcion.trim().length >= 3;
+
+  return (
+    <Card className="p-4 sm:p-6">
+      <form
+        className="grid gap-5"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setGuardando(true);
+          const resultado = await datos.registrarOGuardar({
+            tipo: "novedad",
+            entrada: { minaId: mina.id, fecha, turno: Number(turno) as 1 | 2 | 3, tipo, descripcion: descripcion.trim() },
+          });
+          setGuardando(false);
+          if (resultado !== "error") {
+            onEnviado(`${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: ${ETIQUETA_TIPO_NOVEDAD[tipo]}.`, resultado === "pendiente");
+          }
+        }}
+      >
+        <SelectMina minas={minas} valor={mina.id} onChange={setMinaId} />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <CampoFecha valor={fecha} onChange={setFecha} />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">Turno</span>
+            <Segmented etiqueta="Turno" valor={turno} onChange={setTurno} opciones={TURNOS.map((t) => ({ valor: t, etiqueta: `Turno ${t}` }))} />
+          </div>
+        </div>
+        <Field etiqueta="Tipo de novedad">
+          {(id) => (
+            <Select id={id} value={tipo} onChange={(e) => setTipo(e.target.value as TipoNovedad)}>
+              {ORDEN_TIPOS_NOVEDAD.map((t) => (
+                <option key={t} value={t}>
+                  {ETIQUETA_TIPO_NOVEDAD[t]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field etiqueta="¿Qué pasó?">
+          {(id) => (
+            <Textarea
+              id={id}
+              rows={4}
+              value={descripcion}
+              onChange={(e) => setDescripcion(e.target.value)}
+              maxLength={1000}
+              placeholder="Ej. Se dañó el malacate a media jornada; se reparó en dos horas."
+              required
+            />
+          )}
+        </Field>
+        {delDia.length > 0 && (
+          <div className="rounded-xl border border-linea p-3 text-sm">
+            <p className="font-medium">Novedades ya registradas {fecha === datos.hoy ? "hoy" : `el ${fechaLarga(fecha)}`}</p>
+            <ul className="mt-1.5 grid gap-1 text-tinta-suave">
+              {delDia.map((n) => (
+                <li key={n.id}>
+                  Turno {n.turno} · {ETIQUETA_TIPO_NOVEDAD[n.tipo]}: {n.descripcion}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <BarraEnviar>
+          <Button type="submit" tamano="lg" className="w-full" disabled={!valido || guardando}>
+            {guardando ? "Guardando…" : "Enviar novedad"}
           </Button>
         </BarraEnviar>
       </form>

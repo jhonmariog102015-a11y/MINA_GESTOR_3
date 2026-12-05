@@ -34,7 +34,7 @@ import type {
   EntradaTrabajador,
   EntradaUsuario,
 } from "@/lib/entradas";
-import type { DatosApp, Despacho, Empresa, EstadoRequerimiento, EstadoTrabajador, MetaProduccion, ProduccionTurno } from "@/lib/types";
+import type { DatosApp, Despacho, Empresa, EstadoRequerimiento, EstadoTrabajador, MetaProduccion, NovedadTurno, ProduccionTurno, TipoCarbon } from "@/lib/types";
 
 /** Reemplaza (o agrega) un elemento de una lista por su clave. */
 function reemplazar<T>(lista: T[], nuevo: T, clave: (x: T) => string): T[] {
@@ -44,6 +44,32 @@ function reemplazar<T>(lista: T[], nuevo: T, clave: (x: T) => string): T[] {
 }
 
 const porId = (x: { id: string }) => x.id;
+
+type DatoRegistro = ProduccionTurno | Despacho | NovedadTurno;
+
+/** Envía al servidor un registro del registro diario (producción, despacho o novedad de turno). */
+function enviarRegistro(p: NuevoRegistro): Promise<Resultado<DatoRegistro>> {
+  switch (p.tipo) {
+    case "produccion":
+      return servidor.registrarProduccion(p.entrada);
+    case "despacho":
+      return servidor.registrarDespacho(p.entrada);
+    case "novedad":
+      return servidor.registrarNovedad(p.entrada);
+  }
+}
+
+/** Agrega a los datos de la pantalla el registro que devolvió el servidor. */
+function agregarRegistro(tipo: NuevoRegistro["tipo"], dato: DatoRegistro, d: DatosApp): DatosApp {
+  switch (tipo) {
+    case "produccion":
+      return { ...d, produccion: [...d.produccion, dato as ProduccionTurno] };
+    case "despacho":
+      return { ...d, despachos: [...d.despachos, dato as Despacho] };
+    case "novedad":
+      return { ...d, novedades: [...d.novedades, dato as NovedadTurno] };
+  }
+}
 
 function crearAcciones(
   ejecutar: <T>(llamada: () => Promise<Resultado<T>>, aplicar: (dato: T, d: DatosApp) => DatosApp) => Promise<boolean>,
@@ -74,10 +100,10 @@ function crearAcciones(
       ejecutar(() => acciones.agregarAjuste(entrada), (a, d) => ({ ...d, ajustes: [...d.ajustes, a] })),
     quitarAjuste: (id: string) =>
       ejecutar(() => acciones.quitarAjuste(id), (quitado, d) => ({ ...d, ajustes: d.ajustes.filter((a) => a.id !== quitado) })),
-    cambiarPrecioBase: (anio: number, trimestre: 1 | 2 | 3 | 4, precio: number) =>
-      ejecutar(() => acciones.cambiarPrecioBase(anio, trimestre, precio), (p, d) => ({
+    cambiarPrecioBase: (anio: number, trimestre: 1 | 2 | 3 | 4, tipoCarbon: TipoCarbon, precio: number) =>
+      ejecutar(() => acciones.cambiarPrecioBase(anio, trimestre, tipoCarbon, precio), (p, d) => ({
         ...d,
-        preciosBase: reemplazar(d.preciosBase, p, (x) => `${x.anio}-${x.trimestre}`),
+        preciosBase: reemplazar(d.preciosBase, p, (x) => `${x.anio}-${x.trimestre}-${x.tipoCarbon}`),
       })),
     agregarRequerimiento: (entrada: EntradaRequerimiento) =>
       ejecutar(() => acciones.agregarRequerimiento(entrada), (r, d) => ({ ...d, requerimientos: [r, ...d.requerimientos] })),
@@ -87,6 +113,8 @@ function crearAcciones(
       ejecutar(() => acciones.actualizarEmpresa(cambios), (e, d) => ({ ...d, empresa: e })),
     crearTitulo: (entrada: EntradaTitulo) =>
       ejecutar(() => acciones.crearTitulo(entrada), (t, d) => ({ ...d, titulos: [...d.titulos, t] })),
+    editarTitulo: (id: string, entrada: EntradaTitulo) =>
+      ejecutar(() => acciones.editarTitulo(id, entrada), (t, d) => ({ ...d, titulos: reemplazar(d.titulos, t, porId) })),
     crearMina: (tituloId: string, entrada: EntradaMina) =>
       ejecutar(() => acciones.crearMina(tituloId, entrada), (m, d) => ({ ...d, minas: [...d.minas, m] })),
     editarMina: (id: string, entrada: Partial<EntradaMina>) =>
@@ -95,6 +123,8 @@ function crearAcciones(
       ejecutar(() => acciones.agregarTrabajador(entrada), (t, d) => ({ ...d, trabajadores: [...d.trabajadores, t] })),
     cambiarEstadoTrabajador: (id: string, estado: EstadoTrabajador) =>
       ejecutar(() => acciones.cambiarEstadoTrabajador(id, estado), (t, d) => ({ ...d, trabajadores: reemplazar(d.trabajadores, t, porId) })),
+    editarObservacionesTrabajador: (id: string, observaciones: string) =>
+      ejecutar(() => acciones.editarObservacionesTrabajador(id, observaciones), (t, d) => ({ ...d, trabajadores: reemplazar(d.trabajadores, t, porId) })),
     crearUsuario: (entrada: EntradaUsuario) =>
       ejecutar(() => acciones.crearUsuario(entrada), (u, d) => ({ ...d, usuarios: [...d.usuarios, u] })),
     cambiarActivoUsuario: (id: string, activo: boolean) =>
@@ -105,7 +135,7 @@ function crearAcciones(
 type Acciones = ReturnType<typeof crearAcciones>;
 
 interface Historico {
-  /** Pide al servidor la producción y los despachos anteriores a la carga inicial (una sola vez). */
+  /** Pide al servidor la producción, los despachos y las novedades anteriores a la carga inicial (una sola vez). */
   cargarHistorico: () => Promise<void>;
   cargandoHistorico: boolean;
 }
@@ -135,6 +165,7 @@ function unirConHistorico(actual: DatosApp, nuevo: DatosApp): DatosApp {
     cargadoDesde: actual.cargadoDesde,
     produccion: [...viejos(actual.produccion), ...nuevo.produccion],
     despachos: [...viejos(actual.despachos), ...nuevo.despachos],
+    novedades: [...viejos(actual.novedades), ...nuevo.novedades],
   };
 }
 
@@ -188,6 +219,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
         cargadoDesde: INICIO_HISTORICO,
         produccion: [...h.produccion, ...d.produccion],
         despachos: [...h.despachos, ...d.despachos],
+        novedades: [...h.novedades, ...d.novedades],
       }),
     );
     if (!ok) pedido.current = false; // se puede reintentar al volver a elegir el período
@@ -258,10 +290,10 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
   const registrarOGuardar = useCallback(
     async (p: NuevoRegistro): Promise<"enviado" | "pendiente" | "error"> => {
       const sinSenal = typeof navigator !== "undefined" && !navigator.onLine;
-      let resultado: Resultado<ProduccionTurno | Despacho> | null = null;
+      let resultado: Resultado<DatoRegistro> | null = null;
       if (!sinSenal) {
         try {
-          resultado = p.tipo === "produccion" ? await servidor.registrarProduccion(p.entrada) : await servidor.registrarDespacho(p.entrada);
+          resultado = await enviarRegistro(p);
         } catch {
           resultado = null; // se cayó la conexión durante el envío
         }
@@ -276,11 +308,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
         return "error";
       }
       const dato = resultado.dato;
-      setDatos((d) =>
-        p.tipo === "produccion"
-          ? { ...d, produccion: [...d.produccion, dato as ProduccionTurno] }
-          : { ...d, despachos: [...d.despachos, dato as Despacho] },
-      );
+      setDatos((d) => agregarRegistro(p.tipo, dato, d));
       return "enviado";
     },
     [actualizarPendientes, avisar, router],
@@ -295,10 +323,10 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
     let enviados = 0;
     try {
       for (const p of lista) {
-        let r: Resultado<ProduccionTurno | Despacho>;
+        let r: Resultado<DatoRegistro>;
         try {
           // Sin tiempo límite a propósito: si se cortara una petición que sí llegó, el reintento duplicaría el despacho.
-          r = p.tipo === "produccion" ? await servidor.registrarProduccion(p.entrada) : await servidor.registrarDespacho(p.entrada);
+          r = await enviarRegistro(p);
         } catch {
           break; // sigue sin conexión: se reintenta más tarde
         }
@@ -311,11 +339,7 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
         if (r.ok) {
           enviados++;
           const dato = r.dato;
-          setDatos((d) =>
-            p.tipo === "produccion"
-              ? { ...d, produccion: [...d.produccion, dato as ProduccionTurno] }
-              : { ...d, despachos: [...d.despachos, dato as Despacho] },
-          );
+          setDatos((d) => agregarRegistro(p.tipo, dato, d));
         } else {
           avisar(`No se pudo enviar un registro guardado (${describirPendiente(p)}): ${r.error}`);
         }

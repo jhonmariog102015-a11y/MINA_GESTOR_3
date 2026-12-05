@@ -6,23 +6,43 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/fields";
 import { useAviso } from "@/components/ui/toast";
 import { useDatos } from "@/lib/datos/store";
+import { ETIQUETA_ESTADO_MINA, ORDEN_ESTADOS_MINA } from "@/lib/calculos";
 import type { EntradaMina, EntradaTitulo } from "@/lib/entradas";
-import type { EstadoMina } from "@/lib/types";
+import { ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON } from "@/lib/regalias";
+import type { EstadoMina, TipoCarbon, Titulo } from "@/lib/types";
 
-export function NuevoTituloDialog({ onClose }: { onClose: () => void }) {
+/** Modalidades de título minero más comunes en Colombia. Se puede escribir otra. */
+const MODALIDADES = [
+  "Contrato de concesión (Ley 685 de 2001)",
+  "Contrato de concesión (Decreto 2655 de 1988)",
+  "Licencia de explotación",
+  "Licencia de exploración",
+  "Contrato en virtud de aporte",
+  "Reconocimiento de propiedad privada",
+  "Autorización temporal",
+  "Contrato especial de concesión (formalización)",
+];
+
+/** Crear un título nuevo o editar uno existente (si se pasa `titulo`). */
+export function TituloDialog({ onClose, titulo }: { onClose: () => void; titulo?: Titulo }) {
   const datos = useDatos();
   const avisar = useAviso();
   const [guardando, setGuardando] = useState(false);
-  const [form, setForm] = useState<EntradaTitulo>({ codigo: "", municipio: "", titular: datos.empresa.razonSocial, relacion: "TITULAR" });
+  const [form, setForm] = useState<EntradaTitulo>(
+    titulo
+      ? { codigo: titulo.codigo, modalidad: titulo.modalidad ?? "", municipio: titulo.municipio, titular: titulo.titular, relacion: titulo.relacion }
+      : { codigo: "", modalidad: "", municipio: "", titular: datos.empresa.razonSocial, relacion: "TITULAR" },
+  );
   const cambiar = (k: keyof EntradaTitulo) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
+  const valido = form.codigo.trim() && form.modalidad.trim() && form.municipio.trim() && form.titular.trim();
 
   async function guardar() {
     setGuardando(true);
-    const ok = await datos.crearTitulo(form);
+    const ok = titulo ? await datos.editarTitulo(titulo.id, form) : await datos.crearTitulo(form);
     setGuardando(false);
     if (ok) {
-      avisar(`Título ${form.codigo} creado.`);
+      avisar(titulo ? `Datos del título ${form.codigo.trim()} actualizados.` : `Título ${form.codigo.trim()} creado.`);
       onClose();
     }
   }
@@ -31,19 +51,31 @@ export function NuevoTituloDialog({ onClose }: { onClose: () => void }) {
     <Dialog
       abierto
       onClose={onClose}
-      titulo="Nuevo título minero"
-      descripcion="El título es el área; dentro se agregan sus minas."
+      titulo={titulo ? `Editar título ${titulo.codigo}` : "Nuevo título minero"}
+      descripcion={titulo ? undefined : "El título es el área; dentro se agregan sus minas."}
       pie={
         <>
           <Button variante="secundario" onClick={onClose}>Cancelar</Button>
-          <Button disabled={guardando || !form.codigo.trim() || !form.municipio.trim()} onClick={guardar}>
-            {guardando ? "Guardando…" : "Guardar título"}
+          <Button disabled={guardando || !valido} onClick={guardar}>
+            {guardando ? "Guardando…" : titulo ? "Guardar cambios" : "Guardar título"}
           </Button>
         </>
       }
     >
       <div className="grid gap-4">
-        <Field etiqueta="Código del título">{(id) => <Input id={id} value={form.codigo} onChange={cambiar("codigo")} placeholder="Ej. 1921T" />}</Field>
+        <Field etiqueta="Placa del título">{(id) => <Input id={id} value={form.codigo} onChange={cambiar("codigo")} placeholder="Ej. 1921T" />}</Field>
+        <Field etiqueta="Modalidad del título" ayuda="Elija de la lista o escríbala como aparece en el Catastro Minero.">
+          {(id) => (
+            <>
+              <Input id={id} list={`${id}-modalidades`} value={form.modalidad} onChange={cambiar("modalidad")} placeholder="Ej. Contrato de concesión (Ley 685 de 2001)" />
+              <datalist id={`${id}-modalidades`}>
+                {MODALIDADES.map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            </>
+          )}
+        </Field>
         <Field etiqueta="Municipio">{(id) => <Input id={id} value={form.municipio} onChange={cambiar("municipio")} placeholder="Ej. Sogamoso" />}</Field>
         <Field etiqueta="Titular del contrato">{(id) => <Input id={id} value={form.titular} onChange={cambiar("titular")} />}</Field>
         <Field etiqueta="Relación de la empresa con el título">
@@ -59,7 +91,7 @@ export function NuevoTituloDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-const MINA_VACIA: EntradaMina = { nombre: "", estado: "ACTIVA", capacidadCocheTon: 0, direccion: "", categoriaMetano: null };
+const MINA_VACIA: EntradaMina = { nombre: "", estado: "ACTIVA", capacidadCocheTon: 0, direccion: "", categoriaMetano: null, tipoCarbon: "TERMICO" };
 
 /** Crear una mina nueva o editar una existente (si se pasa `mina`). */
 export function MinaDialog({
@@ -78,7 +110,7 @@ export function MinaDialog({
   const [guardando, setGuardando] = useState(false);
   const [form, setForm] = useState<EntradaMina>(
     mina
-      ? { nombre: mina.nombre, estado: mina.estado, capacidadCocheTon: mina.capacidadCocheTon, direccion: mina.direccion, categoriaMetano: mina.categoriaMetano }
+      ? { nombre: mina.nombre, estado: mina.estado, capacidadCocheTon: mina.capacidadCocheTon, direccion: mina.direccion, categoriaMetano: mina.categoriaMetano, tipoCarbon: mina.tipoCarbon }
       : MINA_VACIA,
   );
 
@@ -112,13 +144,14 @@ export function MinaDialog({
             {(id) => <Input id={id} value={form.nombre} onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))} placeholder="Ej. La Vega" />}
           </Field>
         </div>
-        <Field etiqueta="Estado">
+        <Field etiqueta="Estado" ayuda={form.estado === "ACTIVA" ? undefined : "Sin producción en este estado."}>
           {(id) => (
             <Select id={id} value={form.estado} onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as EstadoMina }))}>
-              <option value="ACTIVA">Activa</option>
-              <option value="PROYECTO">Proyecto</option>
-              <option value="DEPOSITO">Depósito</option>
-              <option value="SUSPENDIDA">Suspendida</option>
+              {ORDEN_ESTADOS_MINA.map((e) => (
+                <option key={e} value={e}>
+                  {ETIQUETA_ESTADO_MINA[e]}
+                </option>
+              ))}
             </Select>
           )}
         </Field>
@@ -135,7 +168,18 @@ export function MinaDialog({
             />
           )}
         </Field>
-        <div className="sm:col-span-2">
+        <Field etiqueta="Tipo de carbón" ayuda="Define el precio base UPME con que se liquidan sus regalías.">
+          {(id) => (
+            <Select id={id} value={form.tipoCarbon} onChange={(e) => setForm((f) => ({ ...f, tipoCarbon: e.target.value as TipoCarbon }))}>
+              {ORDEN_TIPOS_CARBON.map((t) => (
+                <option key={t} value={t}>
+                  {ETIQUETA_TIPO_CARBON[t]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <div>
         <Field etiqueta="Dirección o vereda">
           {(id) => <Input id={id} value={form.direccion} onChange={(e) => setForm((f) => ({ ...f, direccion: e.target.value }))} />}
         </Field>

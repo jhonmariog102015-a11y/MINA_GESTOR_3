@@ -9,18 +9,18 @@ import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
-import { TASA_REGALIA_CARBON } from "@/lib/regalias";
+import { ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON, precioBaseDe } from "@/lib/regalias";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { trimestreDeMes, valorRegalia } from "@/lib/calculos";
+import { trimestreDeMes } from "@/lib/calculos";
 import { mesCorto } from "@/lib/fechas";
-import { fmtEntero, fmtMillones, fmtPesos } from "@/lib/formato";
+import { fmtEntero, fmtPesos } from "@/lib/formato";
 import { puedeConsultar, puedeEditarPrecioBase } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
 import { useParametro } from "@/lib/use-parametro";
+import type { TipoCarbon } from "@/lib/types";
 
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
-type Unidad = "toneladas" | "pesos";
 
 /** Consolidado por título: minas en filas, meses en columnas, como el Excel actual de regalías. */
 export function RegaliasView() {
@@ -30,25 +30,22 @@ export function RegaliasView() {
   const porDefecto = datos.titulos.find((t) => conRegalias(t.id))?.id ?? datos.titulos[0]?.id ?? "";
   const [tituloCrudo, setTituloId] = useParametro<string>("titulo", porDefecto);
   const tituloId = datos.titulos.some((t) => t.id === tituloCrudo) ? tituloCrudo : porDefecto;
-  const [unidad, setUnidad] = useState<Unidad>("toneladas");
   const titulo = datos.titulos.find((t) => t.id === tituloId);
   const minas = datos.minas.filter((m) => m.tituloId === tituloId && datos.regalias.some((r) => r.minaId === m.id));
 
-  const precioBase = (mes: number) =>
-    datos.preciosBase.find((p) => p.anio === ANIO && p.trimestre === trimestreDeMes(mes))?.precio ?? null;
   const toneladas = (minaId: string, mes: number) =>
     datos.regalias.find((r) => r.minaId === minaId && r.anio === ANIO && r.mes === mes)?.toneladasDeclaradas ?? 0;
-  const pesos = (t: number, mes: number) => valorRegalia(t, precioBase(mes), TASA_REGALIA_CARBON);
-  const celda = (minaId: string, mes: number) => (unidad === "toneladas" ? toneladas(minaId, mes) : pesos(toneladas(minaId, mes), mes));
-  // Los meses sin precio base (trimestre aún sin resolución de la UPME) no suman en pesos.
-  const suma = (valores: (number | null)[]) => valores.reduce<number>((s, v) => s + (v ?? 0), 0);
-  const fmt = (v: number | null) => (unidad === "toneladas" ? fmtEntero(v ?? 0) : v === null ? "—" : fmtMillones(v));
+  // Tipos de carbón de las minas del título, en el orden de la UPME.
+  const tipos = ORDEN_TIPOS_CARBON.filter((tipo) => minas.some((m) => m.tipoCarbon === tipo));
 
   const trimestres = ([1, 2, 3, 4] as const).map((t) => {
     const meses = MESES.filter((m) => trimestreDeMes(m) === t);
-    const ton = meses.reduce((s, m) => s + minas.reduce((x, mi) => x + toneladas(mi.id, m), 0), 0);
-    const precio = datos.preciosBase.find((p) => p.anio === ANIO && p.trimestre === t)?.precio ?? null;
-    return { t, ton, valor: valorRegalia(ton, precio, TASA_REGALIA_CARBON) };
+    const tonDe = (minasDelTipo: typeof minas) => meses.reduce((s, m) => s + minasDelTipo.reduce((x, mi) => x + toneladas(mi.id, m), 0), 0);
+    return {
+      t,
+      ton: tonDe(minas),
+      porTipo: tipos.map((tipo) => ({ tipo, ton: tonDe(minas.filter((m) => m.tipoCarbon === tipo)), precio: precioBaseDe(datos.preciosBase, ANIO, t, tipo) })),
+    };
   });
 
   if (!titulo) {
@@ -63,7 +60,7 @@ export function RegaliasView() {
     <Restringido permitido={puedeConsultar}>
       <PageHeader
         titulo="Regalías"
-        descripcion="Toneladas declaradas por mina y por mes, y su valor en pesos, consolidadas por título y por trimestre."
+        descripcion="Toneladas declaradas por mina y por mes, con su tipo de carbón y el precio base de liquidación de la UPME, consolidadas por título y por trimestre."
         acciones={<ExportButtons que={`las regalías del título ${titulo.codigo}`} />}
       />
 
@@ -78,25 +75,21 @@ export function RegaliasView() {
         <Select aria-label="Año" defaultValue={ANIO} className="sm:w-32">
           <option value={ANIO}>{ANIO}</option>
         </Select>
-        <Segmented
-          etiqueta="Unidad"
-          valor={unidad}
-          onChange={setUnidad}
-          opciones={[
-            { valor: "toneladas", etiqueta: "Toneladas" },
-            { valor: "pesos", etiqueta: "Pesos" },
-          ]}
-        />
       </Card>
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {trimestres.map(({ t, ton, valor }) => (
+        {trimestres.map(({ t, ton, porTipo }) => (
           <Card key={t} className="p-4">
             <p className="text-sm text-tinta-suave">Trimestre {t}</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{fmtEntero(ton)} t</p>
-            <p className="mt-0.5 text-sm text-tinta-suave tabular-nums">
-              {valor === null ? "Falta el precio base" : `Regalía: ${fmtPesos(valor)}`}
-            </p>
+            <ul className="mt-1 grid gap-0.5 text-xs text-tinta-suave tabular-nums">
+              {porTipo.map((x) => (
+                <li key={x.tipo}>
+                  {porTipo.length > 1 && `${fmtEntero(x.ton)} t · `}
+                  {ETIQUETA_TIPO_CARBON[x.tipo]}: {x.precio === null ? "precio base pendiente" : `base ${fmtPesos(x.precio)}/t`}
+                </li>
+              ))}
+            </ul>
           </Card>
         ))}
       </div>
@@ -105,16 +98,13 @@ export function RegaliasView() {
         <Card>
           <CardHeader
             titulo={`Título ${titulo.codigo} · ${ANIO}`}
-            descripcion={
-              unidad === "toneladas"
-                ? "Celdas en ámbar: mes pendiente por declarar"
-                : "Millones de pesos. Los meses sin precio base de la UPME no suman en el total."
-            }
+            descripcion="Toneladas declaradas. Celdas en ámbar: mes pendiente por declarar"
           />
           <TableWrap titulo={`Regalías del título ${titulo.codigo} en ${ANIO}`}>
             <thead>
               <tr>
                 <Th className="sticky left-0 z-20">Mina</Th>
+                <Th>Tipo de carbón</Th>
                 {MESES.map((m) => (
                   <Th key={m} num className="capitalize">
                     {mesCorto(m)}
@@ -125,21 +115,22 @@ export function RegaliasView() {
             </thead>
             <tbody>
               {minas.map((mina) => {
-                const fila = MESES.map((m) => celda(mina.id, m));
+                const fila = MESES.map((m) => toneladas(mina.id, m));
                 return (
                   <tr key={mina.id}>
                     <th scope="row" className="sticky left-0 border-b border-linea bg-panel px-3 py-2.5 text-left font-medium whitespace-nowrap">
                       {mina.nombre}
                     </th>
+                    <Td className="whitespace-nowrap text-tinta-suave">{ETIQUETA_TIPO_CARBON[mina.tipoCarbon]}</Td>
                     {MESES.map((m, i) => {
                       const r = datos.regalias.find((x) => x.minaId === mina.id && x.anio === ANIO && x.mes === m);
                       return (
                         <Td key={m} num className={cn(r?.estado === "PENDIENTE" && "bg-acopio-suave")}>
-                          {r ? fmt(fila[i]) : <span className="text-stone-300">—</span>}
+                          {r ? fmtEntero(fila[i]) : <span className="text-stone-300">—</span>}
                         </Td>
                       );
                     })}
-                    <Td num className="font-semibold">{fmt(suma(fila.filter((_, i) => toneladas(mina.id, i + 1) > 0)))}</Td>
+                    <Td num className="font-semibold">{fmtEntero(fila.reduce((s, v) => s + v, 0))}</Td>
                   </tr>
                 );
               })}
@@ -149,103 +140,115 @@ export function RegaliasView() {
                 <th scope="row" className="sticky left-0 bg-stone-50 px-3 py-2.5 text-left">
                   Total título
                 </th>
+                <Td />
                 {MESES.map((m) => {
                   const ton = minas.reduce((s, mi) => s + toneladas(mi.id, m), 0);
                   return (
                     <Td key={m} num>
-                      {ton ? fmt(unidad === "toneladas" ? ton : pesos(ton, m)) : "—"}
+                      {ton ? fmtEntero(ton) : "—"}
                     </Td>
                   );
                 })}
-                <Td num>
-                  {fmt(
-                    unidad === "toneladas"
-                      ? trimestres.reduce((s, t) => s + t.ton, 0)
-                      : suma(trimestres.filter((t) => t.ton > 0).map((t) => t.valor)),
-                  )}
-                </Td>
+                <Td num>{fmtEntero(trimestres.reduce((s, t) => s + t.ton, 0))}</Td>
               </tr>
             </tfoot>
           </TableWrap>
         </Card>
 
-        <PreciosBase anio={ANIO} />
+        <PreciosBase anio={ANIO} tipoInicial={tipos[0] ?? "TERMICO"} />
       </div>
     </Restringido>
   );
 }
 
-/** Precio base UPME por trimestre y tasa de regalía. El administrador puede ajustar el precio. */
-function PreciosBase({ anio: ANIO }: { anio: number }) {
+/** Precio base de liquidación de la UPME por trimestre y tipo de carbón. El administrador puede ajustarlo. */
+function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: TipoCarbon }) {
   const datos = useDatos();
   const { rol } = useSesion();
   const avisar = useAviso();
   const editor = puedeEditarPrecioBase(rol);
+  const [tipo, setTipo] = useState<TipoCarbon>(tipoInicial);
   const [editando, setEditando] = useState<{ t: 1 | 2 | 3 | 4; valor: number } | null>(null);
+  const filas = ([1, 2, 3, 4] as const).map(
+    (t) =>
+      datos.preciosBase.find((p) => p.anio === ANIO && p.trimestre === t && p.tipoCarbon === tipo) ?? {
+        anio: ANIO,
+        trimestre: t,
+        tipoCarbon: tipo,
+        precio: null,
+        fuente: "Sin cargar",
+        confirmado: false,
+      },
+  );
 
   return (
     <Card className="h-fit">
-      <CardHeader
-        titulo="Cómo se calcula"
-        descripcion={`Toneladas × precio base UPME × ${fmtEntero(TASA_REGALIA_CARBON * 100)} %`}
-      />
+      <CardHeader titulo="Precio base de liquidación" descripcion="UPME, carbón de consumo interno, en pesos por tonelada" />
+      <div className="border-b border-linea px-4 py-3 sm:px-5">
+        <Segmented
+          etiqueta="Tipo de carbón"
+          valor={tipo}
+          onChange={(v) => {
+            setTipo(v);
+            setEditando(null);
+          }}
+          opciones={ORDEN_TIPOS_CARBON.map((x) => ({ valor: x, etiqueta: x === "METALURGICO" ? "Metalúrgico" : ETIQUETA_TIPO_CARBON[x] }))}
+        />
+      </div>
       <ul className="divide-y divide-linea text-sm">
-        {datos.preciosBase
-          .filter((p) => p.anio === ANIO)
-          .map((p) => (
-            <li key={p.trimestre} className="grid gap-1 px-4 py-3 sm:px-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">Trimestre {p.trimestre}</span>
-                {editando?.t === p.trimestre ? (
-                  <span className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.01"
-                      aria-label={`Precio base del trimestre ${p.trimestre}`}
-                      value={editando.valor || ""}
-                      onChange={(e) => setEditando({ t: p.trimestre, valor: Number(e.target.value) })}
-                      className="h-8 w-32"
-                    />
-                    <Button
-                      tamano="sm"
-                      disabled={editando.valor <= 0}
-                      onClick={async () => {
-                        if (await datos.cambiarPrecioBase(ANIO, p.trimestre, editando.valor)) {
-                          setEditando(null);
-                          avisar(`Precio base del trimestre ${p.trimestre} actualizado.`);
-                        }
-                      }}
+        {filas.map((p) => (
+          <li key={p.trimestre} className="grid gap-1 px-4 py-3 sm:px-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium">Trimestre {p.trimestre}</span>
+              {editando?.t === p.trimestre ? (
+                <span className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    aria-label={`Precio base del trimestre ${p.trimestre}, carbón ${ETIQUETA_TIPO_CARBON[tipo].toLowerCase()}`}
+                    value={editando.valor || ""}
+                    onChange={(e) => setEditando({ t: p.trimestre, valor: Number(e.target.value) })}
+                    className="h-8 w-32"
+                  />
+                  <Button
+                    tamano="sm"
+                    disabled={editando.valor <= 0}
+                    onClick={async () => {
+                      if (await datos.cambiarPrecioBase(ANIO, p.trimestre, tipo, editando.valor)) {
+                        setEditando(null);
+                        avisar(`Precio base del trimestre ${p.trimestre} (${ETIQUETA_TIPO_CARBON[tipo].toLowerCase()}) actualizado.`);
+                      }
+                    }}
+                  >
+                    Guardar
+                  </Button>
+                </span>
+              ) : (
+                <span className="flex items-center gap-2 tabular-nums">
+                  {p.precio === null ? <Badge tono="acopio">Pendiente</Badge> : `${fmtPesos(p.precio)}/t`}
+                  {editor && (
+                    <button
+                      type="button"
+                      onClick={() => setEditando({ t: p.trimestre, valor: p.precio ?? 0 })}
+                      className="text-marca-fuerte hover:underline"
                     >
-                      Guardar
-                    </Button>
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-2 tabular-nums">
-                    {p.precio === null ? <Badge tono="acopio">Pendiente</Badge> : `${fmtPesos(p.precio)}/t`}
-                    {editor && (
-                      <button
-                        type="button"
-                        onClick={() => setEditando({ t: p.trimestre, valor: p.precio ?? 0 })}
-                        className="text-marca-fuerte hover:underline"
-                      >
-                        Ajustar
-                      </button>
-                    )}
-                  </span>
-                )}
-              </div>
-              <span className="text-xs text-tinta-suave">
-                {p.fuente}
-                {!p.confirmado && p.precio !== null && " · por confirmar"}
-              </span>
-            </li>
-          ))}
+                      Ajustar
+                    </button>
+                  )}
+                </span>
+              )}
+            </div>
+            <span className="text-xs text-tinta-suave">
+              {p.fuente}
+              {!p.confirmado && p.precio !== null && " · por confirmar"}
+            </span>
+          </li>
+        ))}
       </ul>
       <p className="border-t border-linea px-4 py-3 text-xs text-tinta-suave sm:px-5">
-        Tasa del {fmtEntero(TASA_REGALIA_CARBON * 100)} % para minas de menos de 3 millones de toneladas al año (Ley 756 de
-        2002, art. 16). Los precios son de carbón térmico de consumo interno; si el carbón es metalúrgico, ajústelos con la
-        resolución de la UPME.
+        La UPME fija cada trimestre un precio base por tipo de carbón (térmico, metalúrgico y antracita de consumo interno). Cada
+        mina se liquida con el precio de su tipo de carbón, que se elige en los datos de la mina.
       </p>
     </Card>
   );

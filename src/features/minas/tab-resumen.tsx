@@ -1,5 +1,6 @@
 "use client";
 
+import { ETIQUETA_TIPO_CARBON } from "@/lib/regalias";
 import { useState } from "react";
 import { Pencil, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -69,9 +70,10 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
             }
           />
           <dl className="divide-y divide-linea text-sm">
-            <Dato etiqueta="Título minero" valor={<span className="font-mono">{tituloCodigo}</span>} />
+            <Dato etiqueta="Placa del título" valor={<span className="font-mono">{tituloCodigo}</span>} />
             <Dato etiqueta="Nombre" valor={mina.nombre} />
             <Dato etiqueta="Capacidad del coche" valor={`${fmtUno(mina.capacidadCocheTon)} toneladas`} destacado />
+            <Dato etiqueta="Tipo de carbón" valor={ETIQUETA_TIPO_CARBON[mina.tipoCarbon]} />
             <Dato etiqueta="Precio por tonelada" valor={fmtPesos(mina.precioTonelada)} />
             <Dato etiqueta="Dirección" valor={mina.direccion} />
             <Dato etiqueta="Encargado" valor={mina.encargado} />
@@ -113,6 +115,7 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
             capacidadCocheTon: mina.capacidadCocheTon,
             direccion: mina.direccion,
             categoriaMetano: mina.categoriaMetano,
+            tipoCarbon: mina.tipoCarbon,
           }}
         />
       )}

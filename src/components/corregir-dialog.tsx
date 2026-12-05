@@ -12,6 +12,14 @@ export interface CampoCorreccion {
   paso?: number;
 }
 
+/** Campo de texto corregible (por ejemplo, la placa del despacho). */
+export interface CampoTextoCorreccion {
+  clave: string;
+  etiqueta: string;
+  valor: string;
+  mayusculas?: boolean;
+}
+
 /**
  * Diálogo para corregir un registro. Pide el motivo, que queda en el historial,
  * y al guardar el registro pasa a la revisión siguiente.
@@ -22,6 +30,7 @@ export function CorregirDialog({
   titulo,
   revisionActual,
   campos,
+  textos = [],
   onGuardar,
 }: {
   abierto: boolean;
@@ -29,14 +38,16 @@ export function CorregirDialog({
   titulo: string;
   revisionActual: number;
   campos: CampoCorreccion[];
-  onGuardar: (valores: Record<string, number>, motivo: string) => Promise<boolean>;
+  textos?: CampoTextoCorreccion[];
+  onGuardar: (valores: Record<string, number>, motivo: string, textos: Record<string, string>) => Promise<boolean>;
 }) {
   const [valores, setValores] = useState<Record<string, number>>(() =>
     Object.fromEntries(campos.map((c) => [c.clave, c.valor])),
   );
+  const [valoresTexto, setValoresTexto] = useState<Record<string, string>>(() => Object.fromEntries(textos.map((c) => [c.clave, c.valor])));
   const [motivo, setMotivo] = useState("");
   const [guardando, setGuardando] = useState(false);
-  const cambio = campos.some((c) => valores[c.clave] !== c.valor);
+  const cambio = campos.some((c) => valores[c.clave] !== c.valor) || textos.some((c) => valoresTexto[c.clave].trim() !== c.valor);
 
   return (
     <Dialog
@@ -53,7 +64,8 @@ export function CorregirDialog({
             disabled={!cambio || motivo.trim().length < 3 || guardando}
             onClick={async () => {
               setGuardando(true);
-              const ok = await onGuardar(valores, motivo.trim());
+              const limpios = Object.fromEntries(Object.entries(valoresTexto).map(([k, v]) => [k, v.trim()]));
+              const ok = await onGuardar(valores, motivo.trim(), limpios);
               setGuardando(false);
               if (ok) onClose();
             }}
@@ -76,6 +88,18 @@ export function CorregirDialog({
                   min={0}
                   value={valores[c.clave]}
                   onChange={(e) => setValores((v) => ({ ...v, [c.clave]: Number(e.target.value) }))}
+                />
+              )}
+            </Field>
+          ))}
+          {textos.map((c) => (
+            <Field key={c.clave} etiqueta={c.etiqueta}>
+              {(id) => (
+                <Input
+                  id={id}
+                  value={valoresTexto[c.clave]}
+                  className={c.mayusculas ? "uppercase" : undefined}
+                  onChange={(e) => setValoresTexto((v) => ({ ...v, [c.clave]: c.mayusculas ? e.target.value.toUpperCase() : e.target.value }))}
                 />
               )}
             </Field>

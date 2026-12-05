@@ -102,7 +102,8 @@ async function conPermiso<T>(
     if (e instanceof ErrorDeAccion) return { ok: false, error: e.message };
     if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? "Revise los datos del formulario." };
     if (codigoPrisma(e) === "P2025") {
-      return { ok: false, error: "Otra persona cambió este registro mientras usted lo editaba. Recargue la página." };
+      // Pasa si otra persona lo cambió mientras se editaba (revisión distinta) o si ya no existe.
+      return { ok: false, error: "El registro cambió o ya no existe. Recargue la página e intente de nuevo." };
     }
     console.error("[acción]", e);
     return { ok: false, error: "No se pudo guardar. Intente de nuevo." };
@@ -171,6 +172,8 @@ const texto = (etiqueta: string, max = 200) =>
 const motivo = z.string().trim().min(3, "Escriba el motivo de la corrección (mínimo 3 letras).").max(500);
 const entero = (etiqueta: string, max: number) =>
   z.number().int(`${etiqueta} debe ser un número entero.`).min(0, `${etiqueta} no puede ser negativo.`).max(max, `${etiqueta} es demasiado alto.`);
+const anioValido = z.number("El año no es válido.").int("El año no es válido.").min(2000, "El año no es válido.").max(2100, "El año no es válido.");
+const mesValido = z.number("El mes no es válido.").int("El mes no es válido.").min(1, "El mes no es válido.").max(12, "El mes no es válido.");
 const decimal = (etiqueta: string, max: number) =>
   z.number().min(0, `${etiqueta} no puede ser negativo.`).max(max, `${etiqueta} es demasiado alto.`);
 
@@ -283,7 +286,7 @@ export async function registrarProduccion(entrada: EntradaProduccion): Promise<R
             return creada;
           }),
         ),
-      `Ya hay un registro del turno ${d.turno} del ${fechaLarga(d.fecha)} en esta mina. Si tiene un error, pida que lo corrijan.`,
+      `Ya hay un registro del turno ${d.turno} del ${fechaLarga(d.fecha)} en esta mina. Si tiene un error, pídale al administrador que lo corrija.`,
     );
     const p = mapa.aProduccion(fila, await historialDe("PRODUCCION", fila.id));
     return repetido ? reenviado(p) : p;
@@ -420,15 +423,25 @@ export async function corregirProduccion(registroId: string, cambios: { cochesCa
   }, { accion: "Corrigió producción", detalle: async (p) => `${await nombreMina(p.minaId)}, turno ${p.turno} del ${p.fecha} (revisión ${p.revision}): ${p.historial.at(-1)?.descripcion ?? ""}` });
 }
 
-export async function corregirDespacho(registroId: string, cambios: { viajes: number; toneladas: number; cenizasPct: number }, motivoCrudo: string): Promise<Resultado<Despacho>> {
+export async function corregirDespacho(
+  registroId: string,
+  cambios: { viajes: number; toneladas: number; cenizasPct: number; placa?: string },
+  motivoCrudo: string,
+): Promise<Resultado<Despacho>> {
   return conPermiso(puedeCorregir, async (u) => {
     const c = z
-      .object({ viajes: entero("Los viajes", 200), toneladas: decimal("Las toneladas", 20_000), cenizasPct: decimal("Las cenizas", 100) })
+      .object({
+        viajes: entero("Los viajes", 200),
+        toneladas: decimal("Las toneladas", 20_000),
+        cenizasPct: decimal("Las cenizas", 100),
+        placa: z.string().trim().toUpperCase().max(60, "La placa es demasiado larga.").optional(),
+      })
+      .transform((x) => ({ ...x, placa: x.placa === undefined ? undefined : x.placa || null }))
       .parse(cambios);
     const m = motivo.parse(motivoCrudo);
     const actual = await db.despacho.findUnique({ where: { id: registroId } });
     if (!actual) throw new ErrorDeAccion("El despacho ya no existe.");
-    const detalle = describirCambios(actual, c, { viajes: "Viajes", toneladas: "Toneladas", cenizasPct: "Cenizas %" });
+    const detalle = describirCambios(actual, c, { viajes: "Viajes", toneladas: "Toneladas", cenizasPct: "Cenizas %", placa: "Placa" });
     if (!detalle) throw new ErrorDeAccion("No hay cambios para guardar.");
     const revision = actual.revision + 1;
     const [fila] = await db.$transaction([
@@ -521,8 +534,8 @@ export async function subirNomina(entrada: EntradaNomina): Promise<Resultado<Nom
     const d = z
       .object({
         minaId: id,
-        anio: z.number().int().min(2000).max(2100),
-        mes: z.number().int().min(1).max(12),
+        anio: anioValido,
+        mes: mesValido,
         archivo: texto("el nombre del archivo", 200),
         trabajadores: entero("El número de trabajadores", 10_000),
         totalPesos: entero("El total de la nómina", 2_000_000_000),
@@ -542,13 +555,17 @@ export async function subirNomina(entrada: EntradaNomina): Promise<Resultado<Nom
             }),
           ])
         )[0]
-      : await db.$transaction(async (tx) => {
-          const creada = await tx.nominaMes.create({ data: { ...d, cargadoPor: u.nombre, fechaCarga: hoy } });
-          await tx.cambioRegistro.create({
-            data: { entidad: "NOMINA", registroId: creada.id, revision: 1, fecha: hoy, usuario: u.nombre, descripcion: `Nómina cargada (${d.archivo})` },
-          });
-          return creada;
-        });
+      : await sinRepetidos(
+          () =>
+            db.$transaction(async (tx) => {
+              const creada = await tx.nominaMes.create({ data: { ...d, cargadoPor: u.nombre, fechaCarga: hoy } });
+              await tx.cambioRegistro.create({
+                data: { entidad: "NOMINA", registroId: creada.id, revision: 1, fecha: hoy, usuario: u.nombre, descripcion: `Nómina cargada (${d.archivo})` },
+              });
+              return creada;
+            }),
+          "Otra persona acaba de subir la nómina de este mes. Recargue la página para verla y vuelva a subirla si hace falta.",
+        );
     return mapa.aNomina(fila, await historialDe("NOMINA", fila.id));
   }, { accion: "Cargó nómina", detalle: async (n) => `${await nombreMina(n.minaId)}, ${n.mes}/${n.anio}: ${n.trabajadores} trabajadores, $ ${n.totalPesos} (${n.archivo})` });
 }
@@ -565,8 +582,8 @@ export async function agregarAjuste(entrada: EntradaAjuste): Promise<Resultado<A
     const d = z
       .object({
         minaId: id,
-        anio: z.number().int().min(2000).max(2100),
-        mes: z.number().int().min(1).max(12),
+        anio: anioValido,
+        mes: mesValido,
         concepto: texto("el concepto", 120),
         valor: z.number().int().min(-2_000_000_000).max(2_000_000_000).refine((v) => v !== 0, "El valor no puede ser cero."),
       })
@@ -595,8 +612,8 @@ export async function quitarAjuste(ajusteId: string): Promise<Resultado<string>>
 export async function cambiarPrecioBase(anio: number, trimestre: number, tipoCarbon: TipoCarbon, precio: number): Promise<Resultado<PrecioBaseRegalia>> {
   return conPermiso(puedeEditarPrecioBase, async (u) => {
     const p = decimal("El precio base", 100_000_000).positive("El precio debe ser mayor que cero.").parse(precio);
-    const t = z.number().int().min(1).max(4).parse(trimestre);
-    const a = z.number().int().min(2000).max(2100).parse(anio);
+    const t = z.number("El trimestre no es válido.").int().min(1, "El trimestre no es válido.").max(4, "El trimestre no es válido.").parse(trimestre);
+    const a = anioValido.parse(anio);
     const tipo = z.enum(TIPOS_CARBON).parse(tipoCarbon);
     const fuente = `Ajustado por ${u.nombre} el ${hoyEnColombia()}`;
     const fila = await db.precioBaseRegalia.upsert({
@@ -688,7 +705,8 @@ export async function editarTitulo(tituloId: string, entrada: EntradaTitulo): Pr
   return conPermiso(puedeEditar, async () => {
     const d = esquemaTitulo.parse(entrada);
     const fila = await sinRepetidos(
-      () => db.titulo.update({ where: { id: tituloId }, data: { ...d, nombre: `Título ${d.codigo}` } }),
+      // El nombre se pone al crear y no se toca al editar (los títulos de ejemplo traen su propio nombre).
+      () => db.titulo.update({ where: { id: tituloId }, data: d }),
       `Ya existe un título con la placa ${d.codigo}.`,
     );
     return mapa.aTitulo(fila);

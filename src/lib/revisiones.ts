@@ -31,7 +31,7 @@ export function describirCambios(
   etiquetas: Record<string, string>,
 ): string {
   return Object.keys(etiquetas)
-    .filter((k) => despues[k] !== undefined && String(antes[k]) !== String(despues[k]))
-    .map((k) => `${etiquetas[k]}: ${antes[k]} → ${despues[k]}`)
+    .filter((k) => despues[k] !== undefined && String(antes[k] ?? "") !== String(despues[k] ?? ""))
+    .map((k) => `${etiquetas[k]}: ${antes[k] ?? "—"} → ${despues[k] ?? "—"}`)
     .join(". ");
 }

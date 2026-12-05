@@ -13,7 +13,8 @@ import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { avanceDeMina, idsDeMinas, metaDelMes, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { diaSemana, fechaLarga, nombreMes, rangoDePeriodo } from "@/lib/fechas";
+import { diaSemana, fechaLarga, nombreMes, rangoDePeriodo, type Periodo } from "@/lib/fechas";
+import { Button } from "@/components/ui/button";
 import { fmtDos, fmtEntero, fmtPct, fmtTon } from "@/lib/formato";
 import { puedeConsultar, puedeVerFinanzas } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
@@ -65,7 +66,11 @@ export function TableroView() {
         />
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* Lo que pide acción va primero (antes iba debajo de las cifras y, en el celular, bajo el pliegue). */}
+      <RegistroPendiente minaIds={ids} />
+      <AlertasRequerimientos minaIds={ids} />
+
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           etiqueta="Carbón extraído"
           valor={fmtTon(m.produccion.tonCarbon)}
@@ -94,11 +99,12 @@ export function TableroView() {
         />
       </div>
 
+
       {metaMes && (
-        <Card className="mt-3 p-4">
+        <Card className="mt-5 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm text-tinta-suave">
-              <span className="mr-1.5 rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-tinta">Mes en curso</span>
+              <span className="mr-1.5 rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-tinta">Este mes</span>
               Meta de {nombreMes(Number(datos.hoy.slice(5, 7)))} · {metaMes.minasConMeta}{" "}
               {metaMes.minasConMeta === 1 ? "mina" : "minas"} con meta
             </p>
@@ -110,15 +116,11 @@ export function TableroView() {
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-stone-100" role="progressbar" aria-label="Avance de la meta del mes" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(metaMes.avance * 100))}>
             <div className="h-full rounded-full bg-marca" style={{ width: `${Math.min(100, metaMes.avance * 100)}%` }} />
           </div>
-          <p className="mt-1.5 text-xs text-tinta-suave">
-            Siempre muestra el mes en curso, sin importar el período elegido arriba. Las metas diarias y quincenales se suman
-            en su equivalente del mes.
+          <p className="mt-1.5 text-sm text-tinta-suave">
+            No depende del período elegido arriba. Las metas diarias y quincenales se suman en su equivalente del mes.
           </p>
         </Card>
       )}
-
-      <RegistroPendiente minaIds={ids} />
-      <AlertasRequerimientos minaIds={ids} />
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         <Card>
@@ -138,7 +140,7 @@ export function TableroView() {
             }
           />
           <div className="p-3 sm:p-4">
-            {m.serie.length ? <ProduccionDiariaChart datos={m.serie} unidad={unidad} /> : <SinDatos />}
+            {m.serie.length ? <ProduccionDiariaChart datos={m.serie} unidad={unidad} /> : <SinDatos periodo={periodo} onPeriodo={setPeriodo} />}
           </div>
         </Card>
         <Card>
@@ -238,8 +240,24 @@ export function TableroView() {
   );
 }
 
-function SinDatos() {
-  return <p className="py-16 text-center text-sm text-tinta-suave">No hay registros en este período.</p>;
+/** Período anterior al elegido, para ofrecerlo cuando el actual aún no tiene registros (comienzo de quincena o de mes). */
+const ANTERIOR: Partial<Record<Periodo, { valor: Periodo; texto: string }>> = {
+  quincena: { valor: "quincena-anterior", texto: "Ver la quincena anterior" },
+  mes: { valor: "mes-anterior", texto: "Ver el mes anterior" },
+};
+
+function SinDatos({ periodo, onPeriodo }: { periodo: Periodo; onPeriodo: (p: Periodo) => void }) {
+  const anterior = ANTERIOR[periodo];
+  return (
+    <div className="py-14 text-center text-sm text-tinta-suave">
+      <p>Aún no hay registros en este período.</p>
+      {anterior && (
+        <Button variante="secundario" className="mt-3" onClick={() => onPeriodo(anterior.valor)}>
+          {anterior.texto}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 /**

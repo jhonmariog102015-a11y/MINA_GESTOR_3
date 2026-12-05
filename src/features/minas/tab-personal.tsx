@@ -14,7 +14,7 @@ import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { ETIQUETA_ESTADO, ORDEN_ESTADOS, conteoPorEstado, nominaActiva, personalEfectivo } from "@/lib/calculos";
 import { fechaCorta } from "@/lib/fechas";
-import { puedeEditar } from "@/lib/permisos";
+import { puedeEditar, puedeVerObservacionesTrabajador } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
 import type { EstadoTrabajador, Mina, Trabajador } from "@/lib/types";
 
@@ -35,12 +35,14 @@ export function TabPersonal({ mina }: { mina: Mina }) {
   const [nuevo, setNuevo] = useState(false);
   const [anotando, setAnotando] = useState<Trabajador | null>(null);
   const editor = puedeEditar(rol);
+  // Las observaciones (pueden tener datos de salud) solo las ve la administración.
+  const verObs = puedeVerObservacionesTrabajador(rol);
 
   const conteo = conteoPorEstado(gente);
   const q = busqueda.trim().toLowerCase();
   const visibles = gente
     .filter((t) => filtro === "TODOS" || t.estado === filtro)
-    .filter((t) => !q || t.nombre.toLowerCase().includes(q) || t.cedula.includes(q) || t.observaciones?.toLowerCase().includes(q))
+    .filter((t) => !q || t.nombre.toLowerCase().includes(q) || t.cedula.includes(q) || (verObs && t.observaciones?.toLowerCase().includes(q)))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
   function cambiarEstado(id: string, estado: EstadoTrabajador) {
@@ -75,7 +77,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
       <Card>
         <CardHeader
           titulo="Trabajadores"
-          descripcion="Busque por nombre, cédula u observaciones"
+          descripcion={verObs ? "Busque por nombre, cédula u observaciones" : "Busque por nombre o cédula"}
           accion={
             <div className="flex flex-wrap gap-2">
               <ExportButtons que="la lista de personal" />
@@ -92,8 +94,8 @@ export function TabPersonal({ mina }: { mina: Mina }) {
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-tinta-suave" aria-hidden />
             <Input
               type="search"
-              aria-label="Buscar trabajador por nombre, cédula u observaciones"
-              placeholder="Nombre, cédula u observación"
+              aria-label={verObs ? "Buscar trabajador por nombre, cédula u observaciones" : "Buscar trabajador por nombre o cédula"}
+              placeholder={verObs ? "Nombre, cédula u observación" : "Nombre o cédula"}
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               className="pl-9"
@@ -107,8 +109,8 @@ export function TabPersonal({ mina }: { mina: Mina }) {
               <Th className="hidden sm:table-cell">Cédula</Th>
               <Th>Estado</Th>
               <Th className="hidden md:table-cell">Ingreso</Th>
-              <Th className="hidden lg:table-cell">Observaciones</Th>
-              {editor && <Th className="lg:hidden"><span className="sr-only">Observaciones</span></Th>}
+              {verObs && <Th className="hidden lg:table-cell">Observaciones</Th>}
+              {verObs && <Th className="lg:hidden"><span className="sr-only">Observaciones</span></Th>}
             </tr>
           </thead>
           <tbody>
@@ -119,7 +121,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
                   {/* En el celular la cédula va debajo del nombre para que el estado quepa completo. */}
                   <span className="block font-mono text-xs font-normal text-tinta-suave sm:hidden">C.C. {t.cedula}</span>
                   {/* En pantallas angostas la observación va debajo del nombre. */}
-                  {t.observaciones && (
+                  {verObs && t.observaciones && (
                     <span className="block max-w-64 text-xs font-normal whitespace-pre-line text-tinta-suave lg:hidden">{t.observaciones}</span>
                   )}
                 </th>
@@ -146,13 +148,15 @@ export function TabPersonal({ mina }: { mina: Mina }) {
                   )}
                 </Td>
                 <Td className="hidden text-tinta-suave md:table-cell">{fechaCorta(t.fechaIngreso)} {t.fechaIngreso.slice(0, 4)}</Td>
-                <Td className="hidden min-w-48 lg:table-cell">
-                  <span className="flex items-start justify-between gap-2">
-                    <span className={cn("whitespace-pre-line", !t.observaciones && "text-tinta-suave")}>{t.observaciones ?? "—"}</span>
-                    {editor && <BotonObservaciones trabajador={t} onClick={() => setAnotando(t)} />}
-                  </span>
-                </Td>
-                {editor && (
+                {verObs && (
+                  <Td className="hidden min-w-48 lg:table-cell">
+                    <span className="flex items-start justify-between gap-2">
+                      <span className={cn("whitespace-pre-line", !t.observaciones && "text-tinta-suave")}>{t.observaciones ?? "—"}</span>
+                      <BotonObservaciones trabajador={t} onClick={() => setAnotando(t)} />
+                    </span>
+                  </Td>
+                )}
+                {verObs && (
                   <Td className="w-0 lg:hidden">
                     <BotonObservaciones trabajador={t} onClick={() => setAnotando(t)} />
                   </Td>
@@ -161,7 +165,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
             ))}
             {visibles.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-10 text-center text-tinta-suave">
+                <td colSpan={verObs ? 6 : 4} className="px-3 py-10 text-center text-tinta-suave">
                   Nadie coincide con la búsqueda.
                 </td>
               </tr>

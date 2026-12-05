@@ -91,7 +91,7 @@ prisma/
 - **Nómina y margen:** el administrador y el superadministrador pueden subir la nómina y ajustar el margen (`puedeGestionarNomina` en `src/lib/permisos.ts`). Los demás roles, salvo los encargados, lo ven en solo lectura. La nómina se lee de un CSV (cédula; nombre; total); con un Excel, por ahora se escriben a mano el total y el número de trabajadores.
 - **Registro diario:** un turno por mina y día (no se puede registrar dos veces el mismo); fechas de hasta 60 días atrás y nunca futuras. Los encargados solo registran en su mina; el de acopio, solo despachos. Cada despacho lleva la **placa del carro**.
 - **Novedades de turno:** apartado propio del registro diario (pestaña "Novedades de turno"), ligado a la mina, con fecha, turno, tipo (seguridad, gases y ventilación, equipos, personal, terreno, otra) y descripción. Se consultan en la pestaña Novedades de cada mina. También se guardan sin señal.
-- **Personal:** cada trabajador puede tener observaciones (restricciones médicas, dotación, permisos…), que se editan desde la lista. Ya no se guarda un costo mensual por trabajador.
+- **Personal:** cada trabajador puede tener observaciones (restricciones médicas, dotación, permisos…), que se editan desde la lista. Como pueden tener datos de salud, solo las ven el administrador y el superadministrador, y su texto no se copia en el registro de actividad. Ya no se guarda un costo mensual por trabajador.
 
 ## Stack
 

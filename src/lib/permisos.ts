@@ -32,5 +32,10 @@ export const puedeEditarEmpresa = puedeEditar;
 export const puedeGestionarRequerimientos = puedeEditar;
 /** Registro de actividad: quién entró y quién cambió qué. */
 export const puedeVerActividad = puedeGestionarUsuarios;
-/** Ajustar el precio base UPME con que se calculan las regalías en pesos. */
+/** Ajustar el precio base UPME de liquidación de regalías. */
 export const puedeEditarPrecioBase = puedeEditar;
+/**
+ * Observaciones de los trabajadores: pueden traer datos de salud (restricciones médicas), sensibles según la
+ * Ley 1581 de 2012. Solo las ven y editan el administrador y el superadministrador (decisión del 5-dic-2026).
+ */
+export const puedeVerObservacionesTrabajador = puedeEditar;

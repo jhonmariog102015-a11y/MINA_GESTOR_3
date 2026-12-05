@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { db } from "./db";
 import * as mapa from "./mapeo";
 import { hoyEnColombia, inicioCargaInicial, sumarDias } from "@/lib/fechas";
-import { puedeConsultar, puedeGestionarUsuarios, puedeVerFinanzas } from "@/lib/permisos";
+import { puedeConsultar, puedeGestionarUsuarios, puedeVerFinanzas, puedeVerObservacionesTrabajador } from "@/lib/permisos";
 import type { DatosApp, Despacho, Empresa, NovedadTurno, ProduccionTurno, UsuarioSesion } from "@/lib/types";
 
 const EMPRESA_VACIA: Empresa = {
@@ -102,7 +102,10 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
   const nombreSoporte = new Map(soportes.map((s) => [s.regaliaId, s.nombre]));
   return {
     ...base,
-    trabajadores: trabajadores.map(mapa.aTrabajador),
+    // Las observaciones pueden tener datos de salud: no salen del servidor para quien no debe verlas.
+    trabajadores: trabajadores.map((t) =>
+      puedeVerObservacionesTrabajador(usuario.rol) ? mapa.aTrabajador(t) : { ...mapa.aTrabajador(t), observaciones: null },
+    ),
     produccion: produccion.map((p) => mapa.aProduccion(p, h)),
     despachos: despachos.map((d) => mapa.aDespacho(d, h)),
     novedades: novedades.map(mapa.aNovedad),

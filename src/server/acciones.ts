@@ -748,7 +748,8 @@ export async function editarObservacionesTrabajador(trabajadorId: string, observ
   return conPermiso(puedeEditar, async () => {
     const o = observacionesTrabajador.parse(observaciones);
     return mapa.aTrabajador(await db.trabajador.update({ where: { id: trabajadorId }, data: { observaciones: o || null } }));
-  }, { accion: "Cambió las observaciones de un trabajador", detalle: (t) => `${t.nombre}: ${t.observaciones ?? "(sin observaciones)"}` });
+    // El texto no se copia en la actividad: puede tener datos de salud y allí no se borraría nunca.
+  }, { accion: "Cambió las observaciones de un trabajador", detalle: (t) => `${t.nombre}${t.observaciones ? "" : " (las borró)"}` });
 }
 
 export async function cambiarEstadoTrabajador(trabajadorId: string, estado: EstadoTrabajador): Promise<Resultado<Trabajador>> {

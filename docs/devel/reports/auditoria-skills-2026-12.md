@@ -610,13 +610,20 @@ Los arreglos van en tres ramas apiladas, una por etapa. Se unen en orden: etapa 
 
 **Decisión de Jhon sobre Q13 (5 de diciembre):** las observaciones de los trabajadores solo las ven el administrador y el superadministrador. El texto ya no se copia en el registro de actividad.
 
+**Etapas 4 y 5 (5 de diciembre, por la tarde):**
+
+| Rama | Qué corrige |
+|---|---|
+| `claude/project-thread-vzp8aj-etapa-4` | Q6 (acciones divididas por área, con una prueba que exige `conPermiso` en cada una), Q8 (script `npm run db:respaldar-salarios`), Q9 y Q11 (MySQL como único motor: una migración inicial de MySQL reemplaza las de SQLite; el desarrollo también usa MySQL). |
+| `claude/project-thread-vzp8aj-etapa-5` | S5: CSP con nonce por petición en `src/proxy.ts`, sin `'unsafe-inline'` en `script-src`. Se apaga Cache Components y todas las páginas se arman en la petición. Probado con `next build` y `next start`: los 14 scripts del inicio llevan el nonce y la navegación y las acciones funcionan sin avisos de la CSP. |
+
 **Pendiente, con el motivo:**
 
-- **S5 (CSP con nonce):** Next 16 no admite nonce si está activo `cacheComponents` (prerenderizado parcial). Quitarlo cambia el rendimiento de toda la app. Hay que decidir si vale la pena.
+- **Etapa 4, sin probar contra MySQL:** el servidor MySQL de este PC estaba apagado. La migración inicial la genera Prisma desde el esquema (`migrate diff --from-empty`); falta correr `npm run db:migrate` en un MySQL de pruebas.
+- **Etapa 5, costo:** sin Cache Components no hay armazón estático y las precargas de enlaces piden la página completa. Conviene medirlo en Vercel antes de unirla.
+- **PR 1 (Vercel):** al unirlo, `scripts/vercel-build.mjs` debería usar `prisma migrate deploy` en vez de `prisma db push`, y el comentario de `src/server/adaptador.ts` sobre `file:` queda por actualizar.
 - **S7 (TLS hacia MySQL):** lo resuelve el PR 1 (`src/server/direccion-mysql.ts`).
 - **S9, S10, S11, S13:** endurecimientos bajos. No se tocaron.
 - **N2 y N3 (`effect` en Prisma):** a la espera de una versión de Prisma 7 que lo actualice.
-- **Q8 y Q9:** respaldar `salario` antes de migrar una base real, y decidir un solo historial de migraciones con MySQL. Son decisiones de despliegue.
-- **Q6:** dividir `acciones.ts` por área (hoy tiene unas 880 líneas).
 - **Q17:** nota de despliegue sobre los precios base de METALURGICO y ANTRACITA.
 - **Q26, Q29, Q28 (columna `Titulo.nombre`), D16 (agrupar pestañas de la mina), U3 (traer solo los cambios), U4 (logo fuera de la base), T9 (texto oculto "sin dato"), A13:** bajos o de diseño.

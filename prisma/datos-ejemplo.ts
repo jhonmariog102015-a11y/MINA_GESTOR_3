@@ -66,7 +66,8 @@ export const EMPRESA: Empresa = {
   domicilio: "Ubaté, Cundinamarca (dirección por confirmar)",
   representanteLegal: "Por confirmar",
   // Emblema recortado de la imagen de marca que entregó el cliente (public/marca/).
-  logoUrl: "/marca/carbotrans-emblema.png",
+  // Se muestra a 36-44 px: basta la versión de 192 px (24 KB en vez de 104 KB).
+  logoUrl: "/marca/carbotrans-emblema-192.png",
   portadaUrl: "/marca/carbotrans-portada-dorada.jpg",
 };
 

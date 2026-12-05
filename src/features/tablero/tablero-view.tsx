@@ -182,7 +182,7 @@ export function TableroView() {
                   <span>
                     Avance meta
                     <strong className={cn("block text-sm", avance ? (avance.atrasada ? "text-amber-700" : "text-emerald-700") : "text-tinta")}>
-                      {avance ? `${fmtEntero(avance.avance * 100)} %` : "—"}
+                      {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
                     </strong>
                   </span>
                 </span>
@@ -227,7 +227,7 @@ export function TableroView() {
                 </Td>
                 <Td num>{mm.rendimiento === null ? "—" : `${fmtDos(mm.rendimiento)} t`}</Td>
                 <Td num className={cn(avance && (avance.atrasada ? "text-amber-700" : "text-emerald-700"), "font-medium")}>
-                  {avance ? `${fmtEntero(avance.avance * 100)} %` : "—"}
+                  {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
                 </Td>
               </tr>
             ))}

@@ -127,6 +127,7 @@ export function RegaliasView() {
                       return (
                         <Td key={m} num className={cn(r?.estado === "PENDIENTE" && "bg-acopio-suave")}>
                           {r ? fmtEntero(fila[i]) : <span className="text-stone-300">—</span>}
+                          {r?.estado === "PENDIENTE" && <span className="block text-xs font-medium text-amber-800">pend.</span>}
                         </Td>
                       );
                     })}

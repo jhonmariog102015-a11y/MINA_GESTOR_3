@@ -56,6 +56,13 @@ a,
   touch-action: manipulation;
 }
 
+/* En el celular, el campo enfocado no debe quedar detrás de la barra inferior ni del botón Enviar fijo. */
+@media (max-width: 639px) {
+  html {
+    scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Tailwind 4 deja la flecha en los botones; en el PC la mano indica que se pueden tocar. */
 button:not(:disabled),
 [role="tab"],

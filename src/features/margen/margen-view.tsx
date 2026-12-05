@@ -134,7 +134,7 @@ export function MargenView() {
                   </Td>
                   <Td num>{fmtPct(margen.margenPct)}</Td>
                   <Td num className={cn(avance && (avance.atrasada ? "text-amber-700" : "text-emerald-700"))}>
-                    {avance ? `${fmtEntero(avance.avance * 100)} %` : "—"}
+                    {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
                   </Td>
                 </tr>
               ))}

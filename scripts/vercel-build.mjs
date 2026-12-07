@@ -67,8 +67,9 @@ if (!/^(mysql|mariadb):\/\//.test(url)) {
 }
 
 // VERCEL_ENV: production, preview o development. Sin la variable (una prueba en otro computador) se trata
-// como producción.
-const entorno = process.env.VERCEL_ENV ?? "production";
+// como producción. Las ramas claude/* no se publican (vercel.json → git.deploymentEnabled), y una vista
+// previa de otra rama compila sin tocar la base.
+const entorno = process.env.VERCEL_ENV || "production";
 
 correr("node", ["scripts/preparar-mysql.mjs"]);
 correr("npx", ["prisma", "generate"]);

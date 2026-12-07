@@ -116,7 +116,7 @@ Para que el cliente pruebe la página en internet sin pagar hosting: la aplicaci
 
 Lo que ya está en el repositorio:
 
-- `vercel.json`: Vercel compila con `node scripts/vercel-build.mjs`, en la región `iad1` (Washington), la misma de la base en AWS `us-east-1`. Solo se publica la rama `main` (producción): las ramas de prueba no se compilan, así nunca tocan la base.
+- `vercel.json`: Vercel compila con `node scripts/vercel-build.mjs`, en la región `iad1` (Washington), la misma de la base en AWS `us-east-1`. Las ramas `claude/…` no se publican, y una vista previa de cualquier otra rama compila sin tocar la base: solo la producción (`main`) la cambia.
 - `scripts/vercel-build.mjs`: cambia el esquema a MySQL en la copia de Vercel (el repositorio sigue en SQLite), compara la base con el esquema (`prisma migrate diff`) y ejecuta los cambios, carga los datos de ejemplo **una sola vez** (si la base está vacía) y compila. Las tablas, columnas e índices nuevos se aplican solos; si un cambio borra o transforma columnas o tablas, la compilación se detiene y la versión anterior sigue en línea.
 - `src/server/direccion-mysql.ts`: la conexión va cifrada (TLS) cuando la dirección trae `sslaccept=strict`, como la entrega TiDB.
 - Cuentas: los mismos correos de `USUARIOS-DE-PRUEBA.md`, todas con la clave de `DEMO_CLAVE`. Las contraseñas de ese archivo no funcionan en Vercel, porque el repositorio es público.

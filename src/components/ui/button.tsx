@@ -5,7 +5,7 @@ type Tamano = "sm" | "md" | "lg";
 
 const VARIANTES: Record<Variante, string> = {
   primario: "bg-marca font-semibold text-riel hover:bg-marca-hover",
-  secundario: "bg-panel text-tinta border border-linea hover:bg-stone-50",
+  secundario: "bg-panel text-tinta border border-borde-campo hover:bg-stone-50",
   fantasma: "text-tinta-suave hover:bg-stone-100 hover:text-tinta",
   peligro: "bg-rose-600 text-white hover:bg-rose-700",
 };
@@ -20,7 +20,7 @@ export function buttonClass(variante: Variante = "primario", tamano: Tamano = "m
   return cn(
     "inline-flex items-center justify-center rounded-lg font-medium transition-[background-color,transform] duration-150 [&_svg]:shrink-0",
     "active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-fuerte",
     VARIANTES[variante],
     TAMANOS[tamano],
     extra,

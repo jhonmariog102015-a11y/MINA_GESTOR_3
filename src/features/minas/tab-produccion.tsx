@@ -76,8 +76,9 @@ export function TabProduccion({ mina }: { mina: Mina }) {
                   <Th num>Carbón ({unidad === "toneladas" ? "t" : "coches"})</Th>
                   <Th num>Peña ({unidad === "toneladas" ? "t" : "coches"})</Th>
                   <Th num>Coche</Th>
-                  <Th>Rev.</Th>
+                  <Th>Revisión</Th>
                   <Th>Registrado por</Th>
+                  <Th className="hidden md:table-cell">Observaciones</Th>
                   {editor && <Th><span className="sr-only">Acciones</span></Th>}
                 </tr>
               </thead>
@@ -95,6 +96,7 @@ export function TabProduccion({ mina }: { mina: Mina }) {
                       <RevisionBadge registro={r} titulo={`${fechaCorta(r.fecha)}, turno ${r.turno}`} />
                     </Td>
                     <Td className="text-tinta-suave">{r.registradoPor}</Td>
+                    <Td className="hidden min-w-48 whitespace-pre-line text-tinta-suave md:table-cell">{r.observaciones ?? ""}</Td>
                     {editor && (
                       <Td>
                         <button

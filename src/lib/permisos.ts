@@ -7,6 +7,12 @@ export const ETIQUETA_ROL: Record<Rol, string> = {
   OPERADOR: "Encargado de registro",
 };
 
+/** Nombre del rol de una persona: el encargado se nombra como se dice en la mina (de mina o de acopio). */
+export function etiquetaRolDe(rol: Rol, minaId: string | null | undefined): string {
+  if (rol !== "OPERADOR") return ETIQUETA_ROL[rol];
+  return minaId ? "Encargado de mina" : "Encargado de acopio";
+}
+
 export const DESCRIPCION_ROL: Record<Rol, string> = {
   SUPERADMIN: "Ve y modifica todo, incluidos los usuarios.",
   ADMIN: "Administra títulos, minas, personal y regalías.",
@@ -32,5 +38,10 @@ export const puedeEditarEmpresa = puedeEditar;
 export const puedeGestionarRequerimientos = puedeEditar;
 /** Registro de actividad: quién entró y quién cambió qué. */
 export const puedeVerActividad = puedeGestionarUsuarios;
-/** Ajustar el precio base UPME con que se calculan las regalías en pesos. */
+/** Ajustar el precio base UPME de liquidación de regalías. */
 export const puedeEditarPrecioBase = puedeEditar;
+/**
+ * Observaciones de los trabajadores: pueden traer datos de salud (restricciones médicas), sensibles según la
+ * Ley 1581 de 2012. Solo las ven y editan el administrador y el superadministrador (decisión del 5-dic-2026).
+ */
+export const puedeVerObservacionesTrabajador = puedeEditar;

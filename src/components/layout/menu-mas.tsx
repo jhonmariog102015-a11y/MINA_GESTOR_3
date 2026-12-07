@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronRight, KeyRound, X } from "lucide-react";
+import { ChevronRight, Fingerprint, KeyRound, X } from "lucide-react";
 import { useSesion } from "@/lib/datos/sesion";
-import { ETIQUETA_ROL } from "@/lib/permisos";
+import { etiquetaRolDe } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
 import { esActiva, type ItemNav } from "./nav";
 
@@ -18,12 +18,14 @@ export function MenuMas({
   onClose,
   items,
   onCambiarClave,
+  onHuella,
   salir,
 }: {
   abierto: boolean;
   onClose: () => void;
   items: readonly ItemNav[];
   onCambiarClave: () => void;
+  onHuella: () => void;
   salir: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -50,7 +52,7 @@ export function MenuMas({
       <div className="flex items-start justify-between gap-4 border-b border-linea px-5 py-4">
         <div className="min-w-0">
           <p className="truncate font-semibold">{usuario.nombre}</p>
-          <p className="truncate text-sm text-tinta-suave">{ETIQUETA_ROL[rol]}</p>
+          <p className="truncate text-sm text-tinta-suave">{etiquetaRolDe(rol, usuario.minaId)}</p>
         </div>
         <button
           type="button"
@@ -83,6 +85,14 @@ export function MenuMas({
         })}
       </nav>
       <div className="border-t border-linea px-2 py-2">
+        <button
+          type="button"
+          onClick={onHuella}
+          className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-base text-tinta hover:bg-stone-50"
+        >
+          <Fingerprint className="size-5 text-tinta-suave" aria-hidden />
+          Entrar con huella
+        </button>
         <button
           type="button"
           onClick={onCambiarClave}

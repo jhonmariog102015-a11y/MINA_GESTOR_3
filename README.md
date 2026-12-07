@@ -67,6 +67,7 @@ prisma/
 
 - **Sesiones en base de datos:** la cookie (`httpOnly`, `sameSite=lax`, `secure` en producción) guarda un token aleatorio; la base solo guarda su hash SHA-256. Duran 14 días y se borran al salir o al desactivar al usuario.
 - **Contraseñas** con bcrypt. Tras 5 intentos fallidos, el correo queda bloqueado 10 minutos; tras 20 desde una misma IP, esa IP también. Los intentos se guardan en la base (tabla `IntentoIngreso`), así que el bloqueo sigue aunque se reinicie el servidor. El mensaje de error no revela si el correo existe ni si el usuario está desactivado.
+- **Entrar con huella** (llaves de acceso o *passkeys*, estándar WebAuthn, con `@simplewebauthn`): el celular o el computador crea un par de llaves para esta página y la huella, la cara o el PIN del aparato solo la desbloquean; la huella nunca sale del aparato y el servidor solo guarda la llave pública (tabla `LlaveAcceso`). Siempre exige la huella (no basta con tener el aparato). Cada reto se guarda en la base (tabla `RetoAcceso`), vence en 5 minutos y se borra al usarlo, así que una firma copiada no sirve dos veces. Los intentos fallidos cuentan en el mismo límite por IP que las contraseñas. La llave queda atada al dominio: al pasar de Vercel a Hostinger hay que volver a activarla. Si hay un proxy que cambia la dirección, se puede fijar con la variable `ORIGEN_PUBLICO` (por ejemplo `https://gestor.carbotrans.com`). Lógica en `src/server/llaves.ts`.
 - **Cabeceras de seguridad** (`next.config.ts`): política de contenido (CSP), prohibido mostrar la página dentro de otro sitio, HSTS en producción y sin la cabecera `x-powered-by`.
 - **Servidor de desarrollo solo en este PC:** `npm run dev` escucha en `localhost`. Para probar desde el celular en la misma red wifi, usar `npm run dev:red`.
 - **Cada acción del servidor** revisa la sesión y el permiso del rol, y valida los datos con zod. Lo que la interfaz oculta no es la protección: la protección está en el servidor.
@@ -91,7 +92,7 @@ prisma/
 - **Nómina y margen:** el administrador y el superadministrador pueden subir la nómina y ajustar el margen (`puedeGestionarNomina` en `src/lib/permisos.ts`). Los demás roles, salvo los encargados, lo ven en solo lectura. La nómina se lee de un CSV (cédula; nombre; total); con un Excel, por ahora se escriben a mano el total y el número de trabajadores.
 - **Registro diario:** un turno por mina y día (no se puede registrar dos veces el mismo); fechas de hasta 60 días atrás y nunca futuras. Los encargados solo registran en su mina; el de acopio, solo despachos. Cada despacho lleva la **placa del carro**.
 - **Novedades de turno:** apartado propio del registro diario (pestaña "Novedades de turno"), ligado a la mina, con fecha, turno, tipo (seguridad, gases y ventilación, equipos, personal, terreno, otra) y descripción. Se consultan en la pestaña Novedades de cada mina. También se guardan sin señal.
-- **Personal:** cada trabajador puede tener observaciones (restricciones médicas, dotación, permisos…), que se editan desde la lista. Ya no se guarda un costo mensual por trabajador.
+- **Personal:** cada trabajador puede tener observaciones (restricciones médicas, dotación, permisos…), que se editan desde la lista. Como pueden tener datos de salud, solo las ven el administrador y el superadministrador, y su texto no se copia en el registro de actividad. Ya no se guarda un costo mensual por trabajador.
 
 ## Stack
 
@@ -104,14 +105,35 @@ Probado el 30 de noviembre de 2026 con MySQL 9.5 en local: migraciones, datos de
 1. `node scripts/preparar-mysql.mjs` — cambia el motor del esquema a MySQL y da tipo `TEXT`/`MEDIUMTEXT` a los textos largos (logo, observaciones, descripciones). Sin esto MySQL los corta a 191 caracteres y falla al guardar.
 2. Borrar `prisma/migrations` (son de SQLite) y crear las de MySQL contra una base de pruebas: `npx prisma migrate dev --name inicial`, y después `npx prisma generate`.
 3. Nada que cambiar en el código: `src/server/adaptador.ts` usa SQLite o MySQL según empiece `DATABASE_URL` (`file:` o `mysql://`).
-4. En el hosting, poner `DATABASE_URL="mysql://USUARIO:CONTRASEÑA@HOST:3306/BASE"` y ejecutar `npx prisma migrate deploy`.
-5. Crear los usuarios reales (la semilla de ejemplo no corre en producción ni contra una base que no sea local).
+4. En el hosting, poner `DATABASE_URL="mysql://USUARIO:CONTRASEÑA@HOST:3306/BASE"` y ejecutar `npx prisma migrate deploy`. Si delante de la aplicación hay más de un proxy (por ejemplo, Cloudflare y el del hosting), poner `PROXIES_DE_CONFIANZA` con cuántos son: el límite de intentos de inicio de sesión lee la IP del cliente desde el final de `x-forwarded-for` (ver `src/server/ip-cliente.ts`).
+5. Crear los usuarios reales. La semilla de ejemplo no corre en producción ni contra una base que no sea local; tampoco sobre una base que ya tenga un usuario real (correo fuera de `@carbotrans.test`), y con un MySQL en `localhost` exige `SEMILLA_BASE=<nombre de la base>` (en PowerShell: `$env:SEMILLA_BASE="mina_gestor"; npm run db:seed`).
 
 Para probar MySQL en este PC sin tocar nada instalado: crear una base vacía en un MySQL local, poner su dirección `mysql://root@127.0.0.1:PUERTO/mina_gestor` en el `.env` de una copia del proyecto, seguir los pasos 1 y 2 y correr `npm run db:seed`.
 
+## Prueba gratis en Vercel (con TiDB Cloud)
+
+Para que el cliente pruebe la página en internet sin pagar hosting: la aplicación en **Vercel** (plan Hobby, gratis) y la base en **TiDB Cloud Starter** (gratis, compatible con MySQL, sin tarjeta de crédito). SQLite no sirve en Vercel porque los archivos se borran en cada arranque.
+
+Lo que ya está en el repositorio:
+
+- `vercel.json`: Vercel compila con `node scripts/vercel-build.mjs`, en la región `iad1` (Washington), la misma de la base en AWS `us-east-1`. Solo se publica la rama `main` (producción): las ramas de prueba no se compilan, así nunca tocan la base.
+- `scripts/vercel-build.mjs`: cambia el esquema a MySQL en la copia de Vercel (el repositorio sigue en SQLite), compara la base con el esquema (`prisma migrate diff`) y ejecuta los cambios, carga los datos de ejemplo **una sola vez** (si la base está vacía) y compila. Las tablas, columnas e índices nuevos se aplican solos; si un cambio borra o transforma columnas o tablas, la compilación se detiene y la versión anterior sigue en línea.
+- `src/server/direccion-mysql.ts`: la conexión va cifrada (TLS) cuando la dirección trae `sslaccept=strict`, como la entrega TiDB.
+- Cuentas: los mismos correos de `USUARIOS-DE-PRUEBA.md`, todas con la clave de `DEMO_CLAVE`. Las contraseñas de ese archivo no funcionan en Vercel, porque el repositorio es público.
+
+Variables en Vercel (Settings → Environment Variables, entorno *Production*):
+
+| Variable | Valor |
+| --- | --- |
+| `DATABASE_URL` | La dirección que da TiDB en **Connect → Connect With: Prisma**, terminada en `?sslaccept=strict` |
+| `DEMO_CLAVE` | Clave para todas las cuentas de prueba, de al menos 12 caracteres. Sin ella no se cargan datos de ejemplo |
+
+Límites de la prueba: los PDF de regalías pueden pesar hasta unos 4 MB (Vercel no recibe envíos de más de 4,5 MB); el plan gratis de TiDB trae 5 GiB y 50 millones de unidades de consulta al mes. Para la producción real se sigue el apartado de Hostinger (con migraciones).
+
 ## Funciones agregadas
 
-- **Contraseñas:** cada usuario cambia la suya con el ícono de la llave (arriba a la derecha); el administrador restablece la de otro desde Usuarios. Ambas cierran las sesiones abiertas del usuario.
+- **Contraseñas:** cada usuario cambia la suya con el ícono de la llave (arriba a la derecha); el administrador restablece la de otro desde Usuarios. Ambas cierran las sesiones abiertas del usuario; restablecer también quita sus huellas (por si perdió el celular).
+- **Entrar con huella:** con el ícono de la huella (arriba a la derecha, o en "Más" en el celular) cada usuario la activa en sus aparatos, ve en cuáles la tiene y la quita. En la pantalla de inicio, "Entrar con huella" entra sin escribir el correo. Funciona en celulares Android y iPhone, y en computadores con lector de huella, cara o PIN (Windows Hello, Mac); necesita HTTPS, salvo en `localhost`.
 - **Registro del encargado:** propone el turno que falta y muestra lo ya registrado ese día.
 - **Registro sin señal:** si no hay conexión al enviar, el registro se guarda en el celular (`src/lib/datos/pendientes.ts`) y se envía solo cuando vuelve la señal. Funciona si la página ya estaba abierta; abrir la página sin señal todavía no es posible.
 - **Tablero:** avisa qué minas no han registrado producción hoy y el último día hábil.

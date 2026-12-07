@@ -11,13 +11,13 @@ import type { Resultado } from "@/lib/resultado";
 const MINIMO = 10;
 
 /** Llama una acción y muestra su error, o el de conexión. Devuelve true si salió bien. */
-async function intentar(llamada: () => Promise<Resultado<true>>, avisar: (m: string) => void) {
+async function intentar(llamada: () => Promise<Resultado<true>>, avisar: (m: string, tipo?: "info" | "error") => void) {
   try {
     const r = await llamada();
-    if (!r.ok) avisar(r.error);
+    if (!r.ok) avisar(r.error, "error");
     return r.ok;
   } catch {
-    avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.");
+    avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.", "error");
     return false;
   }
 }
@@ -109,7 +109,7 @@ export function RestablecerContrasenaDialog({ usuario, onClose }: { usuario: { i
       abierto
       onClose={onClose}
       titulo={`Restablecer contraseña de ${usuario.nombre}`}
-      descripcion="Sus sesiones abiertas se cierran y tendrá que entrar con la contraseña nueva."
+      descripcion="Sus sesiones abiertas se cierran, sus huellas se quitan y tendrá que entrar con la contraseña nueva."
       pie={
         <>
           <Button variante="secundario" onClick={onClose}>Cancelar</Button>

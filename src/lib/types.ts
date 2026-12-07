@@ -3,11 +3,11 @@
 
 export type Rol = "SUPERADMIN" | "ADMIN" | "VISUALIZADOR" | "OPERADOR";
 
-/**
- * Activa: produce y despacha. Mantenimiento: sin producción por un tiempo; puede despachar lo que hay en patio.
- * Cierre: en proceso de cierre; sin producción, puede despachar lo que queda. Abandono: sin producción ni despachos.
- */
-export type EstadoMina = "ACTIVA" | "MANTENIMIENTO" | "CIERRE" | "ABANDONO";
+import type { EstadoMina } from "./estado-mina";
+import type { TipoNovedad } from "./tipo-novedad";
+
+// Los estados de mina y los tipos de novedad se definen con sus reglas en su propio módulo.
+export type { EstadoMina, TipoNovedad };
 
 /**
  * Clasificación de la mina según la concentración de gas metano (Decreto 1886 de 2015).
@@ -165,6 +165,8 @@ export interface ProduccionTurno extends Revisable {
   /** Capacidad del coche congelada el día del registro. */
   capacidadCocheTon: number;
   registradoPor: string;
+  /** Lo que anotó el encargado; en un turno sin producción, el motivo. */
+  observaciones: string | null;
 }
 
 export interface Despacho extends Revisable {
@@ -178,8 +180,6 @@ export interface Despacho extends Revisable {
   /** Placa del carro; null en despachos registrados antes de pedirla. */
   placa: string | null;
 }
-
-export type TipoNovedad = "SEGURIDAD" | "VENTILACION" | "EQUIPOS" | "PERSONAL" | "TERRENO" | "OTRA";
 
 /** Novedad de un turno en una mina. Se registra aparte de la producción. */
 export interface NovedadTurno {

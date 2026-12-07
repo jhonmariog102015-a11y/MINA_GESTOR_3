@@ -66,7 +66,8 @@ export const EMPRESA: Empresa = {
   domicilio: "Ubaté, Cundinamarca (dirección por confirmar)",
   representanteLegal: "Por confirmar",
   // Emblema recortado de la imagen de marca que entregó el cliente (public/marca/).
-  logoUrl: "/marca/carbotrans-emblema.png",
+  // Se muestra a 36-44 px: basta la versión de 192 px (24 KB en vez de 104 KB).
+  logoUrl: "/marca/carbotrans-emblema-192.png",
   portadaUrl: "/marca/carbotrans-portada-dorada.jpg",
 };
 
@@ -207,6 +208,7 @@ export const PRODUCCION: ProduccionTurno[] = MINAS.flatMap((mina) => {
         cochesPena: entero(Math.floor(carbon * 0.3), Math.ceil(carbon * 0.8)),
         capacidadCocheTon: mina.capacidadCocheTon,
         registradoPor: mina.encargado,
+        observaciones: null,
         ...revisionInicial(fecha, mina.encargado),
       };
       // Algunos registros fueron corregidos después por Ingeniería.
@@ -399,7 +401,7 @@ export const AJUSTES: AjusteMargen[] = MINAS.filter((m) => PERFIL[m.id].turnos >
   }),
 );
 
-// ── Requerimientos de la autoridad minera ─────────────────────────────
+// Requerimientos de la autoridad minera
 
 const ANM_ESTADO_171_2022 =
   "https://anm.gov.co/sites/default/files/atencion_minero/ESTADO%20171%20DE%2030%20DE%20SEPTIEMBRE%20DE%202022.pdf";
@@ -495,7 +497,7 @@ export const REQUERIMIENTOS: RequerimientoANM[] = [
   },
 ];
 
-// ── Regalías ──────────────────────────────────────────────────────────
+// Regalías
 
 /**
  * Precio base UPME de carbón térmico de consumo interno ($/t). Si el carbón de la mina es metalúrgico,

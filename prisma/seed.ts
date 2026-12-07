@@ -2,8 +2,10 @@
 //
 //   npm run db:seed                  → solo si la base está vacía
 //   npm run db:reiniciar            → borra todo lo de la base local y la vuelve a llenar
+//   tsx prisma/seed.ts --demo        → base de la PRUEBA en Vercel (scripts/vercel-build.mjs): solo si está
+//                                      vacía, y todas las cuentas de prueba con la clave de DEMO_CLAVE
 //
-// Nunca se ejecuta en producción.
+// Nunca se ejecuta en la producción real (Hostinger).
 
 import "dotenv/config";
 import bcrypt from "bcryptjs";
@@ -12,6 +14,7 @@ import { crearAdaptador } from "../src/server/adaptador";
 import * as ejemplo from "./datos-ejemplo";
 import type { Revisable } from "../src/lib/types";
 import { USUARIOS_DE_PRUEBA } from "./usuarios-de-prueba";
+import { exigirBaseDePrueba } from "../src/server/guardia-semilla";
 
 type Entidad = "PRODUCCION" | "DESPACHO" | "REGALIA" | "NOMINA";
 
@@ -26,28 +29,44 @@ function partir<T extends Revisable & { id: string }>(registros: T[], entidad: E
 }
 
 async function main() {
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("La semilla de datos de ejemplo no se ejecuta en producción.");
-  }
   const url = process.env.DATABASE_URL;
-  // Solo bases de este computador: la de SQLite o un MySQL local de pruebas. Nunca la del hosting.
-  const local = url?.startsWith("file:") || /^(mysql|mariadb):\/\/[^@/]*@?(localhost|127\.0\.0\.1)[:/]/.test(url ?? "");
-  if (!url || !local) {
-    throw new Error("La semilla solo llena una base local (SQLite, o MySQL en localhost para pruebas).");
-  }
   const reiniciar = process.argv.includes("--reiniciar");
+  // Prueba en Vercel: la base está en internet y el repositorio es público, así que las contraseñas de
+  // USUARIOS-DE-PRUEBA.md no sirven allí. Todas las cuentas de prueba usan la clave de DEMO_CLAVE, que solo
+  // está en las variables de Vercel.
+  const demo = process.argv.includes("--demo");
+  const claveDemo = process.env.DEMO_CLAVE ?? "";
+
+  if (demo) {
+    if (!url) throw new Error("Falta la variable DATABASE_URL.");
+    if (claveDemo.length < 12) throw new Error("DEMO_CLAVE debe tener al menos 12 caracteres.");
+    if (reiniciar) throw new Error("La base de la prueba no se borra desde aquí (no use --reiniciar con --demo).");
+  } else {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("La semilla de datos de ejemplo no se ejecuta en producción.");
+    }
+    // Solo bases de este computador: la de SQLite o un MySQL local de pruebas. Nunca la del hosting.
+    const local = url?.startsWith("file:") || /^(mysql|mariadb):\/\/[^@/]*@?(localhost|127\.0\.0\.1)[:/]/.test(url ?? "");
+    if (!url || !local) {
+      throw new Error("La semilla solo llena una base local (SQLite, o MySQL en localhost para pruebas).");
+    }
+  }
   const db = new PrismaClient({ adapter: crearAdaptador(url) });
 
   try {
+    // MySQL en localhost (como Hostinger) solo con SEMILLA_BASE, y nunca sobre una base con usuarios reales.
+    await exigirBaseDePrueba(db, url);
     if ((await db.usuario.count()) > 0) {
       if (!reiniciar) {
         console.log("La base ya tiene datos; no se cambió nada.");
-        console.log("Para borrarla y volver a llenarla: npm run db:reiniciar");
+        if (!demo) console.log("Para borrarla y volver a llenarla: npm run db:reiniciar");
         return;
       }
       console.log("Borrando los datos de la base local…");
       await db.$transaction([
         db.sesion.deleteMany(),
+        db.retoAcceso.deleteMany(),
+        db.llaveAcceso.deleteMany(),
         db.intentoIngreso.deleteMany(),
         db.actividad.deleteMany(),
         db.cambioRegistro.deleteMany(),
@@ -96,7 +115,7 @@ async function main() {
         data: {
           nombre: u.nombre,
           email: u.email,
-          passwordHash: await bcrypt.hash(u.password, 10),
+          passwordHash: await bcrypt.hash(demo ? claveDemo : u.password, 10),
           rol: u.rol,
           cargo: u.cargo,
           minaId: u.minaId ?? null,
@@ -108,7 +127,11 @@ async function main() {
       `Listo: ${ejemplo.TITULOS.length} títulos, ${ejemplo.MINAS.length} minas, ${produccion.filas.length} turnos, ` +
         `${despachos.filas.length} despachos, ${ejemplo.TRABAJADORES.length} trabajadores, ${USUARIOS_DE_PRUEBA.length} usuarios.`,
     );
-    console.log("Los correos y contraseñas de prueba están en USUARIOS-DE-PRUEBA.md");
+    console.log(
+      demo
+        ? "Los correos están en USUARIOS-DE-PRUEBA.md; la contraseña de todas las cuentas es la de DEMO_CLAVE."
+        : "Los correos y contraseñas de prueba están en USUARIOS-DE-PRUEBA.md",
+    );
   } finally {
     await db.$disconnect();
   }

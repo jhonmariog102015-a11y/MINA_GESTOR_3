@@ -144,7 +144,7 @@ Límites de la prueba: los PDF de regalías pueden pesar hasta unos 4 MB (Vercel
 - **Filtros en la dirección:** el período, el título, la mina, el mes y la pestaña de la mina quedan en la dirección (`?periodo=mes-anterior&pestana=produccion`): se conservan al recargar o volver atrás y se pueden compartir con un enlace.
 - **Celular:** los filtros se pliegan en una línea; el comparativo de minas se ve como tarjetas; "Más" en la barra inferior lleva a Empresa, Usuarios, Actividad, la contraseña y la salida. Los encargados no tienen barra inferior y el botón Enviar queda fijo abajo.
 - **Carga por período:** al entrar se cargan los últimos 6 meses de producción y despachos; el histórico anterior se pide al servidor solo al elegir "Todo el histórico".
-
+h
 ## Pendiente
 
 1. Leer nóminas en Excel (hoy se lee CSV; con un Excel se escriben a mano el total y el número de trabajadores).

@@ -134,7 +134,7 @@ export function RegaliasView() {
         <Card>
           <CardHeader
             titulo={`${tituloId === "todos" ? "Todos los títulos" : `Título ${titulos[0]?.codigo}`} · ${ANIO}`}
-            descripcion={`Toneladas declaradas${tipos.length === 1 ? `, carbón ${TIPO_CARBON_EN_FRASE[tipos[0]]}` : ""}. En ocre: mes cerrado sin declarar. Elija una mina para declarar en su pestaña de regalías.`}
+            descripcion={`Toneladas declaradas${tipos.length === 1 ? `, carbón ${TIPO_CARBON_EN_FRASE[tipos[0]]}` : ""}. En ocre y negrita: mes cerrado sin declarar. Elija una mina para declarar en su pestaña de regalías.`}
           />
           {minas.length === 0 ? (
             <p className="py-16 text-center text-sm text-tinta-suave">Este título todavía no tiene regalías registradas.</p>
@@ -147,6 +147,7 @@ export function RegaliasView() {
                 {MESES.map((m) => (
                   <Th key={m} num className="px-2 capitalize">
                     {mesCorto(m)}
+                    {enCurso(m) && <span className="block text-[11px] font-normal normal-case">en curso</span>}
                   </Th>
                 ))}
                 <Th num>Total</Th>
@@ -172,7 +173,7 @@ export function RegaliasView() {
                   const href = `/minas/${mina.id}?pestana=regalias`;
                   return (
                     <tr key={mina.id} className="group hover:bg-stone-50">
-                      <th scope="row" className={cn("sticky left-0 border-b border-linea bg-panel py-2.5 pr-3 text-left font-medium whitespace-nowrap group-hover:bg-stone-50", grupos.length > 1 ? "pl-6" : "pl-3")}>
+                      <th scope="row" className={cn("sticky left-0 border-b border-linea bg-panel py-2.5 pr-3 text-left font-medium whitespace-nowrap group-hover:bg-stone-50", grupos.length > 1 ? "pl-5" : "pl-3")}>
                         <Link href={href} className="text-marca-fuerte hover:underline">
                           <NombreMina nombre={mina.nombre} />
                         </Link>
@@ -182,10 +183,14 @@ export function RegaliasView() {
                         const r = datos.regalias.find((x) => x.minaId === mina.id && x.anio === ANIO && x.mes === m);
                         const pendiente = r?.estado === "PENDIENTE" && !enCurso(m) && !futuro(m);
                         return (
-                          <Td key={m} num className={cn("px-2", pendiente && "bg-aviso-suave text-aviso", r && enCurso(m) && "text-tinta-suave")}>
+                          <Td
+                            key={m}
+                            num
+                            title={pendiente ? `${mesCorto(m)}: pendiente por declarar` : undefined}
+                            className={cn("px-2", pendiente && "bg-aviso-suave font-semibold text-aviso", r && enCurso(m) && "text-tinta-suave")}
+                          >
                             {r ? fmtEntero(fila[i]) : <span className="text-tinta-suave">—</span>}
-                            {pendiente && <span className="block text-xs font-medium">pendiente</span>}
-                            {r && enCurso(m) && <span className="block text-xs">en curso</span>}
+                            {pendiente && <span className="sr-only"> (pendiente)</span>}
                           </Td>
                         );
                       })}

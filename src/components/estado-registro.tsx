@@ -12,8 +12,8 @@ export function EstadoRegistro({ falta, anterior, hoyCuenta, activa }: { falta?:
   return (
     <span
       className={cn(
-        "mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold",
-        tono === "rojo" ? "text-error" : tono === "ambar" ? "text-aviso" : tono === "neutro" ? "font-normal text-tinta-suave" : "text-bien",
+        "mt-0.5 flex items-center gap-1.5 text-[13px]",
+        tono === "rojo" ? "font-semibold text-error" : tono === "ambar" ? "font-semibold text-aviso" : tono === "neutro" ? "text-tinta-suave" : "font-semibold text-bien",
       )}
     >
       <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-error" : tono === "ambar" ? "bg-aviso-punto" : tono === "neutro" ? "bg-stone-400" : "bg-bien")} />

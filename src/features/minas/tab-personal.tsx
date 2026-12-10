@@ -21,8 +21,8 @@ import type { EstadoTrabajador, Mina, Trabajador } from "@/lib/types";
 
 const COLOR_ESTADO: Record<EstadoTrabajador, string> = {
   BAJO_TIERRA: "bg-carbon",
-  SUPERFICIE: "bg-marca",
-  INCAPACITADO: "bg-aviso-punto",
+  SUPERFICIE: "border-2 border-carbon bg-panel",
+  INCAPACITADO: "bg-error",
   REUBICADO: "bg-stone-500",
   RETIRADO: "bg-stone-300",
 };

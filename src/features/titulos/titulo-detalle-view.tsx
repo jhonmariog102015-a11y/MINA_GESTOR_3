@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, StatCard } from "@/components/ui/card";
+import { Card, CardHeader, StatCard } from "@/components/ui/card";
+import { ProduccionDiariaChart } from "@/components/charts";
 import { NombreMina } from "@/components/nombre-mina";
 import { PageHeader, Restringido, SoloSi } from "@/components/layout/page-header";
 import { NoEncontrado } from "@/components/layout/no-encontrado";
@@ -67,6 +68,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
 
       <h2 className="mt-6 mb-3 hidden text-base font-semibold lg:block">Minas del título</h2>
       <TablaTitulos rango={rango} tituloId={titulo.id} />
+      <ProduccionTitulo tituloId={titulo.id} />
       <div className="grid gap-4 sm:grid-cols-2 lg:hidden xl:grid-cols-3">
         {minas.map((mina) => {
           const m = metricas(datos, [mina.id], rango);
@@ -161,5 +163,23 @@ function ResumenTitulo({ tituloId }: { tituloId: string }) {
         }
       />
     </div>
+  );
+}
+
+/** En computador: la producción diaria del título en la quincena, debajo de sus minas. */
+function ProduccionTitulo({ tituloId }: { tituloId: string }) {
+  const datos = useDatos();
+  const m = metricas(datos, idsDeMinas(datos.minas, tituloId, "todas"), rangoDePeriodo("quincena", datos.hoy));
+  return (
+    <Card className="mt-5 hidden lg:block">
+      <CardHeader titulo="Producción diaria del título" descripcion="Carbón y peña de todas sus minas, en toneladas, quincena actual" />
+      <div className="p-4">
+        {m.serie.length ? (
+          <ProduccionDiariaChart datos={m.serie} unidad="toneladas" />
+        ) : (
+          <p className="py-12 text-center text-sm text-tinta-suave">Aún no hay producción registrada en esta quincena.</p>
+        )}
+      </div>
+    </Card>
   );
 }

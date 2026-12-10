@@ -12,6 +12,7 @@ import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { permite } from "@/lib/estado-mina";
+import { diaSemana } from "@/lib/fechas";
 import { puedeRegistrar } from "@/lib/permisos";
 import { useParametro } from "@/lib/use-parametro";
 import type { Mina } from "@/lib/types";
@@ -22,6 +23,13 @@ import { FormDespacho } from "./form-despacho";
 import { FormNovedad } from "./form-novedad";
 
 type Tipo = "produccion" | "despacho" | "novedad";
+/** Un registro de la ronda de la campana: la mina y el día que le falta. */
+type Paso = { mina: string; fecha: string | null };
+
+/** "mar 8", para nombrar el día en la ronda. */
+function diaCorto(fecha: string) {
+  return `${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][diaSemana(fecha)]} ${Number(fecha.slice(8, 10))}`;
+}
 const TIPOS_ACOPIO: readonly Tipo[] = ["despacho"];
 const TIPOS_MINA: readonly Tipo[] = ["produccion", "despacho", "novedad"];
 
@@ -38,23 +46,45 @@ export function RegistroView() {
   const tipos = esAcopio ? TIPOS_ACOPIO : TIPOS_MINA;
   // El tipo queda en la dirección (?tipo=novedad): la pestaña Novedades de la mina enlaza directo al formulario.
   const [tipo, setTipo] = useParametro<Tipo>("tipo", tipos[0], tipos);
-  const [enviado, setEnviado] = useState<{ texto: string; pendiente: boolean } | null>(null);
-  const alEnviar = (texto: string, pendiente: boolean) => setEnviado({ texto, pendiente });
+  const [enviado, setEnviado] = useState<{ texto: string; pendiente: boolean; motivo?: string } | null>(null);
+  const alEnviar = (texto: string, pendiente: boolean, motivo?: string) => setEnviado({ texto, pendiente, motivo });
   const nombreConTitulo = useNombreConTitulo();
   // ?mina=… : la pestaña Novedades de una mina abre el formulario con esa mina elegida.
   const params = useSearchParams();
   const minaPedida = params.get("mina");
-  // Desde la campana: ?fecha=… (el día sin registro), ?sin=1 (marcar sin producción) y ?cola=a,b,c (las minas del aviso, una tras otra).
+  // Desde la campana: ?fecha=… (el día sin registro), ?sin=1 (marcar sin producción), ?dos=1 y ?motivo=… (sin producción los dos días)
+  // y ?cola=mina@fecha,… (los registros del aviso, uno tras otro; una mina que debe dos días aparece dos veces).
   const fechaPedida = params.get("fecha");
   const sinPedido = params.get("sin") === "1";
-  const cola = (params.get("cola") ?? "").split(",").filter((id) => datos.minas.some((m) => m.id === id));
-  const enCola = tipo === "produccion" && cola.length > 1 && minaPedida !== null && cola.includes(minaPedida);
-  const posicion = enCola ? cola.indexOf(minaPedida) : -1;
+  const motivoPedido = params.get("motivo");
+  const losDos = params.get("dos") === "1";
+  const colaTexto = params.get("cola") ?? "";
+  const cola: Paso[] = colaTexto
+    .split(",")
+    .map((x) => {
+      const [mina, fecha] = x.split("@");
+      return { mina, fecha: fecha || null };
+    })
+    .filter((p) => datos.minas.some((m) => m.id === p.mina));
+  const enCola = tipo === "produccion" && cola.length > 1 && minaPedida !== null && cola.some((p) => p.mina === minaPedida);
+  const exacta = cola.findIndex((p) => p.mina === minaPedida && (p.fecha === null || p.fecha === fechaPedida));
+  const posicion = !enCola ? -1 : exacta >= 0 ? exacta : cola.findIndex((p) => p.mina === minaPedida);
   const siguiente = enCola ? cola[posicion + 1] : undefined;
+  const nombreDe = (p: Paso) => {
+    const nombre = datos.minas.find((m) => m.id === p.mina)?.nombre ?? "";
+    return p.fecha ? `${nombre}, ${p.fecha === datos.hoy ? "hoy" : diaCorto(p.fecha)}` : nombre;
+  };
   const router = useRouter();
-  const irA = (minaId: string) => {
+  const irA = (p: Paso, motivo?: string) => {
     setEnviado(null);
-    router.push(`/registro?${new URLSearchParams({ tipo: "produccion", mina: minaId, cola: cola.join(",") }).toString()}`);
+    const q = new URLSearchParams({ tipo: "produccion", mina: p.mina, cola: colaTexto });
+    if (p.fecha) q.set("fecha", p.fecha);
+    // El otro día de la misma mina, sin producción: se propone el mismo motivo (se puede cambiar).
+    if (losDos && motivo && p.mina === minaPedida) {
+      q.set("sin", "1");
+      q.set("motivo", motivo);
+    }
+    router.push(`/registro?${q.toString()}`);
   };
 
   // Qué minas admite cada formulario lo decide el estado de la mina (src/lib/estado-mina.ts).
@@ -80,7 +110,7 @@ export function RegistroView() {
           }
         />
         {enCola && (
-          <ColaAviso posicion={posicion} total={cola.length} siguiente={siguiente ? datos.minas.find((m) => m.id === siguiente)?.nombre : undefined} onSaltar={siguiente ? () => irA(siguiente) : undefined} />
+          <ColaAviso posicion={posicion} total={cola.length} siguiente={siguiente ? nombreDe(siguiente) : undefined} onSaltar={siguiente ? () => irA(siguiente) : undefined} />
         )}
         {!enCola && tipos.length > 1 && (
           <Tabs
@@ -116,8 +146,8 @@ export function RegistroView() {
                     : "Ya aparece en el tablero y en la página de la mina."}
               </p>
               {enCola && siguiente ? (
-                <Button className="mt-5" onClick={() => irA(siguiente)}>
-                  Seguir con {datos.minas.find((m) => m.id === siguiente)?.nombre}
+                <Button className="mt-5" onClick={() => irA(siguiente, enviado.motivo)}>
+                  Seguir con {nombreDe(siguiente)}
                 </Button>
               ) : enCola ? (
                 <Link href="/tablero" className="mt-5 inline-flex h-11 items-center rounded-lg bg-marca px-4 font-semibold text-riel hover:bg-marca-hover">
@@ -132,11 +162,12 @@ export function RegistroView() {
           ) : tipo === "produccion" ? (
             minasProduccion.length ? (
               <FormProduccion
-                key={`${minaPedida}-${fechaPedida}-${sinPedido}`}
+                key={`${minaPedida}-${fechaPedida}-${sinPedido}-${motivoPedido}`}
                 minas={minasProduccion}
                 inicial={minaPedida}
                 fechaInicial={fechaPedida}
                 sinProduccionInicial={sinPedido}
+                motivoInicial={motivoPedido}
                 compacto={enCola}
                 onEnviado={alEnviar}
               />
@@ -176,7 +207,7 @@ function ColaAviso({ posicion, total, siguiente, onSaltar }: { posicion: number;
       <div className="flex items-center gap-3">
         <p className="flex-1 text-sm">
           <span className="font-semibold text-marca-claro">
-            Mina {posicion + 1} de {total}
+            Registro {posicion + 1} de {total}
           </span>{" "}
           del aviso{siguiente && <span className="text-stone-300"> · sigue {siguiente}</span>}
         </p>

@@ -37,11 +37,14 @@ export function FormProduccion({
   inicial,
   fechaInicial,
   sinProduccionInicial = false,
+  motivoInicial = null,
   compacto = false,
   onEnviado,
 }: PropsFormulario & {
   fechaInicial?: string | null;
   sinProduccionInicial?: boolean;
+  /** El motivo que ya se eligió para el otro día de la misma mina (ronda de la campana). */
+  motivoInicial?: string | null;
   /** En la cola de la campana: mina y fecha ya vienen dadas, van en una línea con "Cambiar" para que los coches queden a la vista. */
   compacto?: boolean;
 }) {
@@ -66,7 +69,7 @@ export function FormProduccion({
   const [observaciones, setObservaciones] = useState("");
   // Turno sin producción (paro, falla, inundación…): cuenta como registrado, con el motivo obligatorio.
   const [sinProduccion, setSinProduccion] = useState(sinProduccionInicial);
-  const [motivo, setMotivo] = useState<Motivo | "">("");
+  const [motivo, setMotivo] = useState<Motivo | "">(() => MOTIVOS.find((m) => m === motivoInicial) ?? "");
   const [cambiandoLugar, setCambiandoLugar] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const mina = minas.find((m) => m.id === minaId) ?? minas[0];
@@ -83,7 +86,7 @@ export function FormProduccion({
     .filter((p) => p.minaId === mina.id)
     .reduce<TurnoHecho | null>((u, p) => (!u || p.fecha > u.fecha || (p.fecha === u.fecha && p.turno > u.turno) ? p : u), null);
   const ayudaUltimo = (coches: (p: TurnoHecho) => number) =>
-    ultimo ? `Último turno: ${coches(ultimo)} coches · ${fmtUno(ultimo.capacidadCocheTon)} t por coche` : undefined;
+    ultimo ? `Último turno: ${coches(ultimo)} coches · ${fmtUno(ultimo.capacidadCocheTon)} t c/u` : undefined;
 
   // Al cambiar de mina o de fecha se vuelve a proponer el turno que falta.
   const setMinaId = (id: string) => {
@@ -121,6 +124,7 @@ export function FormProduccion({
                 ? `${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: sin producción (${motivo === "Otro" ? detalle : motivo}).`
                 : `${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: ${carbon} coches de carbón (${fmtUno(toneladas(carbon, mina.capacidadCocheTon))} t) y ${pena} de peña.`,
               resultado === "pendiente",
+              sinProduccion ? motivo : undefined,
             );
           }
         }}

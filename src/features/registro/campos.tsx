@@ -21,7 +21,8 @@ export function Falta({ items }: { items: (string | false)[] }) {
 /** La mina con que arranca un formulario: la pedida en la dirección, si está en la lista, o la primera. */
 export const minaInicial = (minas: Mina[], pedida: string | null) => minas.find((m) => m.id === pedida) ?? minas[0];
 
-export type PropsFormulario = { minas: Mina[]; inicial: string | null; onEnviado: (msg: string, pendiente: boolean) => void };
+/** `motivo`: el de un turno sin producción, para proponerlo en el día siguiente de la misma mina en la ronda de la campana. */
+export type PropsFormulario = { minas: Mina[]; inicial: string | null; onEnviado: (msg: string, pendiente: boolean, motivo?: string) => void };
 
 export function SinMinas({ texto }: { texto: string }) {
   return <Card className="p-8 text-center text-sm text-tinta-suave">{texto}</Card>;

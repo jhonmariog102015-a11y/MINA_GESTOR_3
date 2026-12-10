@@ -23,6 +23,8 @@ const may = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const Mes = (m: number) => may(nombreMes(m));
 /** Toneladas con los decimales con que se calcula (para que la multiplicación cuadre a la vista). */
 const tExactas = (t: number) => t.toLocaleString("es-CO", { maximumFractionDigits: 3 });
+/** Pesos con centavos, solo donde se muestra la multiplicación. */
+const pesosExactos = (v: number) => v.toLocaleString("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 2 });
 
 type Estado = "declarado" | "listo" | "sinPdf" | "enCurso";
 
@@ -103,6 +105,7 @@ export function RegaliasCelular({
 
   const entrada = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState<Regalia | null>(null);
+  const [archivoSubiendo, setArchivoSubiendo] = useState("");
   const [pdfPara, setPdfPara] = useState<Regalia | null>(null);
   // Error del archivo elegido, junto al botón (no en un aviso que se va): qué pasó y cómo seguir.
   const [errorPdf, setErrorPdf] = useState<string | null>(null);
@@ -115,15 +118,16 @@ export function RegaliasCelular({
     };
     if (!esPdf) {
       limpiar();
-      return setErrorPdf(`«${archivo.name}» no es un PDF. Suba el soporte de ${nombreMes(r.mes)} en PDF, de hasta ${MAX_PDF_MB} MB.`);
+      return setErrorPdf(`«${archivo.name}» no es un PDF. Suba el soporte de ${nombreMes(r.mes)} en PDF, de hasta ${MAX_PDF_MB}\u00a0MB.`);
     }
     if (archivo.size > MAX_PDF_MB * 1024 * 1024) {
       limpiar();
-      return setErrorPdf(`«${archivo.name}» pesa ${(archivo.size / 1024 / 1024).toLocaleString("es-CO", { maximumFractionDigits: 1 })} MB y el máximo es ${MAX_PDF_MB} MB. Guárdelo más liviano o escanee en menor calidad.`);
+      return setErrorPdf(`«${archivo.name}» pesa ${(archivo.size / 1024 / 1024).toLocaleString("es-CO", { maximumFractionDigits: 1 })} MB y el máximo es ${MAX_PDF_MB}\u00a0MB. Guárdelo más liviano o escanee en menor calidad.`);
     }
     const f = new FormData();
     f.set("archivo", archivo);
     setSubiendo(r);
+    setArchivoSubiendo(archivo.name);
     const ok = await datos.subirSoporteRegalia(r.id, f, true);
     setSubiendo(null);
     if (entrada.current) entrada.current.value = "";
@@ -162,7 +166,8 @@ export function RegaliasCelular({
           </p>
         </div>
         {anios.length <= 1 ? (
-          <span className="rounded border border-linea bg-panel px-3 py-2.5 font-bold tabular-nums">{anio}</span>
+          // Un solo año: es un dato, no un control (en el computador va como texto, sin caja).
+          <span className="rounded border border-linea bg-panel px-3 py-2.5 font-bold tabular-nums lg:self-start lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:font-display lg:text-[22px] lg:leading-7">{anio}</span>
         ) : (
           <div role="group" aria-label="Año" className="flex items-center rounded border border-linea bg-panel">
             <button
@@ -295,12 +300,14 @@ export function RegaliasCelular({
               <p id="regalias-falta" className={cn("mb-2.5 flex gap-2 text-sm leading-5 text-amber-800 lg:mb-0 lg:flex-1 lg:text-[15px]", errorPdf && "lg:hidden")}>
                 <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />
                 <span>
-                  {arrastrando
+                  {subiendo
+                    ? `Subiendo ${archivoSubiendo} para ${nombreMes(subiendo.mes)}…`
+                    : arrastrando
                     ? `Suelte el PDF de ${nombreMes(sinPdf[0].mes)} aquí.`
                     : listos.length > 0
                       ? `${may(listaMeses(listos.map((r) => r.mes)))} ${listos.length === 1 ? "tiene" : "tienen"} su PDF. A ${listaMeses(sinPdf.map((r) => r.mes))} le falta el PDF.`
                       : `Para declarar ${listaMeses(sinPdf.map((r) => r.mes))} falta subir el soporte en PDF.`}
-                  {!arrastrando && <span className="hidden text-[13px] text-tinta-suave lg:block">Puede arrastrar el archivo hasta esta franja.</span>}
+                  {!arrastrando && !subiendo && <span className="hidden text-[13px] text-tinta-suave lg:block">Puede arrastrar el archivo hasta esta franja.</span>}
                 </span>
               </p>
             )}
@@ -777,7 +784,7 @@ function ConfirmarDeclaracion({
               const p = precio(Math.ceil(uno.mes / 3));
               return p === null
                 ? fila("Valor en pesos", "se calcula después", `espera el precio base del ${ORDINAL[Math.ceil(uno.mes / 3) - 1]} trim.`)
-                : fila("Base de liquidación", fmtPesos(uno.toneladasDeclaradas * p), `${tExactas(uno.toneladasDeclaradas)} t × ${fmtPesos(p)}`);
+                : fila("Base de liquidación", fmtPesos(uno.toneladasDeclaradas * p), `${tExactas(uno.toneladasDeclaradas)} t × ${pesosExactos(p)}`);
             })()}
           </>
         ) : (
@@ -868,7 +875,7 @@ function Ayuda({ filas, precio, tituloCodigo }: { filas: Regalia[]; precio: (t: 
             </div>
             <div className="flex justify-between border-b border-stone-100 py-1.5">
               <dt>× precio base {ORDINAL[Math.ceil(ejemplo.mes / 3) - 1]} trim.</dt>
-              <dd>{fmtPesos(p)}</dd>
+              <dd>{pesosExactos(p)}</dd>
             </div>
             <div className="flex justify-between border-b border-stone-100 py-1.5 font-semibold">
               <dt>= base de liquidación</dt>
@@ -884,7 +891,7 @@ function Ayuda({ filas, precio, tituloCodigo }: { filas: Regalia[]; precio: (t: 
       <p className="mt-2 text-[13px] text-tinta-suave">Se declara mes a mes; el pago se liquida por trimestre, con el precio base de ese trimestre.</p>
       <p className="mt-3.5 mb-1 font-semibold">Qué significa cada estado</p>
       <p>
-        <strong className="text-emerald-800">Declarado</strong>: enviado con su PDF. <strong className="text-amber-800">Por declarar</strong>: el mes
+        <strong className="text-emerald-800">Declarado</strong>: ya se envió; si el PDF se subió aquí, queda en Soporte (los meses de antes pueden no tenerlo). <strong className="text-amber-800">Por declarar</strong>: el mes
         terminó y falta declararlo. <strong className="text-tinta-suave">En curso</strong>: el mes no ha terminado.
       </p>
       <p className="mt-2.5">

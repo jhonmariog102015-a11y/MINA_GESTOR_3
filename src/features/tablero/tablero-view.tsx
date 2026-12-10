@@ -246,7 +246,8 @@ export function TableroView() {
  * "Sin registro aún" (gris, antes del cierre: los turnos siguen abiertos) o "Al día" (verde).
  */
 function EstadoRegistro({ falta, anterior, hoyCuenta, activa }: { falta?: Falta; anterior: string; hoyCuenta: boolean; activa: boolean }) {
-  if (!activa) return null;
+  // Mantenimiento, cierre o abandono: no se espera registro, y se dice (una línea vacía no deja saber si está al día).
+  if (!activa) return <span className="mt-0.5 block text-[13px] text-tinta-suave">No lleva registro diario</span>;
   const tono = falta ? (falta.anterior ? "rojo" : hoyCuenta ? "ambar" : "neutro") : "ok";
   return (
     <span

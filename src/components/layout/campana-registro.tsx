@@ -54,10 +54,12 @@ export function textoFalta(f: Falta, anterior: string, hoyCuenta: boolean) {
 }
 
 /** Dirección del registro de producción para una mina, en una fecha, dentro de la cola del aviso. */
-function hrefRegistro(minaId: string, fecha: string, cola: string[], sinProduccion = false) {
+function hrefRegistro(minaId: string, fecha: string, cola: string[], sinProduccion = false, losDos = false) {
   const q = new URLSearchParams({ tipo: "produccion", mina: minaId, fecha });
   if (cola.length > 1) q.set("cola", cola.join(","));
   if (sinProduccion) q.set("sin", "1");
+  // Sin producción los dos días: al terminar el primero, el segundo abre con el mismo motivo.
+  if (losDos) q.set("dos", "1");
   return `/registro?${q.toString()}`;
 }
 
@@ -134,6 +136,26 @@ function HojaAvisos({
   const [todas, setTodas] = useState(false);
   const [porQue, setPorQue] = useState(false);
   const { actualizadoEn } = useDatos();
+  // Cuántas minas quedan bajo el borde de la lista: se avisa para que nadie crea que la lista terminó.
+  const lista = useRef<HTMLDivElement>(null);
+  const [debajo, setDebajo] = useState(0);
+  const medir = () => {
+    const l = lista.current;
+    if (!l) return;
+    const borde = l.getBoundingClientRect().bottom;
+    setDebajo([...l.querySelectorAll("li")].filter((li) => li.offsetParent !== null && li.getBoundingClientRect().bottom > borde + 4).length);
+  };
+  useEffect(() => {
+    if (!abierta || porQue) return;
+    const t = window.setTimeout(medir, 0);
+    // También cuando una fila se abre (el selector de día) o cambia la lista.
+    const obs = new MutationObserver(() => window.setTimeout(medir, 0));
+    if (lista.current) obs.observe(lista.current, { childList: true, subtree: true });
+    return () => {
+      window.clearTimeout(t);
+      obs.disconnect();
+    };
+  }, [abierta, porQue, todas]);
 
   useEffect(() => {
     const d = ref.current;
@@ -147,8 +169,9 @@ function HojaAvisos({
   const soloHoy = faltas.filter((f) => !f.anterior && f.hoy);
   // Cola: primero las más atrasadas. Cada mina abre en su día más viejo sin registro.
   const cola = [...dosDias, ...soloAnterior, ...soloHoy];
-  const colaIds = cola.map((f) => f.mina.id);
   const fechaDe = (f: Falta) => (f.anterior ? anterior : hoy);
+  // Un registro por día que falta: la mina que debe el día anterior y hoy entra dos veces (primero el día más viejo).
+  const colaIds = cola.flatMap((f) => (f.anterior && f.hoy ? [`${f.mina.id}@${anterior}`, `${f.mina.id}@${hoy}`] : [`${f.mina.id}@${fechaDe(f)}`]));
   const hora = new Date(actualizadoEn).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
 
   const grupo = (titulo: string, tono: Tono, lista: Falta[], limitar = false, nota?: string) => {
@@ -234,20 +257,29 @@ function HojaAvisos({
         </div>
       ) : (
         <>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div ref={lista} onScroll={medir} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {grupo(`Faltan ${fechaCortaLarga(anterior)} y hoy`, "rojo", dosDias)}
             {grupo(`Falta ${fechaCortaLarga(anterior)}`, "rojo", soloAnterior)}
             {hoyCuenta
               ? grupo("Solo hoy", "ambar", soloHoy, true)
               : grupo("Hoy, aún a tiempo", "neutro", soloHoy, true, `No suman en la campana hasta las ${CIERRE_TEXTO}`)}
           </div>
-          <div className="border-t border-linea bg-panel px-4 pt-3 pb-4">
+          {debajo > 0 && (
+            <p aria-hidden className="pointer-events-none -mt-8 h-8 bg-gradient-to-t from-panel to-panel/0 pt-2.5 text-center text-[13px] font-semibold text-tinta-suave">
+              Desplace para ver {debajo === 1 ? "1 más" : `${debajo} más`}
+            </p>
+          )}
+          <div className="relative border-t border-linea bg-panel px-4 pt-3 pb-4">
             <Link
               href={hrefRegistro(cola[0].mina.id, fechaDe(cola[0]), colaIds)}
               onClick={onClose}
               className={cn("flex h-12 items-center justify-center rounded-lg bg-marca font-bold text-riel hover:bg-marca-hover", FOCO)}
             >
-              {cola.length === 1 ? "Registrar esta mina" : `Registrar las ${cola.length}, una tras otra`}
+              {colaIds.length === 1
+                ? "Registrar esta mina"
+                : colaIds.length > cola.length
+                  ? `Registrar los ${colaIds.length} días que faltan, uno tras otro`
+                  : `Registrar las ${cola.length}, una tras otra`}
             </Link>
             <button
               type="button"
@@ -338,11 +370,15 @@ function FilaMina({
         <div role="group" aria-label={`${f.mina.nombre}: ¿qué día no hubo producción?`} className="mx-4 mb-3 rounded-lg bg-stone-100 p-2">
           <p className="px-2 pt-1 pb-2 text-[13px] font-semibold text-tinta-suave">¿Qué día no hubo producción? Después elija el motivo.</p>
           <div className="grid gap-1">
+            <Link href={hrefRegistro(f.mina.id, anterior, cola, true, true)} onClick={onIr} className={cn("flex min-h-11 flex-col justify-center rounded-md bg-panel px-3 py-1.5 leading-5", FOCO)}>
+              Los dos días ({diaCorto(anterior)} y hoy)
+              <span className="text-[13px] text-tinta-suave">Elija el motivo una vez: el segundo día lo trae listo.</span>
+            </Link>
             <Link href={hrefRegistro(f.mina.id, anterior, cola, true)} onClick={onIr} className={cn("flex min-h-11 items-center rounded-md bg-panel px-3", FOCO)}>
-              {fechaCortaLarga(anterior).replace(/^el /, "El ")} (empiece por este)
+              Solo {fechaCortaLarga(anterior)}
             </Link>
             <Link href={hrefRegistro(f.mina.id, hoy, cola, true)} onClick={onIr} className={cn("flex min-h-11 items-center rounded-md bg-panel px-3", FOCO)}>
-              Hoy
+              Solo hoy
             </Link>
             <button
               type="button"

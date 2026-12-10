@@ -193,7 +193,7 @@ function MetaDialog({
             ]}
           />
         </div>
-        <Field etiqueta="Toneladas de carbón" ayuda={periodo === "DIARIA" ? "Por cada día trabajado." : `Para toda la ${periodo === "QUINCENAL" ? "quincena" : "mes"}.`}>
+        <Field etiqueta="Toneladas de carbón" ayuda={periodo === "DIARIA" ? "Por cada día trabajado." : periodo === "QUINCENAL" ? "Para toda la quincena." : "Para todo el mes."}>
           {(id) => (
             <Input
               id={id}

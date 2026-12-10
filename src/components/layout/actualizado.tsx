@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, TriangleAlert } from "lucide-react";
 import { useDatos } from "@/lib/datos/store";
 import { cn } from "@/lib/cn";
 
@@ -82,5 +82,40 @@ export function LineaActualizado({ className, enBarra }: { className?: string; e
     >
       {enLinea ? `${enBarra ? "actualizado" : "Actualizado"} ${hora}` : `Sin señal · datos de las ${hora}`}
     </span>
+  );
+}
+
+/** Si hay señal (null mientras se pinta en el servidor). */
+export function useEnLinea() {
+  return useSyncExternalStore(suscribirSenal, () => navigator.onLine, () => null);
+}
+
+/**
+ * Celular, sin señal: un aviso arriba de la página que dice de qué hora son los datos
+ * y que lo registrado se guarda en el celular hasta que vuelva la señal.
+ */
+export function AvisoSinSenal({ registra }: { registra: boolean }) {
+  const { actualizadoEn, actualizar, actualizando } = useDatos();
+  const enLinea = useEnLinea();
+  if (enLinea !== false) return null;
+  const hora = new Date(actualizadoEn).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
+  return (
+    <div role="status" className="-mx-4 -mt-5 mb-5 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:-mx-6 sm:px-6 lg:mx-0 lg:mt-0 lg:rounded-xl lg:border lg:border-amber-200">
+      <p className="flex gap-2">
+        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>
+          <strong>Sin señal.</strong> Está viendo los datos de las {hora}.
+          {registra && " Lo que registre se guarda en el celular y se envía solo cuando vuelva la señal."}
+        </span>
+      </p>
+      <button
+        type="button"
+        onClick={() => actualizar()}
+        disabled={actualizando}
+        className="mt-2 ml-6 inline-flex h-11 items-center gap-2 rounded-lg border border-amber-700 px-3 font-semibold text-amber-900 disabled:opacity-60"
+      >
+        <RefreshCw className={cn("size-4", actualizando && "animate-spin")} aria-hidden /> Reintentar ahora
+      </button>
+    </div>
   );
 }

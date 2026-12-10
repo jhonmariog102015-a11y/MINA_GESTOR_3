@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BarChart3, Pencil } from "lucide-react";
+import { BarChart3, Info, Pencil } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
@@ -17,7 +17,7 @@ import { useSesion } from "@/lib/datos/sesion";
 import { serieDiaria, toneladas, totalesProduccion } from "@/lib/calculos";
 import { NOMBRES_DIA, diaSemana, enRango, fechaCorta, rangoDePeriodo, rangoFechas } from "@/lib/fechas";
 import { cn } from "@/lib/cn";
-import { permite } from "@/lib/estado-mina";
+import { etiquetaEstadoMina, permite } from "@/lib/estado-mina";
 import { fmtEntero, fmtTon, fmtUno } from "@/lib/formato";
 import { puedeCorregir, puedeRegistrar } from "@/lib/permisos";
 import type { Mina, ProduccionTurno } from "@/lib/types";
@@ -200,6 +200,18 @@ function ProduccionCelular({
   const dias = desde <= hasta ? rangoFechas(primero > desde ? primero : desde, hasta).reverse() : [];
   const produce = permite(mina.estado, "produce");
   const valor = (coches: number, cap: number) => (unidad === "toneladas" ? `${fmtUno(toneladas(coches, cap))} t` : `${fmtEntero(coches)}`);
+  if (!produce && registros.length === 0) {
+    return (
+      <div className="px-2 py-10 text-center sm:hidden">
+        <Info className="mx-auto size-7 text-tinta-suave" aria-hidden />
+        <p className="mt-3 font-semibold">Sin producción en el período</p>
+        <p className="mt-1 text-[15px] text-tinta-suave">
+          {mina.nombre} está en {etiquetaEstadoMina(mina.estado).toLowerCase()}, así que no se espera registro. Cuando vuelva a producir, cambie
+          su estado en Datos de la mina.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="-mx-4 sm:hidden">
       <div className="flex items-center gap-3 border-y border-linea bg-panel px-4 py-2.5">

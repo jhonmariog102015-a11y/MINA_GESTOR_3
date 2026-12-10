@@ -7,9 +7,9 @@ import { ChevronLeft, Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
 import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
 import { HuellaDialog } from "@/components/huella-dialog";
 import { useSesion } from "@/lib/datos/sesion";
-import { etiquetaRolDe, puedeConsultar } from "@/lib/permisos";
+import { etiquetaRolDe, puedeConsultar, puedeRegistrar } from "@/lib/permisos";
 import { cerrarSesion } from "@/server/acciones-sesion";
-import { Actualizado, LineaActualizado } from "./actualizado";
+import { Actualizado, AvisoSinSenal, LineaActualizado, useEnLinea } from "./actualizado";
 import { ProveedorBarra, useBarra } from "./barra-titulo";
 import { CampanaRegistro } from "./campana-registro";
 import { LogoEmpresa } from "./logo-empresa";
@@ -31,6 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function Marco({ children }: { children: React.ReactNode }) {
   const barra = useBarra();
+  const enLinea = useEnLinea();
   const pathname = usePathname();
   const { usuario, rol } = useSesion();
   const items = navDeRol(rol);
@@ -104,7 +105,11 @@ function Marco({ children }: { children: React.ReactNode }) {
             {barra && (
               <div aria-hidden className="min-w-0 leading-tight">
                 <p className="truncate font-display text-base font-bold">{barra.titulo}</p>
-                {barra.subtitulo ? <p className="truncate text-xs text-marca-claro">{barra.subtitulo}</p> : puedeConsultar(rol) && <LineaActualizado enBarra className="truncate" />}
+                {barra.subtitulo && enLinea !== false ? (
+                  <p className="truncate text-xs text-marca-claro">{barra.subtitulo}</p>
+                ) : (
+                  (puedeConsultar(rol) || enLinea === false) && <LineaActualizado enBarra className="truncate" />
+                )}
               </div>
             )}
           </div>
@@ -159,7 +164,10 @@ function Marco({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className={cn("mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6", conBarra ? "pb-28 lg:pb-10" : "pb-10")}>{children}</main>
+      <main className={cn("mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6", conBarra ? "pb-28 lg:pb-10" : "pb-10")}>
+        <AvisoSinSenal registra={puedeRegistrar(rol)} />
+        {children}
+      </main>
       {cambiarClave && <CambiarContrasenaDialog onClose={() => setCambiarClave(false)} />}
       {huella && <HuellaDialog onClose={() => setHuella(false)} />}
 

@@ -56,7 +56,7 @@ export function EmpresaView() {
             }}
           >
             {CAMPOS.map((c) => (
-              <Field key={c.clave} etiqueta={c.etiqueta}>
+              <Field key={c.clave} etiqueta={c.etiqueta} className={c.clave === "domicilio" || c.clave === "actividad" ? "sm:col-span-2" : undefined}>
                 {(id) => (
                   <Input id={id} value={form[c.clave]} onChange={(e) => setForm((f) => ({ ...f, [c.clave]: e.target.value }))} />
                 )}

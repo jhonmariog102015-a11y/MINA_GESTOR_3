@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/fields";
-import { TableWrap, Td, Th } from "@/components/ui/table";
+import { TableWrap, Td, Th, ThOrden, type Orden } from "@/components/ui/table";
+import { NombreMina } from "@/components/nombre-mina";
 import { PorTituloChart, ProduccionDiariaChart, type Unidad } from "@/components/charts";
 import { ExportButtons } from "@/components/export-buttons";
 import { BarraFiltros, FiltrosTablero, useFiltroTituloMina, usePeriodo } from "@/components/filtros";
@@ -30,6 +31,7 @@ export function TableroView() {
   const [periodo, setPeriodo] = usePeriodo();
   const { tituloId, minaId, setTituloId, setMinaId } = useFiltroTituloMina();
   const [unidad, setUnidad] = useState<Unidad>("toneladas");
+  const [orden, setOrden] = useState<Orden<ClaveOrden>>({ clave: "titulo", desc: false });
   const finanzas = puedeVerFinanzas(rol);
   // Lo mismo que cuenta la campana, mina por mina, para la columna "registro de hoy" de la tabla.
   const pendientes = usePendientesRegistro();
@@ -52,6 +54,22 @@ export function TableroView() {
       m: metricas(datos, [x.id], rango),
       avance: avanceDeMina(datos, x.id),
     }));
+  // Por defecto, agrupadas por título (como están en el Excel); al hacer clic en una columna, de mayor a menor.
+  const valorOrden = (f: (typeof filasMinas)[number]): number | string => {
+    switch (orden.clave) {
+      case "titulo": return `${tituloPorId(f.mina.tituloId)?.codigo ?? ""} ${f.mina.nombre}`;
+      case "carbon": return f.m.produccion.tonCarbon;
+      case "despachado": return f.m.despacho.toneladas;
+      case "rendimiento": return f.m.rendimiento ?? -1;
+      case "avance": return f.avance?.avance ?? -1;
+    }
+  };
+  const filasOrdenadas = [...filasMinas].sort((a, b) => {
+    const va = valorOrden(a);
+    const vb = valorOrden(b);
+    const c = typeof va === "string" ? va.localeCompare(String(vb), "es") : va - (vb as number);
+    return orden.desc ? -c : c;
+  });
 
   return (
     <Restringido permitido={puedeConsultar}>
@@ -153,7 +171,11 @@ export function TableroView() {
       <Card className="mt-5">
         <CardHeader
           titulo="Comparativo de minas"
-          descripcion="Elija una mina para ver su detalle. Bajo cada nombre, si ya tiene el registro de producción de hoy."
+          descripcion={
+            orden.clave === "titulo"
+              ? "Agrupado por título. Haga clic en una columna para ordenar; bajo cada nombre, si ya tiene el registro de hoy."
+              : "Haga clic en una columna para ordenar; bajo cada nombre, si ya tiene el registro de hoy."
+          }
           accion={
             finanzas && (
               <Link href="/margen" className="text-sm font-medium text-marca-fuerte hover:underline">
@@ -182,7 +204,7 @@ export function TableroView() {
                   </span>
                   <span>
                     Avance meta
-                    <strong className={cn("block text-sm", avance ? (avance.atrasada ? "text-amber-700" : "text-emerald-700") : "text-tinta")}>
+                    <strong className={cn("block text-sm", avance ? (avance.atrasada ? "text-[#8a5a12]" : "text-[#2f6b3a]") : "text-tinta")}>
                       {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
                     </strong>
                   </span>
@@ -195,31 +217,31 @@ export function TableroView() {
           <thead>
             <tr>
               <Th className="left-0 z-20">Mina · registro de hoy</Th>
-              <Th>Título</Th>
-              <Th num>Carbón</Th>
+              <ThOrden clave="titulo" orden={orden} onOrden={setOrden}>Título</ThOrden>
+              <ThOrden clave="carbon" orden={orden} onOrden={setOrden} num>Carbón</ThOrden>
               <Th num>Peña</Th>
-              <Th num>Despachado</Th>
+              <ThOrden clave="despachado" orden={orden} onOrden={setOrden} num>Despachado</ThOrden>
               <Th num>Cenizas</Th>
               <Th num>Bajo tierra</Th>
-              <Th num>Rend. por hombre</Th>
-              <Th num title="Avance de la meta de cada mina en su propio período (día, quincena o mes)">
-                Avance meta
-              </Th>
+              <ThOrden clave="rendimiento" orden={orden} onOrden={setOrden} num>Rendimiento por hombre</ThOrden>
+              <ThOrden clave="avance" orden={orden} onOrden={setOrden} num title="Avance de la meta de cada mina en su propio período (día, quincena o mes)">
+                Avance de la meta
+              </ThOrden>
             </tr>
           </thead>
           <tbody>
-            {filasMinas.map(({ mina, m: mm, avance }) => (
+            {filasOrdenadas.map(({ mina, m: mm, avance }) => (
               <tr key={mina.id} className="group hover:bg-stone-50">
                 <th
                   scope="row"
                   className="sticky left-0 border-b border-linea bg-panel px-3 py-2.5 text-left font-medium whitespace-nowrap group-hover:bg-stone-50"
                 >
                   <Link href={`/minas/${mina.id}`} className="text-marca-fuerte hover:underline">
-                    {mina.nombre}
+                    <NombreMina nombre={mina.nombre} />
                   </Link>
                   <EstadoRegistro falta={faltaDe.get(mina.id)} anterior={pendientes.anterior} hoyCuenta={pendientes.hoyCuenta} activa={permite(mina.estado, "produce")} />
                 </th>
-                <Td className="font-mono text-xs">{tituloPorId(mina.tituloId)?.codigo}</Td>
+                <Td className="font-mono text-[13px]">{tituloPorId(mina.tituloId)?.codigo}</Td>
                 <Td num>{fmtTon(mm.produccion.tonCarbon)}</Td>
                 <Td num>{fmtTon(mm.produccion.tonPena)}</Td>
                 <Td num>{fmtTon(mm.despacho.toneladas)}</Td>
@@ -228,8 +250,22 @@ export function TableroView() {
                   {mm.efectivo} / {mm.nomina}
                 </Td>
                 <Td num>{mm.rendimiento === null ? "—" : `${fmtDos(mm.rendimiento)} t`}</Td>
-                <Td num className={cn(avance && (avance.atrasada ? "text-amber-700" : "text-emerald-700"), "font-medium")}>
-                  {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
+                <Td num className={cn(avance && (avance.atrasada ? "text-[#8a5a12]" : "text-[#2f6b3a]"), "font-medium")}>
+                  {avance ? (
+                    <>
+                      {fmtEntero(avance.avance * 100)} %
+                      {avance.atrasada && (
+                        <span
+                          title="Va por debajo de lo que debería llevar a esta altura de su período"
+                          className="cursor-help underline decoration-dotted underline-offset-2"
+                        >
+                          {" "}· atrasada
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    "—"
+                  )}
                 </Td>
               </tr>
             ))}
@@ -239,6 +275,8 @@ export function TableroView() {
     </Restringido>
   );
 }
+
+type ClaveOrden = "titulo" | "carbon" | "despachado" | "rendimiento" | "avance";
 
 /**
  * Estado del registro de la mina, con texto y color: "Falta lun 7" (rojo), "Sin registro de hoy" (ámbar, desde la hora de cierre),
@@ -252,10 +290,10 @@ function EstadoRegistro({ falta, anterior, hoyCuenta, activa }: { falta?: Falta;
     <span
       className={cn(
         "mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold",
-        tono === "rojo" ? "text-rose-800" : tono === "ambar" ? "text-amber-800" : tono === "neutro" ? "font-normal text-tinta-suave" : "text-emerald-800",
+        tono === "rojo" ? "text-[#9b2c1f]" : tono === "ambar" ? "text-[#8a5a12]" : tono === "neutro" ? "font-normal text-tinta-suave" : "text-[#2f6b3a]",
       )}
     >
-      <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-rose-700" : tono === "ambar" ? "bg-amber-600" : tono === "neutro" ? "bg-stone-400" : "bg-emerald-700")} />
+      <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-[#9b2c1f]" : tono === "ambar" ? "bg-[#b07a1e]" : tono === "neutro" ? "bg-stone-400" : "bg-[#2f6b3a]")} />
       {falta ? textoFalta(falta, anterior, hoyCuenta) : "Al día"}
     </span>
   );

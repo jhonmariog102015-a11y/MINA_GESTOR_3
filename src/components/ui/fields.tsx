@@ -13,15 +13,17 @@ export const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focu
 export function Field({
   etiqueta,
   ayuda,
+  className,
   children,
 }: {
   etiqueta: string;
   ayuda?: string;
+  className?: string;
   children: (id: string) => React.ReactNode;
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn("flex flex-col gap-1.5", className)}>
       <label htmlFor={id} className="text-sm font-medium">
         {etiqueta}
       </label>

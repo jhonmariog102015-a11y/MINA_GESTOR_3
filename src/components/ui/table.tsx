@@ -42,3 +42,41 @@ export function Td({ className, num, ...props }: React.TdHTMLAttributes<HTMLTabl
     />
   );
 }
+
+export type Orden<K extends string> = { clave: K; desc: boolean };
+
+/** Encabezado que ordena la tabla al hacer clic; el segundo clic invierte el orden. */
+export function ThOrden<K extends string>({
+  clave,
+  orden,
+  onOrden,
+  num,
+  className,
+  title,
+  children,
+}: {
+  clave: K;
+  orden: Orden<K>;
+  onOrden: (o: Orden<K>) => void;
+  num?: boolean;
+  className?: string;
+  title?: string;
+  children: React.ReactNode;
+}) {
+  const activo = orden.clave === clave;
+  return (
+    <Th num={num} className={className} aria-sort={activo ? (orden.desc ? "descending" : "ascending") : "none"}>
+      <button
+        type="button"
+        title={title}
+        onClick={() => onOrden({ clave, desc: activo ? !orden.desc : num === true })}
+        className={cn("group/th inline-flex items-center gap-1 hover:text-tinta", activo && "text-tinta", num && "flex-row-reverse")}
+      >
+        {children}
+        <span aria-hidden className={cn("text-[11px]", !activo && "opacity-0 group-hover/th:opacity-40")}>
+          {activo && !orden.desc ? "▲" : "▼"}
+        </span>
+      </button>
+    </Th>
+  );
+}

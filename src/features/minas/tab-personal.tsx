@@ -69,6 +69,10 @@ export function TabPersonal({ mina }: { mina: Mina }) {
             <span className="font-semibold text-tinta tabular-nums">{nominaActiva(gente)}</span> en nómina activa
           </p>
         </div>
+        <p className="mt-1 text-[13px] text-tinta-suave">
+          Solo «Bajo tierra» cuenta para el rendimiento por hombre. «Reubicado» sigue en la nómina pero en otra labor,
+          por ejemplo por recomendación médica; «Retirado» ya no está en la nómina activa.
+        </p>
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
           <Chip activo={filtro === "TODOS"} onClick={() => setFiltro("TODOS")} etiqueta="Todos" cantidad={gente.length} />
           {ORDEN_ESTADOS.map((e) => (

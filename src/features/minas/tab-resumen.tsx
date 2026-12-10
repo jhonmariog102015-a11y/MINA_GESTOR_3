@@ -16,7 +16,14 @@ import { RequerimientosCard } from "@/features/requerimientos/requerimientos-car
 import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
 import { avanceDeMina, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
-import { rangoDePeriodo } from "@/lib/fechas";
+import { fechaConDia, rangoDePeriodo } from "@/lib/fechas";
+import Link from "next/link";
+import { textoFalta, usePendientesRegistro } from "@/components/layout/campana-registro";
+import { permite } from "@/lib/estado-mina";
+import { etiquetaTipoNovedad } from "@/lib/tipo-novedad";
+import { puedeRegistrar } from "@/lib/permisos";
+import { useSesion } from "@/lib/datos/sesion";
+import { cn } from "@/lib/cn";
 import { fmtDos, fmtEntero, fmtPct, fmtPesos, fmtTon, fmtUno } from "@/lib/formato";
 import { puedeEditar, puedeEditarMeta } from "@/lib/permisos";
 import type { MetaProduccion, Mina, PeriodoMeta } from "@/lib/types";
@@ -37,6 +44,7 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_1.6fr]">
+      <EstadoDeHoy mina={mina} />
       <div className="grid content-start gap-5">
         <Card>
           <CardHeader
@@ -73,9 +81,9 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
           <dl className="divide-y divide-linea text-sm">
             <Dato etiqueta="Placa del título" valor={<span className="font-mono">{tituloCodigo}</span>} />
             <Dato etiqueta="Nombre" valor={mina.nombre} />
-            <Dato etiqueta="Capacidad del coche" valor={`${fmtUno(mina.capacidadCocheTon)} toneladas`} destacado />
+            <Dato etiqueta="Capacidad del coche" valor={`${fmtUno(mina.capacidadCocheTon)} toneladas`} />
             <Dato etiqueta="Tipo de carbón" valor={ETIQUETA_TIPO_CARBON[mina.tipoCarbon]} />
-            <Dato etiqueta="Precio por tonelada" valor={fmtPesos(mina.precioTonelada)} />
+            <Dato etiqueta="Precio de venta por tonelada" valor={fmtPesos(mina.precioTonelada)} />
             <Dato etiqueta="Dirección" valor={mina.direccion} />
             <Dato etiqueta="Encargado" valor={mina.encargado} />
           </dl>
@@ -87,8 +95,8 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
 
       <div className="grid content-start gap-5">
         <div className="grid grid-cols-2 gap-3">
-          <StatCard etiqueta="Carbón, quincena" valor={fmtTon(q.produccion.tonCarbon)} detalle={`${fmtEntero(q.produccion.cochesCarbon)} coches`} acento="carbon" />
-          <StatCard etiqueta="Despachado, quincena" valor={fmtTon(q.despacho.toneladas)} detalle={`Cenizas ${fmtPct(q.despacho.cenizasPct)}`} acento="acopio" />
+          <StatCard etiqueta="Carbón, quincena" valor={fmtTon(q.produccion.tonCarbon)} detalle={`${fmtEntero(q.produccion.cochesCarbon)} coches`} />
+          <StatCard etiqueta="Despachado, quincena" valor={fmtTon(q.despacho.toneladas)} detalle={`Cenizas ${fmtPct(q.despacho.cenizasPct)}`} />
           <StatCard etiqueta="Personal bajo tierra" valor={fmtEntero(q.efectivo)} detalle={`de ${q.nomina} en nómina activa`} />
           <StatCard etiqueta="Rendimiento por hombre" valor={q.rendimiento === null ? "—" : `${fmtDos(q.rendimiento)} t`} detalle="por persona al día" />
         </div>
@@ -208,11 +216,74 @@ function MetaDialog({
   );
 }
 
-function Dato({ etiqueta, valor, destacado }: { etiqueta: string; valor: React.ReactNode; destacado?: boolean }) {
+function Dato({ etiqueta, valor }: { etiqueta: string; valor: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5">
       <dt className="text-tinta-suave">{etiqueta}</dt>
-      <dd className={destacado ? "font-semibold text-marca-fuerte" : "font-medium"}>{valor}</dd>
+      <dd className="text-right font-medium">{valor}</dd>
     </div>
+  );
+}
+
+/** En computador: una franja con lo de hoy, para no tener que abrir tres pestañas para saberlo. */
+function EstadoDeHoy({ mina }: { mina: Mina }) {
+  const datos = useDatos();
+  const { rol } = useSesion();
+  const { faltas, anterior, hoyCuenta } = usePendientesRegistro();
+  const falta = faltas.find((f) => f.mina.id === mina.id);
+  const activa = permite(mina.estado, "produce");
+  const cuando = (f: string) => (f === datos.hoy ? "hoy" : f === anterior ? "ayer" : fechaConDia(f));
+  const despacho = datos.despachos.filter((d) => d.minaId === mina.id).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+  const novedad = datos.novedades.filter((n) => n.minaId === mina.id).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.turno - a.turno)[0];
+  const tono = !activa ? "neutro" : falta ? (falta.anterior ? "error" : hoyCuenta ? "aviso" : "neutro") : "bien";
+
+  return (
+    <Card className="hidden px-5 py-3 lg:col-span-2 lg:flex lg:flex-wrap lg:items-center lg:gap-x-8 lg:gap-y-2">
+      <p className="text-sm">
+        <span className="text-tinta-suave">Producción: </span>
+        <span
+          className={cn(
+            "font-semibold",
+            tono === "error" && "text-[#9b2c1f]",
+            tono === "aviso" && "text-[#8a5a12]",
+            tono === "bien" && "text-[#2f6b3a]",
+            tono === "neutro" && "font-normal text-tinta-suave",
+          )}
+        >
+          {!activa ? "No lleva registro diario" : falta ? textoFalta(falta, anterior, hoyCuenta) : "Al día"}
+        </span>
+        {activa && falta && puedeRegistrar(rol) && (
+          <Link
+            href={`/registro?tipo=produccion&mina=${mina.id}&fecha=${falta.anterior ? anterior : datos.hoy}`}
+            className="ml-2 font-medium text-marca-fuerte hover:underline"
+          >
+            Registrar
+          </Link>
+        )}
+      </p>
+      <p className="text-sm">
+        <span className="text-tinta-suave">Último despacho: </span>
+        {despacho ? (
+          <span className="font-medium">
+            {cuando(despacho.fecha)}, {fmtUno(despacho.toneladas)} t
+          </span>
+        ) : (
+          <span className="text-tinta-suave">ninguno</span>
+        )}
+      </p>
+      <p className="min-w-0 flex-1 truncate text-sm">
+        <span className="text-tinta-suave">Última novedad: </span>
+        {novedad ? (
+          <span>
+            <span className="font-medium">
+              {cuando(novedad.fecha)}, {etiquetaTipoNovedad(novedad.tipo).toLowerCase()}
+            </span>
+            <span className="text-tinta-suave"> · {novedad.descripcion}</span>
+          </span>
+        ) : (
+          <span className="text-tinta-suave">ninguna</span>
+        )}
+      </p>
+    </Card>
   );
 }

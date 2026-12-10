@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, StatCard } from "@/components/ui/card";
+import { NombreMina } from "@/components/nombre-mina";
 import { PageHeader, Restringido, SoloSi } from "@/components/layout/page-header";
 import { NoEncontrado } from "@/components/layout/no-encontrado";
-import { avanceDeMina, metricas } from "@/lib/datos/consultas";
+import { avanceDeMina, idsDeMinas, metricas } from "@/lib/datos/consultas";
 import { ETIQUETA_PERIODO_META } from "@/lib/calculos";
 import { useDatos } from "@/lib/datos/store";
-import { rangoDePeriodo } from "@/lib/fechas";
-import { fmtDos, fmtEntero, fmtTon, fmtUno } from "@/lib/formato";
+import { mesCorto, rangoDePeriodo } from "@/lib/fechas";
+import { fmtDos, fmtEntero, fmtPct, fmtTon, fmtUno } from "@/lib/formato";
 import { puedeConsultar, puedeEditar } from "@/lib/permisos";
 import { EstadoMinaBadge } from "./estado-mina";
 import { Badge } from "@/components/ui/badge";
@@ -36,11 +37,13 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
         migas={[{ href: "/titulos", etiqueta: "Títulos y minas" }]}
         titulo={`Título ${titulo.codigo}`}
         descripcion={
-          <span className="flex flex-col gap-1">
+          <span className="flex flex-col gap-1 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-2">
             <span>
               {minas.length} {minas.length === 1 ? "mina" : "minas"} · municipio: {titulo.municipio}
             </span>
+            <span aria-hidden className="hidden lg:inline">·</span>
             <span>Modalidad: {titulo.modalidad ?? "por registrar"}</span>
+            <span aria-hidden className="hidden lg:inline">·</span>
             <span className="inline-flex flex-wrap items-center gap-2">
               Titular: {titulo.titular}
               <Badge tono="neutro">
@@ -61,6 +64,9 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
         }
       />
 
+      <ResumenTitulo tituloId={titulo.id} />
+
+      <h2 className="mt-6 mb-3 hidden text-base font-semibold lg:block">Minas del título</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {minas.map((mina) => {
           const m = metricas(datos, [mina.id], rango);
@@ -68,7 +74,9 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
             <Link key={mina.id} href={`/minas/${mina.id}`} className="group">
               <Card className="h-full p-4 transition-colors group-hover:border-marca sm:p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="text-base font-semibold group-hover:text-marca-fuerte">{mina.nombre}</h2>
+                  <h3 className="text-base font-semibold group-hover:text-marca-fuerte">
+                    <NombreMina nombre={mina.nombre} />
+                  </h3>
                   <EstadoMinaBadge estado={mina.estado} />
                 </div>
                 <p className="mt-1 text-sm text-tinta-suave">
@@ -95,7 +103,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
                   {(() => {
                     const avance = avanceDeMina(datos, mina.id);
                     return avance ? (
-                      <span className={avance.atrasada ? "font-medium text-amber-700" : "font-medium text-emerald-700"}>
+                      <span className={avance.atrasada ? "font-medium text-[#8a5a12]" : "font-medium text-[#2f6b3a]"}>
                         Meta {ETIQUETA_PERIODO_META[avance.periodo]}: {fmtEntero(avance.avance * 100)} %
                       </span>
                     ) : null;
@@ -116,5 +124,31 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
       {editando && <TituloDialog titulo={titulo} onClose={() => setEditando(false)} />}
       {nueva && <NuevaMinaDialog onClose={() => setNueva(false)} tituloId={titulo.id} tituloCodigo={titulo.codigo} />}
     </Restringido>
+  );
+}
+
+/** En computador: lo que produce el título y lo que falta declarar, antes de la lista de minas. */
+function ResumenTitulo({ tituloId }: { tituloId: string }) {
+  const datos = useDatos();
+  const m = metricas(datos, idsDeMinas(datos.minas, tituloId, "todas"), rangoDePeriodo("quincena", datos.hoy));
+  const anio = Number(datos.hoy.slice(0, 4));
+  const minas = new Set(datos.minas.filter((x) => x.tituloId === tituloId).map((x) => x.id));
+  const pendientes = [
+    ...new Set(datos.regalias.filter((r) => minas.has(r.minaId) && r.anio === anio && r.estado === "PENDIENTE").map((r) => r.mes)),
+  ].sort((a, b) => a - b);
+  return (
+    <div className="hidden gap-3 lg:grid lg:grid-cols-4">
+      <StatCard etiqueta="Carbón, quincena" valor={fmtTon(m.produccion.tonCarbon)} detalle={`${fmtEntero(m.produccion.cochesCarbon)} coches`} />
+      <StatCard etiqueta="Despachado, quincena" valor={fmtTon(m.despacho.toneladas)} detalle={`Cenizas ${fmtPct(m.despacho.cenizasPct)}`} />
+      <StatCard etiqueta="Personal bajo tierra" valor={fmtEntero(m.efectivo)} detalle={`de ${m.nomina} en nómina activa`} />
+      <Link href={`/regalias?titulo=${tituloId}&anio=${anio}`} className="group">
+        <StatCard
+          etiqueta={`Regalías ${anio} por declarar`}
+          valor={pendientes.length === 0 ? "Ninguna" : `${pendientes.length} ${pendientes.length === 1 ? "mes" : "meses"}`}
+          detalle={pendientes.length === 0 ? "Ver el consolidado del título" : `${pendientes.map(mesCorto).join(", ")} · ver el consolidado`}
+          className="h-full group-hover:border-marca"
+        />
+      </Link>
+    </div>
   );
 }

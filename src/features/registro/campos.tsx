@@ -13,7 +13,8 @@ import type { Mina } from "@/lib/types";
 export function Falta({ items }: { items: (string | false)[] }) {
   const faltan = items.filter((x): x is string => Boolean(x));
   if (faltan.length === 0) return null;
-  return <p className="mb-2 text-sm font-medium text-amber-800">Falta: {faltan.join("; ")}.</p>;
+  // Ayuda en gris, no error: el botón de enviar está apagado hasta que se complete, así que nunca hubo un intento fallido.
+  return <p className="mb-2 text-sm text-tinta-suave">Para enviar, falta: {faltan.join("; ")}.</p>;
 }
 
 /** La mina con que arranca un formulario: la pedida en la dirección, si está en la lista, o la primera. */

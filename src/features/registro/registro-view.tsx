@@ -68,11 +68,13 @@ export function RegistroView() {
         <PageHeader
           titulo="Registro diario"
           descripcion={
-            usuario.rol === "OPERADOR"
-              ? esAcopio
-                ? "Registre los despachos del acopio."
-                : `Registre la producción, los despachos y las novedades de turno de ${nombreConTitulo(datos.minas[0])}.`
-              : "Formulario rápido para los encargados de mina y de acopio."
+            enCola
+              ? undefined
+              : usuario.rol === "OPERADOR"
+                ? esAcopio
+                  ? "Registre los despachos del acopio."
+                  : `Registre la producción, los despachos y las novedades de turno de ${nombreConTitulo(datos.minas[0])}.`
+                : "Formulario rápido para los encargados de mina y de acopio."
           }
         />
         {enCola && (
@@ -133,6 +135,7 @@ export function RegistroView() {
                 inicial={minaPedida}
                 fechaInicial={fechaPedida}
                 sinProduccionInicial={sinPedido}
+                compacto={enCola}
                 onEnviado={alEnviar}
               />
             ) : (

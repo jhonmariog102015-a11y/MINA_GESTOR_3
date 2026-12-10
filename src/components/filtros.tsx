@@ -76,7 +76,7 @@ export function FiltrosTablero({
       ? datos.minas.find((m) => m.id === minaId)?.nombre
       : tituloId !== "todos"
         ? `Título ${datos.titulos.find((t) => t.id === tituloId)?.codigo}`
-        : "Todas las minas",
+        : `${datos.minas.length} minas`,
   ].join(" · ");
   return (
     <div>

@@ -4,13 +4,18 @@ import { useState } from "react";
 import { porEnviar } from "@/lib/datos/pendientes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Segmented, Textarea } from "@/components/ui/fields";
+import { FOCO, Field, Segmented, Textarea } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
 import { toneladas } from "@/lib/calculos";
-import { fechaLarga, sumarDias } from "@/lib/fechas";
+import { fechaCorta, fechaLarga, sumarDias } from "@/lib/fechas";
+import { cn } from "@/lib/cn";
 import { fmtUno } from "@/lib/formato";
 import type { ProduccionTurno } from "@/lib/types";
 import { BarraEnviar, CampoFecha, Contador, Falta, SelectMina, TURNOS, minaInicial, type PropsFormulario, type Turno } from "./campos";
+
+/** Motivos de un turno sin producción. "Otro" pide escribirlo; los demás solo un detalle opcional. */
+const MOTIVOS = ["Paro", "Falla", "Inundación", "Otro"] as const;
+type Motivo = (typeof MOTIVOS)[number];
 
 /** Un turno ya registrado, o guardado en el celular esperando señal (pendiente). */
 type TurnoHecho = Pick<ProduccionTurno, "id" | "minaId" | "fecha" | "turno" | "cochesCarbon" | "cochesPena" | "capacidadCocheTon"> & {
@@ -32,8 +37,14 @@ export function FormProduccion({
   inicial,
   fechaInicial,
   sinProduccionInicial = false,
+  compacto = false,
   onEnviado,
-}: PropsFormulario & { fechaInicial?: string | null; sinProduccionInicial?: boolean }) {
+}: PropsFormulario & {
+  fechaInicial?: string | null;
+  sinProduccionInicial?: boolean;
+  /** En la cola de la campana: mina y fecha ya vienen dadas, van en una línea con "Cambiar" para que los coches queden a la vista. */
+  compacto?: boolean;
+}) {
   const datos = useDatos();
   // Lo registrado más lo guardado en el celular sin señal: ambos cuentan para proponer el turno siguiente.
   const hechos: TurnoHecho[] = [
@@ -55,11 +66,18 @@ export function FormProduccion({
   const [observaciones, setObservaciones] = useState("");
   // Turno sin producción (paro, falla, inundación…): cuenta como registrado, con el motivo obligatorio.
   const [sinProduccion, setSinProduccion] = useState(sinProduccionInicial);
+  const [motivo, setMotivo] = useState<Motivo | "">("");
+  const [cambiandoLugar, setCambiandoLugar] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const mina = minas.find((m) => m.id === minaId) ?? minas[0];
   const registrados = turnosDelDia(hechos, mina.id, fecha);
   const yaRegistrado = registrados.some((p) => String(p.turno) === turno);
   const completo = registrados.length >= TURNOS.length;
+  const detalle = observaciones.trim();
+  const motivoListo = motivo !== "" && (motivo !== "Otro" || detalle.length >= 3);
+  // Lo que se guarda en observaciones: "Paro: sin energía", "Falla" o lo escrito en "Otro".
+  const textoObservaciones = sinProduccion ? (motivo === "Otro" ? detalle : detalle ? `${motivo}: ${detalle}` : motivo) : detalle;
+  const codigoTitulo = datos.titulos.find((t) => t.id === mina.tituloId)?.codigo;
 
   // Al cambiar de mina o de fecha se vuelve a proponer el turno que falta.
   const setMinaId = (id: string) => {
@@ -86,23 +104,41 @@ export function FormProduccion({
               turno: Number(turno) as 1 | 2 | 3,
               cochesCarbon: sinProduccion ? 0 : carbon,
               cochesPena: sinProduccion ? 0 : pena,
-              observaciones: observaciones.trim() || undefined,
+              observaciones: textoObservaciones || undefined,
             },
           });
           setGuardando(false);
           if (resultado !== "error") {
             onEnviado(
               sinProduccion
-                ? `${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: sin producción.`
+                ? `${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: sin producción (${motivo === "Otro" ? detalle : motivo}).`
                 : `${mina.nombre}, turno ${turno} del ${fechaLarga(fecha)}: ${carbon} coches de carbón (${fmtUno(toneladas(carbon, mina.capacidadCocheTon))} t) y ${pena} de peña.`,
               resultado === "pendiente",
             );
           }
         }}
       >
-        <SelectMina minas={minas} valor={mina.id} onChange={setMinaId} />
+        {compacto && !cambiandoLugar ? (
+          <div className="-mb-1 flex items-center gap-2 rounded-lg border border-linea bg-stone-50 py-1 pr-1 pl-3">
+            <p className="min-w-0 flex-1 text-sm leading-snug">
+              <span className="font-semibold">{mina.nombre}</span>
+              {codigoTitulo && <span className="text-tinta-suave"> · Título {codigoTitulo}</span>}
+              <span className="text-tinta-suave"> · {fecha === datos.hoy ? `hoy, ${fechaCorta(fecha)}` : fechaLarga(fecha)}</span>
+            </p>
+            <button
+              type="button"
+              onClick={() => setCambiandoLugar(true)}
+              aria-label={`Cambiar la mina o la fecha (${mina.nombre}, ${fechaLarga(fecha)})`}
+              className={cn("h-11 shrink-0 rounded-md px-3 text-sm font-semibold text-marca-fuerte underline hover:bg-stone-100", FOCO)}
+            >
+              Cambiar
+            </button>
+          </div>
+        ) : (
+          <SelectMina minas={minas} valor={mina.id} onChange={setMinaId} />
+        )}
         <div className="grid gap-5 sm:grid-cols-2">
-          <CampoFecha valor={fecha} onChange={setFecha} />
+          {(!compacto || cambiandoLugar) && <CampoFecha valor={fecha} onChange={setFecha} />}
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Turno</span>
             <Segmented
@@ -143,24 +179,53 @@ export function FormProduccion({
         </div>
           </>
         )}
-        <Field etiqueta={sinProduccion ? "¿Por qué no hubo producción?" : "Observaciones (opcional)"}>
-          {(id) => (
-            <Textarea id={id} rows={2} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={500} required={sinProduccion} />
-          )}
-        </Field>
+        {sinProduccion && (
+          <fieldset className="grid gap-1.5">
+            <legend className="mb-1.5 text-sm font-medium">¿Por qué no hubo producción?</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {MOTIVOS.map((m) => (
+                <label
+                  key={m}
+                  className={cn(
+                    "flex h-12 cursor-pointer items-center justify-center rounded-lg border text-base font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-marca-fuerte",
+                    motivo === m ? "border-tinta bg-tinta text-white" : "border-borde-campo bg-panel text-tinta hover:bg-stone-50",
+                  )}
+                >
+                  <input type="radio" name="motivo" value={m} checked={motivo === m} onChange={() => setMotivo(m)} className="sr-only" />
+                  {m}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {(!sinProduccion || motivo !== "") && (
+          <Field etiqueta={!sinProduccion ? "Observaciones (opcional)" : motivo === "Otro" ? "¿Qué pasó?" : "Detalle (opcional)"}>
+            {(id) => (
+              <Textarea
+                id={id}
+                rows={2}
+                value={observaciones}
+                onChange={(e) => setObservaciones(e.target.value)}
+                maxLength={500}
+                required={sinProduccion && motivo === "Otro"}
+              />
+            )}
+          </Field>
+        )}
         <BarraEnviar>
           <Falta
             items={[
               yaRegistrado && "elegir un turno que no esté registrado",
               !sinProduccion && carbon === 0 && pena === 0 && "contar al menos un coche (o marcar turno sin producción)",
-              sinProduccion && observaciones.trim().length < 3 && "escribir por qué no hubo producción",
+              sinProduccion && motivo === "" && "elegir por qué no hubo producción",
+              sinProduccion && motivo === "Otro" && detalle.length < 3 && "escribir qué pasó",
             ]}
           />
           <Button
             type="submit"
             tamano="lg"
             className="w-full"
-            disabled={(sinProduccion ? observaciones.trim().length < 3 : carbon === 0 && pena === 0) || yaRegistrado || guardando}
+            disabled={(sinProduccion ? !motivoListo : carbon === 0 && pena === 0) || yaRegistrado || guardando}
           >
             {guardando ? "Guardando…" : "Enviar registro"}
           </Button>

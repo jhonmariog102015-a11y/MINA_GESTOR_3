@@ -52,7 +52,6 @@ export function TableroView() {
     <Restringido permitido={puedeConsultar}>
       <PageHeader
         titulo="Tablero general"
-        descripcion="Producción, despachos y personal de las minas en el período elegido."
         acciones={<ExportButtons que="el resumen" />}
       />
 
@@ -104,7 +103,6 @@ export function TableroView() {
         <Card className="mt-5 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm text-tinta-suave">
-              <span className="mr-1.5 rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-tinta">Este mes</span>
               Meta de {nombreMes(Number(datos.hoy.slice(5, 7)))} · {metaMes.minasConMeta}{" "}
               {metaMes.minasConMeta === 1 ? "mina" : "minas"} con meta
             </p>

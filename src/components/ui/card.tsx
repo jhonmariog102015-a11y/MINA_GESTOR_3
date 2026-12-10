@@ -40,18 +40,17 @@ export function StatCard({
   icono?: React.ReactNode;
   className?: string;
 }) {
-  const barra = {
-    carbon: "bg-carbon",
-    acopio: "bg-despacho",
-    marca: "bg-marca",
-  }[acento ?? "marca"];
+  // El color de la serie va en un punto junto a la etiqueta (no en una franja al borde de la tarjeta).
+  const punto = acento && { carbon: "bg-carbon", acopio: "bg-despacho", marca: "bg-marca" }[acento];
   return (
     // @container: el tamaño de la cifra depende del ancho de la tarjeta, no de la pantalla,
     // así en celular (dos tarjetas por fila) la cifra cabe completa en una línea.
     <Card className={cn("@container relative overflow-hidden p-3.5 sm:p-4", className)}>
-      <span className={cn("absolute inset-y-0 left-0 w-1", barra)} aria-hidden />
       <div className="flex items-start justify-between gap-2 text-[13px] leading-snug text-tinta-suave sm:text-sm">
-        <span>{etiqueta}</span>
+        <span className="flex items-baseline gap-1.5">
+          {punto && <span className={cn("size-2 shrink-0 translate-y-[-1px] rounded-full", punto)} aria-hidden />}
+          {etiqueta}
+        </span>
         {icono}
       </div>
       <p className="mt-1.5 font-display text-lg font-bold whitespace-nowrap tabular-nums tracking-tight @[12.5rem]:text-2xl">

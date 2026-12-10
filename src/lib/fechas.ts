@@ -10,6 +10,11 @@ export function hoyEnColombia(ahora: Date = new Date()): string {
   }).format(ahora);
 }
 
+/** Hora del día en Colombia (0 a 23) de un instante en milisegundos. */
+export function horaEnColombia(ms: number): number {
+  return Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Bogota", hour: "numeric", hourCycle: "h23" }).format(ms));
+}
+
 const DIA_MS = 86_400_000;
 
 export function aDia(fecha: string): number {

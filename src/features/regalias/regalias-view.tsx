@@ -307,18 +307,18 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
       <ul className="divide-y divide-linea text-sm lg:grid lg:grid-cols-4 lg:divide-x lg:divide-y-0">
         {filas.map((p) => (
           <li key={p.trimestre} className="grid gap-1 px-4 py-3 sm:px-5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-medium">{nombreTrimestre(p.trimestre)}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium whitespace-nowrap">{nombreTrimestre(p.trimestre)}</span>
               {editando?.t === p.trimestre ? (
-                <span className="flex items-center gap-2">
+                <span className="flex w-full items-center gap-2">
                   <Input
-                    type="number"
+                    type="text"
                     inputMode="decimal"
-                    step="0.01"
                     aria-label={`Precio base del ${nombreTrimestre(p.trimestre)}, carbón ${TIPO_CARBON_EN_FRASE[tipo]}`}
-                    value={editando.valor || ""}
-                    onChange={(e) => setEditando({ t: p.trimestre, valor: Number(e.target.value) })}
-                    className="h-8 w-32"
+                    value={editando.valor ? `$ ${editando.valor.toLocaleString("es-CO")}` : ""}
+                    placeholder="$ 0"
+                    onChange={(e) => setEditando({ t: p.trimestre, valor: Number(e.target.value.replace(/[^\d,]/g, "").replace(",", ".")) || 0 })}
+                    className="h-8 min-w-0 flex-1 tabular-nums"
                   />
                   <Button
                     tamano="sm"
@@ -326,6 +326,9 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
                     onClick={() => setConfirmando({ t: p.trimestre, antes: p.precio, valor: editando.valor })}
                   >
                     Guardar
+                  </Button>
+                  <Button tamano="sm" variante="secundario" onClick={() => setEditando(null)}>
+                    Cancelar
                   </Button>
                 </span>
               ) : (

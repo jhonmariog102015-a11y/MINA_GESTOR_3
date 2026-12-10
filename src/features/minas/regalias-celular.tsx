@@ -331,7 +331,7 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
       <Hoja abierta={certificado} onClose={() => setCertificado(false)} titulo={`Certificado de regalías ${anio}`} sub={`${mina.nombre} · ${rango(declaradas) ? `${rango(declaradas)} declarados` : "sin meses declarados"}`}>
         <div className="grid gap-3 px-4 pt-3 pb-5">
           <p className="text-sm text-tinta-suave">Se descarga la tabla de regalías de la mina, mes por mes, con su estado y el precio base.</p>
-          <ExportButtons que={`las regalías de ${mina.nombre} ${anio}`} />
+          <ExportButtons enCelular que={`las regalías de ${mina.nombre} ${anio}`} />
           <Compartir
             texto={`Regalías ${anio} de ${mina.nombre} (título ${titulo?.codigo ?? ""}): declarado ${fmtEntero(tDecl)} t${rango(declaradas) ? ` (${rango(declaradas)})` : ""}, por declarar ${fmtEntero(tPor)} t, total ${fmtEntero(tTotal)} t.`}
           />

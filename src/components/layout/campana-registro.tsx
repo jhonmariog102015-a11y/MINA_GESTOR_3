@@ -13,7 +13,7 @@ import type { Mina } from "@/lib/types";
 /** Cuántas filas se ven antes de "Ver más" en el grupo de hoy. */
 const VISIBLES = 4;
 
-type Falta = { mina: Mina; anterior: boolean; hoy: boolean };
+export type Falta = { mina: Mina; anterior: boolean; hoy: boolean };
 
 /**
  * Minas que no han registrado producción: el último día hábil (ya debió quedar) y hoy (aún pueden).
@@ -36,7 +36,7 @@ function diaCorto(fecha: string) {
   return `${dias[diaSemana(fecha)]} ${Number(fecha.slice(8, 10))}`;
 }
 
-function textoFalta(f: Falta, anterior: string) {
+export function textoFalta(f: Falta, anterior: string) {
   if (f.anterior && f.hoy) return `Falta ${diaCorto(anterior)} y hoy`;
   if (f.anterior) return `Falta ${diaCorto(anterior)}`;
   return "Falta hoy";
@@ -186,7 +186,7 @@ function HojaAvisos({
             hoy, que aún puede registrar.
           </p>
           <p>
-            Los domingos no se espera registro. Si una mina no trabajó, toque <strong>Sin producción</strong> en su fila y escriba el motivo:
+            Los domingos no se espera registro. Si una mina no trabajó, use <strong>Sin producción</strong> en su fila y escriba el motivo:
             cuenta como registrada y sale del aviso.
           </p>
           <button
@@ -276,12 +276,12 @@ function FilaMina({
             type="button"
             aria-expanded={eligiendoDia}
             onClick={() => setEligiendoDia((v) => !v)}
-            className={cn(enlace, "text-marca-fuerte hover:bg-stone-100", eligiendoDia && "bg-stone-100")}
+            className={cn(enlace, "text-marca-fuerte hover:bg-stone-100 lg:border lg:border-borde-campo lg:text-tinta", eligiendoDia && "bg-stone-100")}
           >
             Sin producción
           </button>
         ) : (
-          <Link href={hrefRegistro(f.mina.id, fecha, cola, true)} onClick={onIr} className={cn(enlace, "text-marca-fuerte hover:bg-stone-100")}>
+          <Link href={hrefRegistro(f.mina.id, fecha, cola, true)} onClick={onIr} className={cn(enlace, "text-marca-fuerte hover:bg-stone-100 lg:border lg:border-borde-campo lg:text-tinta")}>
             Sin producción
           </Link>
         )}
@@ -291,7 +291,7 @@ function FilaMina({
       </div>
       {dosDias && eligiendoDia && (
         <div role="group" aria-label={`${f.mina.nombre}: ¿qué día no hubo producción?`} className="mx-4 mb-3 rounded-lg bg-stone-100 p-2">
-          <p className="px-2 pt-1 pb-2 text-[13px] font-semibold text-tinta-suave">¿Qué día no hubo producción? Después escribe el motivo.</p>
+          <p className="px-2 pt-1 pb-2 text-[13px] font-semibold text-tinta-suave">¿Qué día no hubo producción? Después escriba el motivo.</p>
           <div className="grid gap-1">
             <Link href={hrefRegistro(f.mina.id, anterior, cola, true)} onClick={onIr} className={cn("flex min-h-11 items-center rounded-md bg-panel px-3", FOCO)}>
               {fechaCortaLarga(anterior).replace(/^el /, "El ")} (empiece por este)

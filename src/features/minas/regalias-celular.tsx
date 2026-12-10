@@ -98,10 +98,24 @@ export function RegaliasCelular({
   const entrada = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState<Regalia | null>(null);
   const [pdfPara, setPdfPara] = useState<Regalia | null>(null);
+  // Error del archivo elegido, junto al botón (no en un aviso que se va): qué pasó y cómo seguir.
+  const [errorPdf, setErrorPdf] = useState<string | null>(null);
   async function subir(archivo: File | undefined) {
     const r = pdfPara;
     if (!archivo || !r) return;
-    if (archivo.size > MAX_PDF_MB * 1024 * 1024) return avisar(`El PDF pesa demasiado (máximo ${MAX_PDF_MB} MB).`, "error");
+    setErrorPdf(null);
+    const esPdf = archivo.type === "application/pdf" || archivo.name.toLowerCase().endsWith(".pdf");
+    const limpiar = () => {
+      if (entrada.current) entrada.current.value = "";
+    };
+    if (!esPdf) {
+      limpiar();
+      return setErrorPdf(`«${archivo.name}» no es un PDF. Suba el soporte de ${nombreMes(r.mes)} en PDF, de hasta ${MAX_PDF_MB} MB.`);
+    }
+    if (archivo.size > MAX_PDF_MB * 1024 * 1024) {
+      limpiar();
+      return setErrorPdf(`«${archivo.name}» pesa ${(archivo.size / 1024 / 1024).toLocaleString("es-CO", { maximumFractionDigits: 1 })} MB y el máximo es ${MAX_PDF_MB} MB. Guárdelo más liviano o escanee en menor calidad.`);
+    }
     const f = new FormData();
     f.set("archivo", archivo);
     setSubiendo(r);
@@ -109,6 +123,7 @@ export function RegaliasCelular({
     setSubiendo(null);
     if (entrada.current) entrada.current.value = "";
     if (ok) avisar(`PDF de ${nombreMes(r.mes)} guardado.`);
+    else setErrorPdf(`No se pudo subir el PDF de ${nombreMes(r.mes)}. Revise la conexión e intente de nuevo.`);
   }
   const pedirPdf = (r: Regalia) => {
     setPdfPara(r);
@@ -233,11 +248,17 @@ export function RegaliasCelular({
         porDeclarar.length > 0 && (
           <div className="border-b border-linea bg-panel px-4 py-3 lg:mt-3.5 lg:flex lg:items-center lg:gap-3 lg:rounded-[10px] lg:border lg:px-4">
             {sinPdf.length > 0 && (
-              <p id="regalias-falta" className="mb-2.5 flex gap-2 text-sm leading-5 text-amber-800 lg:mb-0 lg:flex-1 lg:text-[15px]">
+              <p id="regalias-falta" className={cn("mb-2.5 flex gap-2 text-sm leading-5 text-amber-800 lg:mb-0 lg:flex-1 lg:text-[15px]", errorPdf && "lg:hidden")}>
                 <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />
                 {listos.length > 0
                   ? `${may(listaMeses(listos.map((r) => r.mes)))} ${listos.length === 1 ? "tiene" : "tienen"} su PDF. A ${listaMeses(sinPdf.map((r) => r.mes))} le falta el PDF.`
                   : `Para declarar ${listaMeses(sinPdf.map((r) => r.mes))} falta subir el soporte en PDF.`}
+              </p>
+            )}
+            {errorPdf && (
+              <p role="alert" className="mb-2.5 flex gap-2 rounded-md bg-rose-50 px-3 py-2 text-sm leading-5 text-rose-900 lg:order-first lg:mb-0 lg:flex-1">
+                <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />
+                <span className="flex-1">{errorPdf}</span>
               </p>
             )}
             {listos.length > 0 ? (
@@ -261,7 +282,7 @@ export function RegaliasCelular({
                 className={cn("mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded border border-borde-campo bg-panel font-semibold lg:mt-0 lg:h-11 lg:w-auto lg:rounded-lg lg:px-4 lg:hover:bg-stone-50", FOCO)}
               >
                 {subiendo ? <Loader2 className="size-[18px] animate-spin" aria-hidden /> : <Upload className="size-[18px]" aria-hidden />}
-                {subiendo ? "Subiendo…" : `Subir PDF de ${nombreMes(sinPdf[0].mes)}`}
+                {subiendo ? `Subiendo el PDF de ${nombreMes(subiendo.mes)}…` : errorPdf ? "Elegir otro archivo" : `Subir PDF de ${nombreMes(sinPdf[0].mes)}`}
               </button>
             )}
           </div>
@@ -276,7 +297,15 @@ export function RegaliasCelular({
           <span className="hidden lg:block">Soporte</span>
           <span className="hidden lg:block">Revisión</span>
           <span className="text-right">Toneladas</span>
-          <span className="hidden lg:block" />
+          <span className="hidden text-right lg:block">
+            <button
+              type="button"
+              onClick={() => setAbiertos((s) => (s.size >= 4 ? new Set() : new Set([1, 2, 3, 4])))}
+              className={cn("font-semibold text-marca-fuerte underline", FOCO)}
+            >
+              {abiertos.size >= 4 ? "Cerrar todos" : "Abrir todos"}
+            </button>
+          </span>
         </div>
         {[1, 2, 3, 4].map((t) => {
           const meses = filas.filter((r) => Math.ceil(r.mes / 3) === t);
@@ -284,6 +313,8 @@ export function RegaliasCelular({
           if (meses.length === 0 && !curso) return null;
           const abierto = abiertos.has(t);
           const p = precio(t);
+          const nDecl = meses.filter((r) => r.estado === "DECLARADO").length;
+          const nTerm = meses.filter((r) => terminado(r)).length;
           return (
             <section key={t} aria-label={`${ORDINAL[t - 1]} trimestre`}>
               <button
@@ -297,16 +328,41 @@ export function RegaliasCelular({
                     return n;
                   })
                 }
-                className={cn("grid min-h-12 w-full grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-linea bg-stone-100 py-1.5 pr-2.5 pl-2.5 text-left lg:bg-[#f7f3ea] lg:pr-32 lg:pl-4 lg:hover:bg-[#f2ecdf]", FOCO)}
+                className={cn(
+                  "relative grid min-h-12 w-full grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-linea bg-stone-100 py-1.5 pr-2.5 pl-2.5 text-left",
+                  "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_6.5rem_7rem_7rem] lg:gap-0 lg:bg-[#f7f3ea] lg:pr-4 lg:pl-11 lg:hover:bg-[#f2ecdf]",
+                  FOCO,
+                )}
               >
-                {abierto ? <ChevronDown className="size-[18px] text-marca-fuerte" aria-hidden /> : <ChevronRight className="size-[18px] text-marca-fuerte" aria-hidden />}
-                <span className="leading-[18px] lg:flex lg:items-baseline lg:gap-4">
-                  <span className="block font-bold lg:w-48">{ORDINAL[t - 1]} trimestre</span>
-                  <span className={cn("text-[13px]", p === null ? "font-semibold text-amber-800" : "text-tinta-suave")}>
-                    Precio base {p === null ? "pendiente de la UPME" : `${fmtPesos(p)}/t`}
+                {abierto ? (
+                  <ChevronDown className="size-[18px] text-marca-fuerte lg:absolute lg:left-4" aria-hidden />
+                ) : (
+                  <ChevronRight className="size-[18px] text-marca-fuerte lg:absolute lg:left-4" aria-hidden />
+                )}
+                <span className="leading-[18px] lg:contents">
+                  <span className="lg:flex lg:flex-col">
+                    <span className="block font-bold">{ORDINAL[t - 1]} trimestre</span>
+                    <span className={cn("text-[13px]", p === null ? "font-semibold text-amber-800" : "text-tinta-suave")}>
+                      Precio base {p === null ? "pendiente de la UPME" : `${fmtPesos(p)}/t`}
+                    </span>
                   </span>
+                  {/* Computador: cuántos meses quedaron declarados, sin tener que abrir el trimestre. */}
+                  <span
+                    className={cn(
+                      "hidden text-sm font-semibold lg:block",
+                      nTerm === 0 ? "text-tinta-suave" : nDecl === nTerm ? "text-emerald-800" : "text-amber-800",
+                    )}
+                  >
+                    {nTerm === 0
+                      ? "en curso"
+                      : `${nDecl} de ${nTerm} ${nTerm === 1 ? "declarado" : "declarados"}`}
+                    {nTerm > 0 && nTerm < meses.length + (curso ? 1 : 0) && <span className="font-normal text-tinta-suave"> · 1 en curso</span>}
+                  </span>
+                  <span className="hidden lg:block" />
+                  <span className="hidden lg:block" />
                 </span>
-                <span className="font-bold tabular-nums">{fmtEntero(meses.reduce((s, r) => s + r.toneladasDeclaradas, 0))}</span>
+                <span className="text-right font-bold tabular-nums">{fmtEntero(meses.reduce((s, r) => s + r.toneladasDeclaradas, 0))}</span>
+                <span className="hidden lg:block" />
               </button>
               {abierto && (
                 <ul>
@@ -530,6 +586,7 @@ function ConfirmarDeclaracion({
   const datos = useDatos();
   const [marcados, setMarcados] = useState<Set<string>>(() => new Set(meses.map((r) => r.id)));
   const [enviando, setEnviando] = useState(false);
+  const [fallo, setFallo] = useState(false);
   const elegidos = meses.filter((r) => marcados.has(r.id));
   const toneladas = elegidos.reduce((s, r) => s + r.toneladasDeclaradas, 0);
   const uno = meses.length === 1 ? meses[0] : null;
@@ -538,9 +595,11 @@ function ConfirmarDeclaracion({
 
   async function declarar() {
     setEnviando(true);
+    setFallo(false);
     const ok = await datos.cambiarEstadoRegalias(elegidos.map((r) => r.id), "DECLARADO");
     setEnviando(false);
     if (ok) onHecho(elegidos);
+    else setFallo(true);
   }
 
   const fila = (k: string, v: React.ReactNode, sub?: string) => (
@@ -620,6 +679,15 @@ function ConfirmarDeclaracion({
               : "Queda declarado hoy con el soporte en PDF. Si después hay un error, se corrige con una revisión nueva."}
           </span>
         </p>
+        {fallo && (
+          <p role="alert" className="mt-3 flex gap-2 rounded bg-rose-50 px-3 py-2.5 text-sm leading-5 text-rose-900">
+            <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />
+            <span>
+              No se pudo declarar {uno ? nombreMes(uno.mes) : "los meses"}. No se envió nada y lo que eligió sigue aquí: revise la conexión y vuelva a
+              intentarlo.
+            </span>
+          </p>
+        )}
       </div>
       <div className="grid grid-cols-[1fr_2fr] gap-2.5 px-4 pt-4 pb-5">
         <button type="button" onClick={onClose} disabled={enviando} className={cn("h-12 rounded border border-borde-campo font-semibold disabled:opacity-50", FOCO)}>
@@ -633,7 +701,7 @@ function ConfirmarDeclaracion({
           className={cn("flex h-12 items-center justify-center gap-2 rounded bg-marca px-2 font-bold text-riel disabled:opacity-70", FOCO)}
         >
           {enviando && <Loader2 className="size-[18px] animate-spin" aria-hidden />}
-          {enviando ? `Enviando ${uno ? nombreMes(uno.mes) : "meses"}…` : etiqueta}
+          {enviando ? `Enviando ${uno ? nombreMes(uno.mes) : "meses"}…` : fallo ? "Intentar de nuevo" : etiqueta}
         </button>
       </div>
     </Hoja>

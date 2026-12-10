@@ -49,7 +49,8 @@ export function StatCard({
     // @container: el tamaño de la cifra depende del ancho de la tarjeta, no de la pantalla,
     // así en celular (dos tarjetas por fila) la cifra cabe completa en una línea.
     <Card className={cn("@container relative overflow-hidden p-3.5 sm:p-4", className)}>
-      <span className={cn("absolute inset-y-0 left-0 w-1", barra)} aria-hidden />
+      {/* En el computador las cifras van limpias, sin la franja de color al costado. */}
+      <span className={cn("absolute inset-y-0 left-0 w-1 lg:hidden", barra)} aria-hidden />
       <div className="flex items-start justify-between gap-2 text-[13px] leading-snug text-tinta-suave sm:text-sm">
         <span>{etiqueta}</span>
         {icono}

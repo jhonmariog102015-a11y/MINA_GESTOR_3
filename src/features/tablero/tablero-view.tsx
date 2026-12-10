@@ -20,6 +20,8 @@ import { puedeConsultar, puedeVerFinanzas } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
 import { situacionPlazo } from "@/lib/calculos";
 import { PlazoBadge } from "@/features/requerimientos/requerimientos-card";
+import { textoFalta, usePendientesRegistro, type Falta } from "@/components/layout/campana-registro";
+import { permite } from "@/lib/estado-mina";
 import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
 
 export function TableroView() {
@@ -29,6 +31,9 @@ export function TableroView() {
   const { tituloId, minaId, setTituloId, setMinaId } = useFiltroTituloMina();
   const [unidad, setUnidad] = useState<Unidad>("toneladas");
   const finanzas = puedeVerFinanzas(rol);
+  // Lo mismo que cuenta la campana, mina por mina, para la columna "registro de hoy" de la tabla.
+  const pendientes = usePendientesRegistro();
+  const faltaDe = new Map(pendientes.faltas.map((f) => [f.mina.id, f]));
 
   const rango = rangoDePeriodo(periodo, datos.hoy);
   const tituloPorId = (id: string) => datos.titulos.find((t) => t.id === id);
@@ -154,7 +159,7 @@ export function TableroView() {
       <Card className="mt-5">
         <CardHeader
           titulo="Comparativo de minas"
-          descripcion="Toque una mina para ver su detalle"
+          descripcion="Elija una mina para ver su detalle. Bajo cada nombre, si ya tiene el registro de producción de hoy."
           accion={
             finanzas && (
               <Link href="/margen" className="text-sm font-medium text-marca-fuerte hover:underline">
@@ -195,7 +200,7 @@ export function TableroView() {
         <TableWrap titulo="Comparativo de minas" className="hidden sm:block">
           <thead>
             <tr>
-              <Th className="left-0 z-20">Mina</Th>
+              <Th className="left-0 z-20">Mina · registro de hoy</Th>
               <Th>Título</Th>
               <Th num>Carbón</Th>
               <Th num>Peña</Th>
@@ -218,6 +223,7 @@ export function TableroView() {
                   <Link href={`/minas/${mina.id}`} className="text-marca-fuerte hover:underline">
                     {mina.nombre}
                   </Link>
+                  <EstadoRegistro falta={faltaDe.get(mina.id)} anterior={pendientes.anterior} activa={permite(mina.estado, "produce")} />
                 </th>
                 <Td className="font-mono text-xs">{tituloPorId(mina.tituloId)?.codigo}</Td>
                 <Td num>{fmtTon(mm.produccion.tonCarbon)}</Td>
@@ -237,6 +243,23 @@ export function TableroView() {
         </TableWrap>
       </Card>
     </Restringido>
+  );
+}
+
+/** "Falta hoy" (ámbar), "Falta lun 7 y hoy" (rojo) o "Al día" (verde): el estado del registro de la mina, con texto y color. */
+function EstadoRegistro({ falta, anterior, activa }: { falta?: Falta; anterior: string; activa: boolean }) {
+  if (!activa) return null;
+  const tono = falta ? (falta.anterior ? "rojo" : "ambar") : "ok";
+  return (
+    <span
+      className={cn(
+        "mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold",
+        tono === "rojo" ? "text-rose-800" : tono === "ambar" ? "text-amber-800" : "text-emerald-800",
+      )}
+    >
+      <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-rose-700" : tono === "ambar" ? "bg-amber-600" : "bg-emerald-700")} />
+      {falta ? textoFalta(falta, anterior) : "Al día"}
+    </span>
   );
 }
 

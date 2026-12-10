@@ -8,11 +8,11 @@ import { cargarEmpresa } from "@/server/cargar-datos";
 
 export default function IngresoPage({ searchParams }: PageProps<"/">) {
   return (
-    <main className="min-h-dvh bg-riel text-stone-100 lg:grid lg:grid-cols-[1.15fr_1fr]">
+    <main className="min-h-dvh bg-riel text-stone-100 lg:grid lg:grid-cols-[9fr_11fr]">
       <Suspense fallback={<section className="h-56 bg-riel lg:h-auto lg:min-h-dvh" aria-hidden />}>
         <Portada />
       </Suspense>
-      <section className="px-5 pt-1 pb-8 lg:flex lg:items-center lg:justify-center lg:p-12">
+      <section className="px-5 pt-1 pb-8 lg:flex lg:items-start lg:justify-center lg:border-l lg:border-white/10 lg:px-12 lg:pt-[18vh] lg:pb-12">
         <Suspense fallback={null}>
           <SiYaInicioSesion />
         </Suspense>

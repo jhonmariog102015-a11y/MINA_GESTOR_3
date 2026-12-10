@@ -109,3 +109,10 @@ button:not(:disabled),
 dialog::backdrop {
   background: rgb(28 25 23 / 0.45);
 }
+
+/* En el computador, el panel de avisos de la campana cuelga de la barra sin oscurecer la página. */
+@media (min-width: 64rem) {
+  dialog.panel-anclado::backdrop {
+    background: transparent;
+  }
+}

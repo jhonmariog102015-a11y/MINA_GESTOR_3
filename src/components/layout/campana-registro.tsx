@@ -68,7 +68,7 @@ export function CampanaRegistro() {
         aria-haspopup="dialog"
         aria-label={etiqueta}
         title={etiqueta}
-        className={cn("relative grid size-11 place-items-center rounded-lg text-stone-100 hover:bg-white/10", FOCO)}
+        className={cn("relative grid size-11 place-items-center rounded-lg text-stone-100 hover:bg-white/10 lg:order-last", abierta && "bg-white/10", FOCO)}
       >
         <Bell className="size-[21px]" aria-hidden />
         {n > 0 && (
@@ -124,22 +124,23 @@ function HojaAvisos({
 
   const grupo = (titulo: string, tono: "rojo" | "ambar", lista: Falta[], limitar = false) => {
     if (lista.length === 0) return null;
-    const vista = limitar && !todas ? lista.slice(0, VISIBLES) : lista;
+    // En el computador caben todas: las que en el celular esperan a "Ver más" solo se ocultan en pantallas chicas.
+    const oculta = (k: number) => limitar && !todas && k >= VISIBLES;
     return (
       <section aria-label={`${titulo}: ${lista.length}`}>
         <h3 className={cn("bg-stone-100 px-4 py-2 text-[13px] font-bold", tono === "rojo" ? "text-rose-800" : "text-amber-800")}>
           {titulo} · {lista.length}
         </h3>
         <ul>
-          {vista.map((f) => (
-            <FilaMina key={f.mina.id} f={f} tono={tono} texto={textoFalta(f, anterior)} anterior={anterior} hoy={hoy} cola={colaIds} onIr={onClose} fecha={fechaDe(f)} />
+          {lista.map((f, k) => (
+            <FilaMina key={f.mina.id} className={oculta(k) ? "max-lg:hidden" : undefined} f={f} tono={tono} texto={textoFalta(f, anterior)} anterior={anterior} hoy={hoy} cola={colaIds} onIr={onClose} fecha={fechaDe(f)} />
           ))}
         </ul>
         {limitar && !todas && lista.length > VISIBLES && (
           <button
             type="button"
             onClick={() => setTodas(true)}
-            className={cn("flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-marca-fuerte", FOCO)}
+            className={cn("flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-marca-fuerte lg:hidden", FOCO)}
           >
             Ver {lista.length - VISIBLES} más <ChevronDown className="size-4" aria-hidden />
           </button>
@@ -156,7 +157,11 @@ function HojaAvisos({
         if (e.target === e.currentTarget) onClose();
       }}
       aria-labelledby="avisos-titulo"
-      className="mx-0 mt-auto mb-0 flex max-h-[88dvh] w-full max-w-none flex-col overflow-hidden rounded-t-xl bg-panel p-0 pb-[env(safe-area-inset-bottom)] text-tinta shadow-xl backdrop:bg-black/50 open:flex sm:m-auto sm:max-w-lg sm:rounded-xl [&:not([open])]:hidden"
+      className={cn(
+        "mx-0 mt-auto mb-0 flex max-h-[88dvh] w-full max-w-none flex-col overflow-hidden rounded-t-xl bg-panel p-0 pb-[env(safe-area-inset-bottom)] text-tinta shadow-xl backdrop:bg-black/50 open:flex sm:m-auto sm:max-w-lg sm:rounded-xl [&:not([open])]:hidden",
+        // Computador: panel anclado bajo la campana, sin oscurecer la página (se cierra con clic afuera o Esc).
+        "panel-anclado lg:fixed lg:inset-auto lg:top-[calc(3.5rem+env(safe-area-inset-top)+0.5rem)] lg:right-6 lg:m-0 lg:max-h-[calc(100dvh-5rem)] lg:w-[34rem] lg:max-w-[calc(100vw-3rem)] lg:rounded-xl lg:pb-0 lg:shadow-[0_18px_48px_rgb(0_0_0/0.28),0_0_0_1px_rgb(0_0_0/0.06)] lg:backdrop:bg-transparent",
+      )}
     >
       <div className="flex items-start gap-2 border-b border-linea py-3 pr-2 pl-4">
         <div className="min-w-0 flex-1">
@@ -233,6 +238,7 @@ function fechaCortaLarga(fecha: string) {
 }
 
 function FilaMina({
+  className,
   f,
   tono,
   texto,
@@ -242,6 +248,7 @@ function FilaMina({
   fecha,
   onIr,
 }: {
+  className?: string;
   f: Falta;
   tono: "rojo" | "ambar";
   texto: string;
@@ -253,10 +260,10 @@ function FilaMina({
 }) {
   const [eligiendoDia, setEligiendoDia] = useState(false);
   const dosDias = f.anterior && f.hoy;
-  const enlace = cn("inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold", FOCO);
+  const enlace = cn("inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold lg:h-9", FOCO);
   return (
-    <li className="border-b border-stone-100">
-      <div className="flex items-center gap-1 py-1.5 pr-2 pl-4">
+    <li className={cn("border-b border-stone-100", className)}>
+      <div className="flex items-center gap-1 py-1.5 pr-2 pl-4 lg:py-1 lg:pr-4">
         <span className="min-w-0 flex-1 leading-5">
           <span className="block truncate font-semibold">{f.mina.nombre}</span>
           <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-semibold", tono === "rojo" ? "text-rose-800" : "text-amber-800")}>

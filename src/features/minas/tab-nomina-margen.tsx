@@ -36,8 +36,8 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
   const ajustes = datos.ajustes.filter((a) => a.minaId === mina.id && a.anio === anio && a.mes === mes);
 
   return (
-    <div className="grid gap-5">
-      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 max-sm:gap-3">
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4 max-sm:border-t-0 max-sm:py-3">
         <Select aria-label="Mes" value={mesSel} onChange={(e) => setMesSel(e.target.value)} className="capitalize sm:w-52">
           {mesesRecientes(datos.hoy).map((x) => (
             <option key={`${x.anio}-${x.mes}`} value={`${x.anio}-${x.mes}`}>
@@ -50,13 +50,45 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
             <Upload className="size-4" aria-hidden /> Subir nómina
           </Button>
         ) : (
-          <p className="inline-flex items-center gap-1.5 text-sm text-tinta-suave">
+          <p className="inline-flex items-center gap-1.5 text-sm text-tinta-suave max-sm:hidden">
             <Lock className="size-4 shrink-0" aria-hidden /> Solo el administrador y el superadministrador pueden subir la nómina y ajustar el margen.
           </p>
         )}
       </Card>
 
-      <div className="cifras-movil grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* Celular: el margen como una cuenta, de arriba abajo. */}
+      <Card className="p-4 sm:hidden">
+        <h2 className="mb-2 font-display text-[15px] font-bold">Margen de {nombreMes(mes)}</h2>
+        <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-[15px] tabular-nums">
+          <dt>
+            Ingresos <span className="text-sm text-tinta-suave">{fmtTon(m.toneladasDespachadas)} × {fmtPesos(m.precioTonelada)}</span>
+          </dt>
+          <dd className="text-right">{fmtMillones(m.ingresos)}</dd>
+          <dt>
+            Nómina <span className="text-sm text-tinta-suave">{m.trabajadoresNomina ? `${fmtEntero(m.trabajadoresNomina)} trabajadores` : ""}</span>
+            {m.manoDeObraPorTonelada !== null && (
+              <span className="block text-sm text-tinta-suave">
+                mano de obra: {fmtPesos(m.manoDeObraPorTonelada)} por tonelada producida ({fmtTon(m.toneladasCarbon)})
+              </span>
+            )}
+          </dt>
+          <dd className="text-right">{m.nomina === null ? "Pendiente" : `− ${fmtMillones(m.nomina)}`}</dd>
+          <dt>
+            Otros <span className="text-sm text-tinta-suave">({ajustes.length})</span>
+          </dt>
+          <dd className="text-right">{m.ajustes < 0 ? `− ${fmtMillones(-m.ajustes)}` : fmtMillones(m.ajustes)}</dd>
+          <dt className="border-t border-tinta pt-1.5 font-bold">Margen</dt>
+          <dd className="border-t border-tinta pt-1.5 text-right font-display text-lg font-bold">{m.margen === null ? "Falta la nómina" : fmtMillones(m.margen)}</dd>
+          {m.margenPct !== null && <dd className="col-span-2 text-right text-sm text-tinta-suave">{fmtPct(m.margenPct)} de los ingresos</dd>}
+        </dl>
+        {!admin && (
+          <p className="mt-3 flex items-start gap-1.5 text-sm text-tinta-suave">
+            <Lock className="mt-0.5 size-4 shrink-0" aria-hidden /> Solo la administración sube la nómina y ajusta el margen.
+          </p>
+        )}
+      </Card>
+
+      <div className="cifras-movil grid grid-cols-2 gap-3 max-sm:hidden lg:grid-cols-4">
         <StatCard
           etiqueta="Ingresos"
           valor={fmtMillones(m.ingresos)}
@@ -83,10 +115,29 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
 
         <Card>
           <CardHeader titulo="Nóminas cargadas" descripcion="Una por mes. Si se vuelve a subir, sube su revisión." />
+          {nominas.length > 0 && (
+            <ul className="divide-y divide-linea sm:hidden">
+              {nominas.map((n) => (
+                <li key={n.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <FileSpreadsheet className="size-5 shrink-0 text-marca-fuerte" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold capitalize">
+                      {nombreMes(n.mes)} {n.anio}
+                    </span>
+                    <span className="block text-sm text-tinta-suave tabular-nums">
+                      {fmtEntero(n.trabajadores)} trab. · {fechaCorta(n.fechaCarga)} · {n.cargadoPor}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right font-semibold tabular-nums">{fmtPesos(n.totalPesos)}</span>
+                  {n.revision > 1 && <RevisionBadge registro={n} titulo={`Nómina de ${nombreMes(n.mes)}`} />}
+                </li>
+              ))}
+            </ul>
+          )}
           {nominas.length === 0 ? (
             <p className="py-12 text-center text-sm text-tinta-suave">Todavía no hay nóminas cargadas.</p>
           ) : (
-            <TableWrap titulo="Nóminas cargadas">
+            <TableWrap titulo="Nóminas cargadas" className="max-sm:hidden">
               <thead>
                 <tr>
                   <Th>Mes</Th>
@@ -216,8 +267,14 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
                     {editable && (
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`¿Quitar el ajuste "${a.concepto}" (${fmtPesos(a.valor)})? El margen del mes cambia.`)) void datos.quitarAjuste(a.id);
+                        onClick={async () => {
+                          // Se quita de una vez y se puede deshacer: el aviso vuelve a agregar el mismo ajuste.
+                          if (await datos.quitarAjuste(a.id)) {
+                            avisar(`Se quitó «${a.concepto}» (${fmtPesos(a.valor)}).`, "info", {
+                              etiqueta: "Deshacer",
+                              alHacer: () => void datos.agregarAjuste({ minaId: a.minaId, anio: a.anio, mes: a.mes, concepto: a.concepto, valor: a.valor }),
+                            });
+                          }
                         }}
                         aria-label={`Quitar ajuste ${a.concepto}`}
                         className="grid size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-rose-700"

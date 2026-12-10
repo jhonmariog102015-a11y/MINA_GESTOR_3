@@ -88,7 +88,7 @@ export function MinaView({ minaId }: { minaId: string }) {
         ]}
       />
 
-      <div className="mt-5">
+      <div className="mt-5 max-sm:mt-0">
         {pestana === "resumen" && <TabResumen mina={mina} tituloCodigo={titulo.codigo} />}
         {pestana === "produccion" && <TabProduccion mina={mina} />}
         {pestana === "novedades" && <TabNovedades mina={mina} />}

@@ -5,14 +5,14 @@ import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Select } from "@/components/ui/fields";
+import { Field, Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { ExportButtons, ExportarCelular } from "@/components/export-buttons";
 import { SelectorPeriodo, usePeriodo } from "@/components/filtros";
 import { SoloSi } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
 import { ORDEN_TIPOS_NOVEDAD, TIPOS_NOVEDAD, etiquetaTipoNovedad } from "@/lib/tipo-novedad";
-import { enRango, fechaCorta, rangoDePeriodo } from "@/lib/fechas";
+import { NOMBRES_DIA, diaSemana, enRango, fechaCorta, rangoDePeriodo } from "@/lib/fechas";
 import { puedeCorregir, puedeRegistrar } from "@/lib/permisos";
 import { useSesion } from "@/lib/datos/sesion";
 import { CorregirNovedadDialog } from "./corregir-novedad-dialog";
@@ -32,10 +32,28 @@ export function TabNovedades({ mina }: { mina: Mina }) {
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.turno - a.turno);
 
   return (
-    <div className="grid gap-5">
-      <Card className="flex flex-wrap items-start justify-between gap-3 p-4">
-        <SelectorPeriodo valor={periodo} onChange={setPeriodo} />
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 max-sm:gap-3">
+      <Card className="flex flex-wrap items-start justify-between gap-3 p-4 max-sm:border-t-0 max-sm:py-1">
+        <SelectorPeriodo
+          valor={periodo}
+          onChange={setPeriodo}
+          detalle={tipo === "TODOS" ? "todos los tipos" : etiquetaTipoNovedad(tipo).toLowerCase()}
+          extra={
+            <Field etiqueta="Tipo de novedad">
+              {(id) => (
+                <Select id={id} value={tipo} onChange={(e) => setTipo(e.target.value as TipoNovedad | "TODOS")} className="h-12">
+                  <option value="TODOS">Todos los tipos</option>
+                  {ORDEN_TIPOS_NOVEDAD.map((t) => (
+                    <option key={t} value={t}>
+                      {etiquetaTipoNovedad(t)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          }
+        />
+        <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
           <Select
             aria-label="Tipo de novedad"
             value={tipo}
@@ -53,7 +71,44 @@ export function TabNovedades({ mina }: { mina: Mina }) {
         </div>
       </Card>
 
-      <Card>
+      {/* Celular: botón grande para registrar y una tarjeta por novedad. */}
+      <SoloSi permitido={puedeRegistrar}>
+        <Link
+          href={`/registro?tipo=novedad&mina=${mina.id}`}
+          className="flex h-12 items-center justify-center gap-2 rounded-lg bg-marca font-semibold text-tinta sm:hidden print:hidden"
+        >
+          <Plus className="size-5" aria-hidden /> Registrar novedad
+        </Link>
+      </SoloSi>
+      <ul className="-mx-4 divide-y divide-linea border-y border-linea bg-panel sm:hidden">
+        {registros.length === 0 && <li className="px-4 py-12 text-center text-sm text-tinta-suave">No hay novedades registradas en este período.</li>}
+        {registros.map((n) => (
+          <li key={n.id} className="px-4 py-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-sm font-semibold">
+                {NOMBRES_DIA[diaSemana(n.fecha)]} {fechaCorta(n.fecha)} · turno {n.turno}
+              </p>
+              <Badge tono={TIPOS_NOVEDAD[n.tipo].tono}>{etiquetaTipoNovedad(n.tipo)}</Badge>
+            </div>
+            <p className="mt-1 text-[15px] leading-snug whitespace-pre-line">{n.descripcion}</p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <p className="text-sm text-tinta-suave">{n.registradoPor}</p>
+              {editor && (
+                <button type="button" onClick={() => setCorrigiendo(n)} className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-marca-fuerte">
+                  <Pencil className="size-3.5" aria-hidden /> Corregir
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {registros.length > 0 && (
+        <p className="-mb-2 text-sm text-tinta-suave sm:hidden">
+          {registros.length} {registros.length === 1 ? "novedad" : "novedades"} en el período
+        </p>
+      )}
+
+      <Card className="max-sm:hidden">
         <CardHeader
           titulo="Novedades de turno"
           descripcion="Lo que pasó en cada turno: seguridad, gases, equipos, personal o terreno"

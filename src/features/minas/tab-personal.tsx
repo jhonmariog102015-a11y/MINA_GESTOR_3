@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, Search } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -45,21 +45,34 @@ export function TabPersonal({ mina }: { mina: Mina }) {
     .filter((t) => !q || t.nombre.toLowerCase().includes(q) || t.cedula.includes(q) || (verObs && t.observaciones?.toLowerCase().includes(q)))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
-  function cambiarEstado(id: string, estado: EstadoTrabajador) {
-    void datos.cambiarEstadoTrabajador(id, estado);
+  const avisar = useAviso();
+  const [ficha, setFicha] = useState<Trabajador | null>(null);
+  // Un cambio de un clic se puede deshacer desde el aviso (vuelve a guardar el estado anterior).
+  async function cambiarEstado(t: Trabajador, estado: EstadoTrabajador) {
+    const antes = t.estado;
+    if (await datos.cambiarEstadoTrabajador(t.id, estado)) {
+      avisar(`${t.nombre} quedó ${ETIQUETA_ESTADO[estado].toLowerCase()}.`, "info", {
+        etiqueta: "Deshacer",
+        alHacer: () => void datos.cambiarEstadoTrabajador(t.id, antes),
+      });
+    }
   }
 
   return (
-    <div className="grid gap-5">
-      <Card className="p-4 sm:p-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 max-sm:gap-3">
+      <Card className="p-4 sm:p-5 max-sm:border-t-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-sm text-tinta-suave">
+          <p className="text-sm text-tinta-suave max-sm:hidden">
             Personal efectivo:{" "}
             <span className="text-lg font-semibold text-tinta tabular-nums">{personalEfectivo(gente)}</span> bajo tierra de{" "}
             <span className="font-semibold text-tinta tabular-nums">{nominaActiva(gente)}</span> en nómina activa
           </p>
+          <p className="text-[15px] sm:hidden">
+            <strong className="font-display text-xl tabular-nums">{personalEfectivo(gente)}</strong> bajo tierra de{" "}
+            <strong className="tabular-nums">{nominaActiva(gente)}</strong> en nómina activa
+          </p>
         </div>
-        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
+        <div className="mt-4 flex flex-wrap gap-2 max-sm:mt-2" role="group" aria-label="Filtrar por estado">
           <Chip activo={filtro === "TODOS"} onClick={() => setFiltro("TODOS")} etiqueta="Todos" cantidad={gente.length} />
           {ORDEN_ESTADOS.map((e) => (
             <Chip
@@ -74,7 +87,63 @@ export function TabPersonal({ mina }: { mina: Mina }) {
         </div>
       </Card>
 
-      <Card>
+      {/* Celular: buscar y agregar en una fila, y una fila por trabajador con su estado. */}
+      <div className="-mx-4 border-y border-linea bg-panel sm:hidden">
+        <div className="flex items-center gap-2 border-b border-linea py-2 pr-2 pl-4">
+          <Search className="size-4 shrink-0 text-tinta-suave" aria-hidden />
+          <input
+            type="search"
+            aria-label={verObs ? "Buscar trabajador por nombre, cédula u observaciones" : "Buscar trabajador por nombre o cédula"}
+            placeholder={verObs ? "Nombre, cédula u observación" : "Nombre o cédula"}
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-tinta-suave"
+          />
+          <SoloSi permitido={puedeEditar}>
+            <Button onClick={() => setNuevo(true)} className="h-11 shrink-0">
+              <Plus className="size-4" aria-hidden /> Agregar
+            </Button>
+          </SoloSi>
+        </div>
+        <ul className="divide-y divide-linea">
+          {visibles.map((t) => (
+            <li key={t.id} className="flex items-center gap-2 px-4 py-2">
+              <button type="button" onClick={() => setFicha(t)} className="min-w-0 flex-1 text-left" aria-label={`Ficha de ${t.nombre}`}>
+                <span className="block truncate font-semibold">{t.nombre}</span>
+                <span className="block truncate text-sm text-tinta-suave tabular-nums">
+                  C.C. {t.cedula} · ver ficha
+                </span>
+              </button>
+              {editor ? (
+                <span className="relative shrink-0">
+                  <span className={cn("pointer-events-none absolute top-1/2 left-3 size-2 -translate-y-1/2 rounded-full", COLOR_ESTADO[t.estado])} aria-hidden />
+                  <select
+                    aria-label={`Estado de ${t.nombre}`}
+                    value={t.estado}
+                    onChange={(e) => void cambiarEstado(t, e.target.value as EstadoTrabajador)}
+                    className="h-10 appearance-none rounded-full border border-stone-300 bg-panel pr-8 pl-7 text-sm font-semibold"
+                  >
+                    {ORDEN_ESTADOS.map((e) => (
+                      <option key={e} value={e}>
+                        {ETIQUETA_ESTADO[e]}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-tinta-suave" aria-hidden />
+                </span>
+              ) : (
+                <span className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold">
+                  <span className={cn("size-2 rounded-full", COLOR_ESTADO[t.estado])} aria-hidden />
+                  {ETIQUETA_ESTADO[t.estado]}
+                </span>
+              )}
+            </li>
+          ))}
+          {visibles.length === 0 && <li className="px-4 py-10 text-center text-sm text-tinta-suave">Nadie coincide con la búsqueda.</li>}
+        </ul>
+      </div>
+
+      <Card className="max-sm:hidden">
         <CardHeader
           titulo="Trabajadores"
           descripcion={verObs ? "Busque por nombre, cédula u observaciones" : "Busque por nombre o cédula"}
@@ -131,7 +200,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
                     <Select
                       aria-label={`Estado de ${t.nombre}`}
                       value={t.estado}
-                      onChange={(e) => cambiarEstado(t.id, e.target.value as EstadoTrabajador)}
+                      onChange={(e) => void cambiarEstado(t, e.target.value as EstadoTrabajador)}
                       className="h-9 w-40 min-w-40 pl-2.5"
                     >
                       {ORDEN_ESTADOS.map((e) => (
@@ -176,6 +245,17 @@ export function TabPersonal({ mina }: { mina: Mina }) {
 
       {nuevo && <NuevoTrabajadorDialog mina={mina} onClose={() => setNuevo(false)} />}
       {anotando && <ObservacionesDialog key={anotando.id} trabajador={anotando} onClose={() => setAnotando(null)} />}
+      {ficha && (
+        <FichaTrabajador
+          key={ficha.id}
+          trabajador={ficha}
+          mina={mina}
+          editor={editor}
+          verObs={verObs}
+          onEstado={cambiarEstado}
+          onClose={() => setFicha(null)}
+        />
+      )}
       <ExportarCelular que="la lista de personal" className="mt-0" />
     </div>
   );
@@ -339,6 +419,94 @@ function NuevoTrabajadorDialog({ mina, onClose }: { mina: Mina; onClose: () => v
           </Field>
         </div>
       </div>
+    </Dialog>
+  );
+}
+
+/** Celular: la ficha del trabajador en una hoja. Quien edita cambia el estado y, si puede verlas, las observaciones. */
+function FichaTrabajador({
+  trabajador,
+  mina,
+  editor,
+  verObs,
+  onEstado,
+  onClose,
+}: {
+  trabajador: Trabajador;
+  mina: Mina;
+  editor: boolean;
+  verObs: boolean;
+  onEstado: (t: Trabajador, e: EstadoTrabajador) => Promise<void>;
+  onClose: () => void;
+}) {
+  const datos = useDatos();
+  const avisar = useAviso();
+  const [estado, setEstado] = useState(trabajador.estado);
+  const [obs, setObs] = useState(trabajador.observaciones ?? "");
+  const [guardando, setGuardando] = useState(false);
+  const cambioObs = verObs && obs.trim() !== (trabajador.observaciones ?? "");
+  const cambio = estado !== trabajador.estado || cambioObs;
+
+  async function guardar() {
+    setGuardando(true);
+    let ok = true;
+    if (cambioObs) {
+      ok = await datos.editarObservacionesTrabajador(trabajador.id, obs.trim());
+      if (ok && estado === trabajador.estado) avisar(`Observaciones de ${trabajador.nombre} guardadas.`);
+    }
+    if (ok && estado !== trabajador.estado) await onEstado(trabajador, estado);
+    setGuardando(false);
+    if (ok) onClose();
+  }
+
+  return (
+    <Dialog
+      abierto
+      onClose={onClose}
+      titulo={trabajador.nombre}
+      descripcion={`${mina.nombre} · C.C. ${trabajador.cedula} · en nómina desde el ${fechaCorta(trabajador.fechaIngreso)} de ${trabajador.fechaIngreso.slice(0, 4)}`}
+      pie={
+        editor ? (
+          <>
+            <Button variante="secundario" onClick={onClose}>Cancelar</Button>
+            <Button disabled={!cambio || guardando} onClick={guardar}>
+              {guardando ? "Guardando…" : "Guardar cambios"}
+            </Button>
+          </>
+        ) : (
+          <Button variante="secundario" onClick={onClose}>Cerrar</Button>
+        )
+      }
+    >
+      <fieldset disabled={!editor}>
+        <legend className="mb-2 text-sm font-medium">Estado</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {ORDEN_ESTADOS.map((e) => (
+            <button
+              key={e}
+              type="button"
+              aria-pressed={estado === e}
+              onClick={() => setEstado(e)}
+              className={cn(
+                "flex h-12 items-center justify-center gap-2 rounded-lg border text-sm font-semibold disabled:opacity-100",
+                estado === e ? "border-tinta bg-tinta text-white" : "border-stone-300 bg-panel",
+              )}
+            >
+              <span className={cn("size-2 rounded-full", COLOR_ESTADO[e])} aria-hidden />
+              {ETIQUETA_ESTADO[e]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {verObs && (
+        <div className="mt-4">
+          <Field etiqueta="Observación (opcional)" ayuda="Solo la ve la administración: puede traer datos de salud.">
+            {(id) => (
+              <Textarea id={id} rows={3} maxLength={500} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ej. incapacidad hasta el 20 de diciembre" />
+            )}
+          </Field>
+        </div>
+      )}
     </Dialog>
   );
 }

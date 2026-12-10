@@ -135,4 +135,10 @@ dialog::backdrop {
   .cifras-movil > :last-child:nth-child(odd) {
     grid-column: span 2;
   }
+  .cifras-movil.cifras-tres {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cifras-movil.cifras-tres > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
 }

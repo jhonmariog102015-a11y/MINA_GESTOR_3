@@ -30,6 +30,9 @@ export function sumarDias(fecha: string, dias: number): string {
   return deDia(aDia(fecha) + dias);
 }
 
+/** Nombre del día de la semana, del domingo (0) al sábado (6). */
+export const NOMBRES_DIA = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"] as const;
+
 export function diaSemana(fecha: string): number {
   return new Date(aDia(fecha) * DIA_MS).getUTCDay();
 }

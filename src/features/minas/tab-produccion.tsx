@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil } from "lucide-react";
+import Link from "next/link";
+import { BarChart3, Pencil } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
@@ -14,9 +15,11 @@ import { RevisionBadge } from "@/components/revision";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { serieDiaria, toneladas, totalesProduccion } from "@/lib/calculos";
-import { enRango, fechaCorta, rangoDePeriodo } from "@/lib/fechas";
-import { fmtEntero, fmtUno } from "@/lib/formato";
-import { puedeCorregir } from "@/lib/permisos";
+import { NOMBRES_DIA, diaSemana, enRango, fechaCorta, rangoDePeriodo, rangoFechas } from "@/lib/fechas";
+import { cn } from "@/lib/cn";
+import { permite } from "@/lib/estado-mina";
+import { fmtEntero, fmtTon, fmtUno } from "@/lib/formato";
+import { puedeCorregir, puedeRegistrar } from "@/lib/permisos";
 import type { Mina, ProduccionTurno } from "@/lib/types";
 
 export function TabProduccion({ mina }: { mina: Mina }) {
@@ -26,6 +29,8 @@ export function TabProduccion({ mina }: { mina: Mina }) {
   const [periodo, setPeriodo] = usePeriodo();
   const [unidad, setUnidad] = useState<Unidad>("toneladas");
   const [corrigiendo, setCorrigiendo] = useState<ProduccionTurno | null>(null);
+  // En el celular la gráfica va plegada: primero la lista por día.
+  const [grafica, setGrafica] = useState(false);
   const rango = rangoDePeriodo(periodo, datos.hoy);
   const registros = datos.produccion
     .filter((r) => r.minaId === mina.id && enRango(r.fecha, rango))
@@ -36,10 +41,10 @@ export function TabProduccion({ mina }: { mina: Mina }) {
     unidad === "toneladas" ? fmtUno(toneladas(coches, cap)) : fmtEntero(coches);
 
   return (
-    <div className="grid gap-5">
-      <Card className="flex flex-wrap items-start justify-between gap-3 p-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 max-sm:gap-3">
+      <Card className="flex flex-wrap items-start justify-between gap-3 p-4 max-sm:border-t-0 max-sm:py-1">
         <SelectorPeriodo valor={periodo} onChange={setPeriodo} />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
           <Segmented
             etiqueta="Unidad"
             valor={unidad}
@@ -57,13 +62,23 @@ export function TabProduccion({ mina }: { mina: Mina }) {
         <Card className="py-16 text-center text-sm text-tinta-suave">No hay producción registrada en este período.</Card>
       ) : (
         <>
-          <Card>
+          <ProduccionCelular
+            mina={mina}
+            registros={registros}
+            desde={rango.desde}
+            hasta={rango.hasta < datos.hoy ? rango.hasta : datos.hoy}
+            unidad={unidad}
+            onUnidad={setUnidad}
+            puedeRegistrar={puedeRegistrar(rol)}
+            onCorregir={editor ? setCorrigiendo : undefined}
+          />
+          <Card className={cn(!grafica && "max-sm:hidden")} id="grafica-produccion">
             <CardHeader titulo="Producción diaria" descripcion={`Carbón y peña en ${unidad}`} />
             <div className="p-3 sm:p-4">
               <ProduccionDiariaChart datos={serieDiaria(registros)} unidad={unidad} />
             </div>
           </Card>
-          <Card>
+          <Card className="max-sm:hidden">
             <CardHeader
               titulo="Registros por turno"
               descripcion="Toque la revisión para ver quién creó o corrigió cada registro"
@@ -144,7 +159,149 @@ export function TabProduccion({ mina }: { mina: Mina }) {
           }}
         />
       )}
-      <ExportarCelular que="la producción" className="mt-0" />
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:hidden">
+        <ExportarCelular que="la producción" className="mt-0" />
+        {registros.length > 0 && !grafica && (
+          <button type="button" onClick={() => setGrafica(true)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-marca-fuerte underline underline-offset-4">
+            <BarChart3 className="size-4" aria-hidden /> Ver gráfica por día
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Celular: los registros por día, del más reciente al más antiguo, con los días hábiles sin registro. */
+function ProduccionCelular({
+  mina,
+  registros,
+  desde,
+  hasta,
+  unidad,
+  onUnidad,
+  puedeRegistrar,
+  onCorregir,
+}: {
+  mina: Mina;
+  registros: ProduccionTurno[];
+  desde: string;
+  hasta: string;
+  unidad: Unidad;
+  onUnidad: (u: Unidad) => void;
+  puedeRegistrar: boolean;
+  onCorregir?: (r: ProduccionTurno) => void;
+}) {
+  const { hoy } = useDatos();
+  const tot = totalesProduccion(registros);
+  const porDia = new Map<string, ProduccionTurno[]>();
+  for (const r of registros) porDia.set(r.fecha, [...(porDia.get(r.fecha) ?? []), r]);
+  // Los días sin registro solo se muestran desde el primer registro del período (antes la mina pudo no existir).
+  const primero = registros.at(-1)?.fecha ?? hasta;
+  const dias = desde <= hasta ? rangoFechas(primero > desde ? primero : desde, hasta).reverse() : [];
+  const produce = permite(mina.estado, "produce");
+  const valor = (coches: number, cap: number) => (unidad === "toneladas" ? `${fmtUno(toneladas(coches, cap))} t` : `${fmtEntero(coches)}`);
+  return (
+    <div className="-mx-4 sm:hidden">
+      <div className="flex items-center gap-3 border-y border-linea bg-panel px-4 py-2.5">
+        <p className="min-w-0 flex-1">
+          <span className="font-display text-xl font-bold tabular-nums">
+            {unidad === "toneladas" ? fmtTon(tot.tonCarbon) : `${fmtEntero(tot.cochesCarbon)} coches`}
+          </span>{" "}
+          <span className="text-sm text-tinta-suave">carbón en {tot.dias} {tot.dias === 1 ? "día" : "días"}</span>
+        </p>
+        <Segmented
+          etiqueta="Unidad"
+          valor={unidad}
+          onChange={onUnidad}
+          opciones={[
+            { valor: "toneladas", etiqueta: "t" },
+            { valor: "coches", etiqueta: "Coches" },
+          ]}
+        />
+      </div>
+      {dias.map((fecha) => {
+        const turnos = (porDia.get(fecha) ?? []).sort((a, b) => a.turno - b.turno);
+        const nombre = `${NOMBRES_DIA[diaSemana(fecha)]} ${fechaCorta(fecha)}`;
+        const domingo = diaSemana(fecha) === 0;
+        if (!turnos.length && (domingo || !produce)) {
+          return (
+            <section key={fecha} aria-label={nombre}>
+              <h3 className="flex justify-between bg-stone-100 px-4 py-2 text-sm font-semibold">
+                {nombre} <span aria-hidden>—</span>
+              </h3>
+              <p className="border-b border-linea bg-panel px-4 py-3 text-sm text-tinta-suave">
+                {domingo ? "Domingo: no se espera registro" : "La mina no produce en su estado actual"}
+              </p>
+            </section>
+          );
+        }
+        if (!turnos.length && fecha === hoy) {
+          return (
+            <section key={fecha} aria-label={nombre}>
+              <h3 className="flex justify-between bg-stone-100 px-4 py-2 text-sm font-semibold">
+                Hoy, {nombre.toLowerCase()} <span className="font-normal text-tinta-suave">aún a tiempo</span>
+              </h3>
+              <div className="flex min-h-12 items-center justify-between gap-3 border-b border-linea bg-panel px-4 py-2">
+                <p className="text-sm text-tinta-suave">Todavía no hay turnos registrados hoy.</p>
+                {puedeRegistrar && produce && (
+                  <Link
+                    href={`/registro?tipo=produccion&mina=${mina.id}&fecha=${fecha}`}
+                    className="inline-flex h-10 shrink-0 items-center rounded-lg border border-stone-300 px-3 text-sm font-semibold"
+                  >
+                    Registrar
+                  </Link>
+                )}
+              </div>
+            </section>
+          );
+        }
+        if (!turnos.length) {
+          return (
+            <section key={fecha} aria-label={nombre}>
+              <h3 className="flex justify-between bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-800">
+                {nombre} <span>Sin registro</span>
+              </h3>
+              <div className="flex min-h-12 items-center justify-between gap-3 border-b border-linea bg-panel px-4 py-2">
+                <p className="text-sm text-rose-800">Día hábil sin producción registrada</p>
+                {puedeRegistrar && (
+                  <Link
+                    href={`/registro?tipo=produccion&mina=${mina.id}&fecha=${fecha}`}
+                    className="inline-flex h-10 shrink-0 items-center rounded-lg border border-stone-300 px-3 text-sm font-semibold"
+                  >
+                    Registrar
+                  </Link>
+                )}
+              </div>
+            </section>
+          );
+        }
+        const totDia = totalesProduccion(turnos);
+        return (
+          <section key={fecha} aria-label={nombre}>
+            <h3 className="flex justify-between bg-stone-100 px-4 py-2 text-sm font-semibold tabular-nums">
+              {nombre}
+              <span>{unidad === "toneladas" ? fmtTon(totDia.tonCarbon) : `${fmtEntero(totDia.cochesCarbon)} coches`}</span>
+            </h3>
+            <ul className="divide-y divide-linea border-b border-linea bg-panel">
+              {turnos.map((r) => (
+                <li key={r.id} className="flex min-h-12 items-center gap-2 px-4 py-2 text-sm tabular-nums">
+                  <span className="w-16 shrink-0 font-semibold">Turno {r.turno}</span>
+                  <span className="min-w-0 flex-1 whitespace-nowrap text-tinta-suave">{fmtEntero(r.cochesCarbon)} coches</span>
+                  {unidad === "toneladas" && <span className="w-14 text-right font-semibold">{valor(r.cochesCarbon, r.capacidadCocheTon)}</span>}
+                  <span className="w-16 text-right text-tinta-suave">peña {unidad === "toneladas" ? fmtUno(toneladas(r.cochesPena, r.capacidadCocheTon)) : fmtEntero(r.cochesPena)}</span>
+                  {/* La revisión 1 es la normal: solo se muestra la insignia cuando el registro fue corregido. */}
+                  {r.revision > 1 && <RevisionBadge registro={r} titulo={`${fechaCorta(r.fecha)}, turno ${r.turno}`} />}
+                  {onCorregir && (
+                    <button type="button" onClick={() => onCorregir(r)} aria-label={`Corregir ${nombre}, turno ${r.turno}`} className="-mr-2 grid size-10 place-items-center rounded-lg text-marca-fuerte">
+                      <Pencil className="size-4" aria-hidden />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </div>
   );
 }

@@ -103,9 +103,9 @@ export function TabRegalias({ mina }: { mina: Mina }) {
 
   return (
     <>
-      <RegaliasCelular mina={mina} anios={anios} anio={anio} onAnio={setAnio} />
-      {/* En el celular esta tabla queda oculta, pero sigue en la página: el Excel y el PDF la leen. */}
-      <Card className="hidden sm:block">
+      <RegaliasCelular mina={mina} anios={anios} anio={anio} onAnio={setAnio} onCorregir={editor ? setCorrigiendo : undefined} />
+      {/* Esta tabla no se ve en pantalla, pero sigue en la página: el Excel la lee y el PDF la imprime. */}
+      <Card className="hidden print:block">
         <CardHeader
           titulo={`Regalías ${anio}`}
           descripcion={`Toneladas declaradas y precio base de liquidación de la UPME para carbón ${TIPO_CARBON_EN_FRASE[mina.tipoCarbon]} de consumo interno, por mes y trimestre`}
@@ -177,23 +177,22 @@ export function TabRegalias({ mina }: { mina: Mina }) {
             )}
           </tbody>
         </TableWrap>
-
-        {corrigiendo && (
-          <CorregirDialog
-            key={corrigiendo.id}
-            abierto
-            onClose={() => setCorrigiendo(null)}
-            titulo={`Corregir regalías de ${nombreMes(corrigiendo.mes)}`}
-            revisionActual={corrigiendo.revision}
-            campos={[{ clave: "toneladasDeclaradas", etiqueta: "Toneladas declaradas", valor: corrigiendo.toneladasDeclaradas }]}
-            onGuardar={async (v, motivo) => {
-              const ok = await datos.corregirRegalia(corrigiendo.id, { toneladasDeclaradas: v.toneladasDeclaradas }, motivo);
-              if (ok) avisar(`Regalía corregida: ahora está en la revisión ${corrigiendo.revision + 1}.`);
-              return ok;
-            }}
-          />
-        )}
       </Card>
+      {corrigiendo && (
+        <CorregirDialog
+          key={corrigiendo.id}
+          abierto
+          onClose={() => setCorrigiendo(null)}
+          titulo={`Corregir regalías de ${nombreMes(corrigiendo.mes)}`}
+          revisionActual={corrigiendo.revision}
+          campos={[{ clave: "toneladasDeclaradas", etiqueta: "Toneladas declaradas", valor: corrigiendo.toneladasDeclaradas }]}
+          onGuardar={async (v, motivo) => {
+            const ok = await datos.corregirRegalia(corrigiendo.id, { toneladasDeclaradas: v.toneladasDeclaradas }, motivo);
+            if (ok) avisar(`Regalía corregida: ahora está en la revisión ${corrigiendo.revision + 1}.`);
+            return ok;
+          }}
+        />
+      )}
     </>
   );
 }

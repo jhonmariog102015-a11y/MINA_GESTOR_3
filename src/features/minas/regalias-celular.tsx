@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Info, Loader2, Upload, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Info, Loader2, Pencil, Upload, X } from "lucide-react";
 import { useAviso } from "@/components/ui/toast";
+import { RevisionBadge } from "@/components/revision";
 import { ExportButtons } from "@/components/export-buttons";
 import { FOCO } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
@@ -28,11 +29,25 @@ function listaMeses(meses: number[]) {
 }
 
 /**
- * Regalías de la mina en el celular: resumen del año, qué falta para declarar, la tabla por trimestre
+ * Regalías de la mina: resumen del año, qué falta para declarar, la tabla por trimestre
  * y el flujo de declarar (uno o varios meses a la vez), con deshacer.
- * La tabla ancha de siempre sigue en la página (oculta en el celular) para el Excel y el PDF.
+ * En el computador (lg) la misma pantalla se abre a lo ancho: cuatro cifras, la barra de acción en una fila
+ * y la tabla con Soporte, Revisión y Corregir. La tabla de siempre sigue en la página, oculta, para el Excel y el PDF.
  */
-export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; anios: number[]; anio: number; onAnio: (a: number) => void }) {
+export function RegaliasCelular({
+  mina,
+  anios,
+  anio,
+  onAnio,
+  onCorregir,
+}: {
+  mina: Mina;
+  anios: number[];
+  anio: number;
+  onAnio: (a: number) => void;
+  /** Solo para quien puede corregir: abre la corrección de ese mes (columna Corregir del computador). */
+  onCorregir?: (r: Regalia) => void;
+}) {
   const datos = useDatos();
   const { rol } = useSesion();
   const editor = puedeEditar(rol);
@@ -113,11 +128,11 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
     rs.length === 1 ? `Declarar ${nombreMes(rs[0].mes)} · ${fmtEntero(rs[0].toneladasDeclaradas)} t` : `Declarar ${rs.length} meses listos · ${fmtEntero(rs.reduce((s, r) => s + r.toneladasDeclaradas, 0))} t`;
 
   return (
-    <div className="-mx-4 sm:hidden">
+    <div className="-mx-4 sm:-mx-6 lg:mx-0 print:hidden">
       <input ref={entrada} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => subir(e.target.files?.[0])} />
 
-      <div className="flex items-center gap-2 px-4 pb-2.5">
-        <div className="min-w-0 flex-1">
+      <div className="flex items-center gap-2 px-4 pb-2.5 sm:px-6 lg:gap-4 lg:px-0 lg:pb-4">
+        <div className="min-w-0 flex-1 lg:flex-none">
           <h2 className="font-display text-[22px] leading-7 font-bold">Regalías</h2>
           <p className="text-[13px] text-tinta-suave">
             Título {titulo?.codigo} · carbón {TIPO_CARBON_EN_FRASE[mina.tipoCarbon]}
@@ -144,35 +159,63 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
             <ChevronRight className="size-[18px]" aria-hidden />
           </button>
         </div>
+        {/* Computador: la ayuda y el certificado van arriba, junto al año. */}
+        <div className="ml-auto hidden items-center gap-3 lg:flex">
+          <button type="button" onClick={() => setAyuda(true)} className={cn("inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-marca-fuerte underline", FOCO)}>
+            <Info className="size-4" aria-hidden /> ¿Cómo se calcula?
+          </button>
+          <button
+            type="button"
+            onClick={() => setCertificado(true)}
+            className={cn("inline-flex h-10 items-center gap-1.5 rounded-lg border border-borde-campo bg-panel px-3 text-sm font-semibold hover:bg-stone-50", FOCO)}
+          >
+            <Download className="size-4" aria-hidden /> Certificado {anio}
+          </button>
+        </div>
       </div>
 
       {/* Resumen del año */}
-      <dl className="grid grid-cols-3 border-y border-linea bg-panel">
-        <div className="px-3 py-2.5">
+      <dl className="grid grid-cols-3 border-y border-linea bg-panel lg:grid-cols-4 lg:rounded-[10px] lg:border-x">
+        <div className="px-3 py-2.5 lg:px-5 lg:py-3.5">
           <dt className="text-[13px] text-tinta-suave">Declarado</dt>
-          <dd className="text-[17px] font-bold tabular-nums">{fmtEntero(tDecl)} t</dd>
-          <dd className="text-xs text-tinta-suave">{rango(declaradas) || "nada aún"}</dd>
+          <dd className="text-[17px] font-bold tabular-nums lg:text-2xl">{fmtEntero(tDecl)} t</dd>
+          <dd className="text-xs text-tinta-suave lg:text-[13px]">{rango(declaradas) || "nada aún"}</dd>
         </div>
-        <div className="border-l border-linea px-3 py-2.5">
+        <div className="border-l border-linea px-3 py-2.5 lg:px-5 lg:py-3.5">
           <dt className="text-[13px] text-tinta-suave">Por declarar</dt>
-          <dd className={cn("text-[17px] font-bold tabular-nums", tPor > 0 && "text-amber-800")}>{fmtEntero(tPor)} t</dd>
-          <dd className="text-xs text-tinta-suave">{rango(porDeclarar) || "nada por declarar"}</dd>
+          <dd className={cn("text-[17px] font-bold tabular-nums lg:text-2xl", tPor > 0 && "text-amber-800")}>{fmtEntero(tPor)} t</dd>
+          <dd className="text-xs text-tinta-suave lg:text-[13px]">{rango(porDeclarar) || "nada por declarar"}</dd>
         </div>
-        <div className="border-l border-linea px-3 py-2.5">
+        <div className="border-l border-linea px-3 py-2.5 lg:px-5 lg:py-3.5">
           <dt className="flex items-center gap-0.5 text-[13px] whitespace-nowrap text-tinta-suave">
             Precio base
             <button type="button" onClick={() => setAyuda(true)} aria-label="Qué es el precio base" className={cn("-my-2 grid size-8 place-items-center", FOCO)}>
               <Info className="size-4" aria-hidden />
             </button>
           </dt>
-          <dd className="text-[17px] font-bold tabular-nums">{ultimoConPrecio ? fmtPesos(precio(ultimoConPrecio)) : "—"}</dd>
-          <dd className="text-xs text-tinta-suave">{ultimoConPrecio ? `por t · ${ORDINAL[ultimoConPrecio - 1]} trim.` : "pendiente UPME"}</dd>
+          <dd className="text-[17px] font-bold tabular-nums lg:text-2xl">{ultimoConPrecio ? fmtPesos(precio(ultimoConPrecio)) : "—"}</dd>
+          <dd className="text-xs text-tinta-suave lg:text-[13px]">
+            {ultimoConPrecio ? (
+              <>
+                por t · {ORDINAL[ultimoConPrecio - 1]} trim.<span className="hidden lg:inline"> (el último publicado)</span>
+              </>
+            ) : (
+              "pendiente UPME"
+            )}
+          </dd>
+        </div>
+        <div className="hidden border-l border-linea px-5 py-3.5 lg:block">
+          <dt className="text-[13px] text-tinta-suave">Total {anio}</dt>
+          <dd className="text-2xl font-bold tabular-nums">{fmtEntero(tTotal)} t</dd>
+          <dd className="text-[13px] text-tinta-suave tabular-nums">
+            {fmtEntero(tDecl)} declaradas{tPor > 0 && ` + ${fmtEntero(tPor)} por declarar`}
+          </dd>
         </div>
       </dl>
 
       {/* Qué falta para declarar */}
       {hecho ? (
-        <div role="status" aria-live="polite" className="flex items-center gap-2 bg-riel py-1 pr-1 pl-4 text-stone-100">
+        <div role="status" aria-live="polite" className="flex items-center gap-2 bg-riel py-1 pr-1 pl-4 text-stone-100 lg:mt-3.5 lg:rounded-[10px] lg:py-1.5 lg:pr-2">
           <Check className="size-[18px] shrink-0 text-emerald-400" aria-hidden />
           <p className="flex-1 py-2 text-sm leading-5">
             {hecho.length === 1 ? `${Mes(hecho[0].mes)} quedó declarado` : `${may(listaMeses(hecho.map((r) => r.mes)))} quedaron declarados`}:{" "}
@@ -188,9 +231,9 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
       ) : (
         editor &&
         porDeclarar.length > 0 && (
-          <div className="border-b border-linea bg-panel px-4 py-3">
+          <div className="border-b border-linea bg-panel px-4 py-3 lg:mt-3.5 lg:flex lg:items-center lg:gap-3 lg:rounded-[10px] lg:border lg:px-4">
             {sinPdf.length > 0 && (
-              <p id="regalias-falta" className="mb-2.5 flex gap-2 text-sm leading-5 text-amber-800">
+              <p id="regalias-falta" className="mb-2.5 flex gap-2 text-sm leading-5 text-amber-800 lg:mb-0 lg:flex-1 lg:text-[15px]">
                 <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />
                 {listos.length > 0
                   ? `${may(listaMeses(listos.map((r) => r.mes)))} ${listos.length === 1 ? "tiene" : "tienen"} su PDF. A ${listaMeses(sinPdf.map((r) => r.mes))} le falta el PDF.`
@@ -201,12 +244,12 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
               <button
                 type="button"
                 onClick={() => setConfirmar(listos)}
-                className={cn("h-12 w-full rounded bg-marca font-bold text-riel hover:bg-marca-hover", FOCO)}
+                className={cn("h-12 w-full rounded bg-marca font-bold text-riel hover:bg-marca-hover lg:order-last lg:h-11 lg:w-auto lg:rounded-lg lg:px-5", sinPdf.length === 0 && "lg:ml-auto", FOCO)}
               >
                 {textoDeclarar(listos)}
               </button>
             ) : (
-              <button type="button" disabled aria-describedby="regalias-falta" className="h-12 w-full rounded bg-stone-200 font-semibold text-stone-600">
+              <button type="button" disabled aria-describedby="regalias-falta" className="h-12 w-full rounded bg-stone-200 font-semibold text-stone-600 lg:order-last lg:h-11 lg:w-auto lg:rounded-lg lg:px-5">
                 {textoDeclarar(sinPdf.slice(0, 1))}
               </button>
             )}
@@ -215,7 +258,7 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
                 type="button"
                 onClick={() => pedirPdf(sinPdf[0])}
                 disabled={subiendo !== null}
-                className={cn("mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded border border-borde-campo bg-panel font-semibold", FOCO)}
+                className={cn("mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded border border-borde-campo bg-panel font-semibold lg:mt-0 lg:h-11 lg:w-auto lg:rounded-lg lg:px-4 lg:hover:bg-stone-50", FOCO)}
               >
                 {subiendo ? <Loader2 className="size-[18px] animate-spin" aria-hidden /> : <Upload className="size-[18px]" aria-hidden />}
                 {subiendo ? "Subiendo…" : `Subir PDF de ${nombreMes(sinPdf[0].mes)}`}
@@ -226,11 +269,14 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
       )}
 
       {/* Meses por trimestre */}
-      <div className="mt-0 bg-panel">
-        <div className="grid grid-cols-[1fr_1.15fr_5rem] border-b border-linea bg-stone-100 py-2 pr-2.5 pl-9 text-[13px] font-semibold text-tinta-suave">
+      <div className="mt-0 bg-panel lg:mt-3.5 lg:overflow-hidden lg:rounded-[10px] lg:border lg:border-linea">
+        <div className="grid grid-cols-[1fr_1.15fr_5rem] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_6.5rem_7rem_7rem] border-b border-linea bg-stone-100 py-2 pr-2.5 pl-9 text-[13px] font-semibold text-tinta-suave lg:bg-[#efe9dd] lg:pr-4 lg:pl-11">
           <span>Mes</span>
           <span>Estado</span>
+          <span className="hidden lg:block">Soporte</span>
+          <span className="hidden lg:block">Revisión</span>
           <span className="text-right">Toneladas</span>
+          <span className="hidden lg:block" />
         </div>
         {[1, 2, 3, 4].map((t) => {
           const meses = filas.filter((r) => Math.ceil(r.mes / 3) === t);
@@ -251,11 +297,11 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
                     return n;
                   })
                 }
-                className={cn("grid min-h-12 w-full grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-linea bg-stone-100 py-1.5 pr-2.5 pl-2.5 text-left", FOCO)}
+                className={cn("grid min-h-12 w-full grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-linea bg-stone-100 py-1.5 pr-2.5 pl-2.5 text-left lg:bg-[#f7f3ea] lg:pr-32 lg:pl-4 lg:hover:bg-[#f2ecdf]", FOCO)}
               >
                 {abierto ? <ChevronDown className="size-[18px] text-marca-fuerte" aria-hidden /> : <ChevronRight className="size-[18px] text-marca-fuerte" aria-hidden />}
-                <span className="leading-[18px]">
-                  <span className="block font-bold">{ORDINAL[t - 1]} trimestre</span>
+                <span className="leading-[18px] lg:flex lg:items-baseline lg:gap-4">
+                  <span className="block font-bold lg:w-48">{ORDINAL[t - 1]} trimestre</span>
                   <span className={cn("text-[13px]", p === null ? "font-semibold text-amber-800" : "text-tinta-suave")}>
                     Precio base {p === null ? "pendiente de la UPME" : `${fmtPesos(p)}/t`}
                   </span>
@@ -265,17 +311,28 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
               {abierto && (
                 <ul>
                   {meses.map((r) => (
-                    <FilaMes key={r.id} r={r} estado={estadoDe(r)} editor={editor} subiendo={subiendo?.id === r.id} onSubir={() => pedirPdf(r)} />
+                    <FilaMes
+                      key={r.id}
+                      r={r}
+                      estado={estadoDe(r)}
+                      editor={editor}
+                      subiendo={subiendo?.id === r.id}
+                      onSubir={() => pedirPdf(r)}
+                      onCorregir={onCorregir && (() => onCorregir(r))}
+                    />
                   ))}
                   {curso && (
-                    <li className="grid grid-cols-[1fr_1.15fr_5rem] border-b border-linea py-2.5 pr-2.5 pl-9 text-[15px]">
+                    <li className="grid grid-cols-[1fr_1.15fr_5rem] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_6.5rem_7rem_7rem] border-b border-linea py-2.5 pr-2.5 pl-9 text-[15px] lg:pr-4 lg:pl-11">
                       <span className="font-medium">{Mes(curso)}</span>
                       <span className="text-sm leading-[18px]">
                         <span className="font-semibold text-tinta-suave">En curso</span>
                         <br />
                         <span className="text-[13px] text-tinta-suave">mes sin terminar</span>
                       </span>
+                      <span className="hidden text-tinta-suave lg:block">—</span>
+                      <span className="hidden lg:block" />
                       <span className="text-right font-semibold">—</span>
+                      <span className="hidden lg:block" />
                     </li>
                   )}
                 </ul>
@@ -283,16 +340,16 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
             </section>
           );
         })}
-        <div className="flex items-baseline justify-between pt-3 pr-2.5 pb-1 pl-9 font-bold">
+        <div className="flex items-baseline justify-between pt-3 pr-2.5 pb-1 pl-9 font-bold lg:pr-32 lg:pl-11">
           <span>Total {anio}</span>
           <span className="border-b-[3px] border-double border-tinta pb-0.5 tabular-nums">{fmtEntero(tTotal)}</span>
         </div>
-        <p className="pr-2.5 pb-3 pl-9 text-[13px] text-tinta-suave tabular-nums">
+        <p className="pr-2.5 pb-3 pl-9 text-[13px] text-tinta-suave tabular-nums lg:pl-11">
           {fmtEntero(tDecl)} declaradas{tPor > 0 && ` + ${fmtEntero(tPor)} por declarar`}
         </p>
       </div>
 
-      <div className="flex items-center gap-3 px-4 pt-3 pb-2">
+      <div className="flex items-center gap-3 px-4 pt-3 pb-2 sm:px-6 lg:hidden">
         <button type="button" onClick={() => setAyuda(true)} className={cn("inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-marca-fuerte underline", FOCO)}>
           <Info className="size-4" aria-hidden /> ¿Cómo se calcula?
         </button>
@@ -332,26 +389,54 @@ export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; ani
   );
 }
 
-function FilaMes({ r, estado, editor, subiendo, onSubir }: { r: Regalia; estado: Estado; editor: boolean; subiendo: boolean; onSubir: () => void }) {
+function FilaMes({
+  r,
+  estado,
+  editor,
+  subiendo,
+  onSubir,
+  onCorregir,
+}: {
+  r: Regalia;
+  estado: Estado;
+  editor: boolean;
+  subiendo: boolean;
+  onSubir: () => void;
+  onCorregir?: () => void;
+}) {
   const pdf = (
     <a href={`/soportes/regalias/${r.id}`} download title={r.soporte} className="inline-flex min-h-7 items-center gap-1 text-[13px] text-marca-fuerte underline">
       <FileText className="size-3.5" aria-hidden /> Ver PDF
     </a>
   );
+  // Computador: columna Soporte con el nombre del archivo, o el botón para subirlo.
+  const soporte = r.soporte ? (
+    <a href={`/soportes/regalias/${r.id}`} download title={`Descargar ${r.soporte}`} className={cn("inline-flex max-w-full items-center gap-1.5 text-sm text-marca-fuerte underline", FOCO)}>
+      <FileText className="size-4 shrink-0" aria-hidden /> <span className="truncate">{r.soporte}</span>
+    </a>
+  ) : estado === "enCurso" || estado === "declarado" ? (
+    <span className="text-tinta-suave">—</span>
+  ) : editor ? (
+    <button type="button" onClick={onSubir} disabled={subiendo} className={cn("inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 underline", FOCO)}>
+      {subiendo ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />} {subiendo ? "Subiendo…" : "Subir PDF"}
+    </button>
+  ) : (
+    <span className="text-sm text-tinta-suave">falta el PDF</span>
+  );
   return (
-    <li className="grid grid-cols-[1fr_1.15fr_5rem] border-b border-linea py-2.5 pr-2.5 pl-9 text-[15px]">
+    <li className="grid grid-cols-[1fr_1.15fr_5rem] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_6.5rem_7rem_7rem] border-b border-linea py-2.5 pr-2.5 pl-9 text-[15px] lg:items-center lg:py-2 lg:pr-4 lg:pl-11 lg:hover:bg-stone-50">
       <span className="font-medium">
         {Mes(r.mes)}
         {r.revision > 1 && (
-          <span className="mt-1 block w-fit rounded-sm bg-amber-400 px-1.5 text-xs leading-5 font-semibold whitespace-nowrap text-riel">Revisión {r.revision}</span>
+          <span className="mt-1 block w-fit rounded-sm bg-amber-400 px-1.5 text-xs leading-5 font-semibold whitespace-nowrap text-riel lg:hidden">Revisión {r.revision}</span>
         )}
       </span>
       <span className="text-sm leading-[18px]">
         {estado === "declarado" ? (
           <>
             <span className="font-semibold text-emerald-800">Declarado</span>
-            <br />
-            {r.soporte && pdf}
+            <br className="lg:hidden" />
+            <span className="lg:hidden">{r.soporte && pdf}</span>
           </>
         ) : estado === "enCurso" ? (
           <>
@@ -366,16 +451,30 @@ function FilaMes({ r, estado, editor, subiendo, onSubir }: { r: Regalia; estado:
             {estado === "listo" ? (
               <span className="text-[13px] text-tinta-suave">PDF listo</span>
             ) : editor ? (
-              <button type="button" onClick={onSubir} disabled={subiendo} className="inline-flex min-h-7 items-center gap-1 text-[13px] text-amber-800 underline">
-                <Upload className="size-3.5" aria-hidden /> {subiendo ? "Subiendo…" : "Subir PDF"}
-              </button>
+              <>
+                <button type="button" onClick={onSubir} disabled={subiendo} className="inline-flex min-h-7 items-center gap-1 text-[13px] text-amber-800 underline lg:hidden">
+                  <Upload className="size-3.5" aria-hidden /> {subiendo ? "Subiendo…" : "Subir PDF"}
+                </button>
+                <span className="hidden text-[13px] text-tinta-suave lg:inline">falta el PDF</span>
+              </>
             ) : (
               <span className="text-[13px] text-tinta-suave">falta el PDF</span>
             )}
           </>
         )}
       </span>
+      <span className="hidden min-w-0 lg:block">{soporte}</span>
+      <span className="hidden text-sm lg:block">
+        <RevisionBadge registro={r} titulo={`Regalías de ${nombreMes(r.mes)}`} />
+      </span>
       <span className="text-right font-semibold tabular-nums">{fmtEntero(r.toneladasDeclaradas)}</span>
+      <span className="hidden text-right lg:block">
+        {onCorregir && (
+          <button type="button" onClick={onCorregir} className={cn("inline-flex min-h-9 items-center gap-1 text-sm text-marca-fuerte underline", FOCO)}>
+            <Pencil className="size-3.5" aria-hidden /> Corregir
+          </button>
+        )}
+      </span>
     </li>
   );
 }
@@ -397,7 +496,7 @@ function Hoja({ abierta, onClose, titulo, sub, children }: { abierta: boolean; o
         if (e.target === e.currentTarget) onClose();
       }}
       aria-label={titulo}
-      className="mx-0 mt-auto mb-0 max-h-[88dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-xl bg-panel p-0 pb-[env(safe-area-inset-bottom)] text-tinta shadow-xl backdrop:bg-black/50"
+      className="mx-0 mt-auto mb-0 max-h-[88dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-xl bg-panel p-0 pb-[env(safe-area-inset-bottom)] text-tinta shadow-xl backdrop:bg-black/50 lg:m-auto lg:max-h-[85dvh] lg:max-w-[34rem] lg:rounded-xl lg:pb-0"
     >
       <div className="flex items-start gap-2 border-b border-linea py-3 pr-2 pl-4">
         <div className="min-w-0 flex-1">

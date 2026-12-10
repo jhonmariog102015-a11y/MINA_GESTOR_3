@@ -35,9 +35,17 @@ export async function ipDelCliente() {
   return ipDeCabeceras(h.get("x-forwarded-for"), h.get("x-real-ip"), proxiesDeConfianza(process.env.PROXIES_DE_CONFIANZA));
 }
 
+/** Hasta cuándo está bloqueada la clave más bloqueada, o null si ninguna lo está. */
+async function bloqueadoHasta(claves: string[]): Promise<Date | null> {
+  const fila = await db.intentoIngreso.findFirst({
+    where: { clave: { in: claves }, bloqueadoHasta: { gt: new Date() } },
+    orderBy: { bloqueadoHasta: "desc" },
+  });
+  return fila?.bloqueadoHasta ?? null;
+}
+
 async function estaBloqueado(claves: string[]) {
-  const bloqueado = await db.intentoIngreso.findFirst({ where: { clave: { in: claves }, bloqueadoHasta: { gt: new Date() } } });
-  return Boolean(bloqueado);
+  return (await bloqueadoHasta(claves)) !== null;
 }
 
 /**
@@ -45,6 +53,11 @@ async function estaBloqueado(claves: string[]) {
  * Los intentos de hace más de 10 minutos no cuentan: el contador vuelve a cero.
  */
 async function contarIntento(clave: string, maximo: number): Promise<boolean> {
+  return (await contarIntentoConResto(clave, maximo)).bloqueado;
+}
+
+/** Como contarIntento, y además cuántos intentos le quedan a la clave antes del bloqueo. */
+async function contarIntentoConResto(clave: string, maximo: number): Promise<{ bloqueado: boolean; restantes: number }> {
   const ahora = Date.now();
   await db.intentoIngreso.updateMany({
     where: {
@@ -62,18 +75,21 @@ async function contarIntento(clave: string, maximo: number): Promise<boolean> {
     if ((e as { code?: unknown })?.code !== "P2002") throw e;
     fila = await db.intentoIngreso.update({ where: { clave }, data: { fallos: { increment: 1 } } });
   }
-  if (fila.fallos <= maximo) return false;
+  if (fila.fallos <= maximo) return { bloqueado: false, restantes: maximo - fila.fallos };
   await db.intentoIngreso.update({ where: { clave }, data: { bloqueadoHasta: new Date(ahora + BLOQUEO_MS) } });
-  return true;
+  return { bloqueado: true, restantes: 0 };
 }
 
-/** Cuenta el intento en todas las claves; true si alguna pasó su límite. */
+/** Cuenta el intento en todas las claves: si alguna pasó su límite, y lo mínimo que les queda. */
 async function contarIntentos(limites: [clave: string, maximo: number][]) {
   let bloqueado = false;
+  let restantes = Infinity;
   for (const [clave, maximo] of limites) {
-    if (await contarIntento(clave, maximo)) bloqueado = true;
+    const r = await contarIntentoConResto(clave, maximo);
+    if (r.bloqueado) bloqueado = true;
+    restantes = Math.min(restantes, r.restantes);
   }
-  return bloqueado;
+  return { bloqueado, restantes };
 }
 
 /** Un intento que salió bien no cuenta como fallo. */
@@ -86,9 +102,13 @@ const MENSAJE_BLOQUEO = "Demasiados intentos fallidos. Espere 10 minutos e inten
 // Hash de referencia para comparar aunque el correo no exista (evita revelar qué correos existen por el tiempo de respuesta).
 const HASH_FALSO = bcrypt.hashSync(randomBytes(16).toString("hex"), 10);
 
+/**
+ * Los intentos que quedan y la hora de fin del bloqueo se cuentan igual exista o no el correo,
+ * así que mostrarlos no revela qué correos existen.
+ */
 export type ResultadoCredenciales =
   | { ok: true; usuarioId: string }
-  | { ok: false; error: string; bloqueado: boolean };
+  | { ok: false; error: string; bloqueado: boolean; hasta?: string; intentosRestantes?: number };
 
 export async function verificarCredenciales(emailCrudo: string, password: string): Promise<ResultadoCredenciales> {
   const email = emailCrudo.trim().toLowerCase();
@@ -96,19 +116,20 @@ export async function verificarCredenciales(emailCrudo: string, password: string
   const claveCorreoIp = `correo-ip:${email}|${ip}`;
   const claveCorreo = `correo:${email}`;
   const claveIp = `ip:${ip}`;
-  const bloqueo = { ok: false as const, error: MENSAJE_BLOQUEO, bloqueado: true };
-  if (await estaBloqueado([claveCorreoIp, claveCorreo, claveIp])) return bloqueo;
-  const pasoElLimite = await contarIntentos([
+  const bloqueo = (hasta: Date) => ({ ok: false as const, error: MENSAJE_BLOQUEO, bloqueado: true, hasta: hasta.toISOString() });
+  const hastaPrevio = await bloqueadoHasta([claveCorreoIp, claveCorreo, claveIp]);
+  if (hastaPrevio) return bloqueo(hastaPrevio);
+  const intento = await contarIntentos([
     [claveCorreoIp, MAX_INTENTOS_CORREO_IP],
     [claveIp, MAX_INTENTOS_IP],
     [claveCorreo, MAX_INTENTOS_CORREO],
   ]);
-  if (pasoElLimite) return bloqueo;
+  if (intento.bloqueado) return bloqueo((await bloqueadoHasta([claveCorreoIp, claveCorreo, claveIp])) ?? new Date(Date.now() + BLOQUEO_MS));
   const usuario = await db.usuario.findUnique({ where: { email } });
   const valido = await bcrypt.compare(password, usuario?.passwordHash ?? HASH_FALSO);
   // Un usuario desactivado recibe el mismo mensaje: así no se revela que la contraseña era correcta.
   if (!usuario || !valido || !usuario.activo) {
-    return { ok: false, error: "Correo o contraseña incorrectos.", bloqueado: false };
+    return { ok: false, error: "Correo o contraseña incorrectos.", bloqueado: false, intentosRestantes: intento.restantes };
   }
   await db.intentoIngreso.deleteMany({ where: { clave: { in: [claveCorreoIp, claveCorreo] } } });
   await descontarIntento(claveIp);

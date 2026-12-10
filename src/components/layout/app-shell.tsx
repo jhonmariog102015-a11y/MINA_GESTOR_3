@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
 import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
@@ -17,6 +17,7 @@ import { MenuMas } from "./menu-mas";
 import { cn } from "@/lib/cn";
 import { FOCO } from "@/components/ui/fields";
 import { leerPendientes } from "@/lib/datos/pendientes";
+import { completarRecordado } from "@/lib/recordar-ingreso";
 import { esActiva, navDeRol } from "./nav";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -32,6 +33,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [huella, setHuella] = useState(false);
   const [mas, setMas] = useState(false);
   const masActivo = enMas.some((n) => esActiva(pathname, n.href));
+  // Si este celular recuerda el correo de quien entró, guarda su nombre para saludarlo en el inicio.
+  useEffect(() => completarRecordado(usuario.email, usuario.nombre), [usuario.email, usuario.nombre]);
 
   return (
     <div

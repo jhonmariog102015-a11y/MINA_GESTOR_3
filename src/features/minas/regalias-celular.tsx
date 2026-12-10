@@ -423,6 +423,7 @@ export function RegaliasCelular({
         </div>
         <p className="pr-2.5 pb-3 pl-9 text-[13px] text-tinta-suave tabular-nums lg:pl-11">
           {fmtEntero(tDecl)} declaradas{tPor > 0 && ` + ${fmtEntero(tPor)} por declarar`}
+          {tTotal - tDecl - tPor > 0 && ` + ${fmtEntero(tTotal - tDecl - tPor)} en curso`}
         </p>
       </div>
 

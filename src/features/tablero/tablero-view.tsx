@@ -10,7 +10,6 @@ import { PorTituloChart, ProduccionDiariaChart, type Unidad } from "@/components
 import { ExportButtons } from "@/components/export-buttons";
 import { FiltrosTablero, useFiltroTituloMina, usePeriodo } from "@/components/filtros";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
-import { LineaActualizado } from "@/components/layout/actualizado";
 import { avanceDeMina, idsDeMinas, metaDelMes, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
@@ -53,7 +52,6 @@ export function TableroView() {
     <Restringido permitido={puedeConsultar}>
       <PageHeader
         titulo="Tablero general"
-        descripcion={<LineaActualizado className="sm:hidden" />}
         acciones={<ExportButtons que="el resumen" />}
       />
 

@@ -15,7 +15,7 @@ import { useSesion } from "@/lib/datos/sesion";
 import { nombreMes } from "@/lib/fechas";
 import { fmtEntero, fmtPesos } from "@/lib/formato";
 import { trimestreDeMes } from "@/lib/calculos";
-import { ETIQUETA_TIPO_CARBON, TIPO_CARBON_EN_FRASE, precioBaseDe } from "@/lib/regalias";
+import { ETIQUETA_TIPO_CARBON, TIPO_CARBON_EN_FRASE, nombreTrimestre, precioBaseDe } from "@/lib/regalias";
 import { puedeCorregir, puedeEditar } from "@/lib/permisos";
 import type { Mina, Regalia } from "@/lib/types";
 import { RegaliasCelular } from "./regalias-celular";
@@ -166,7 +166,7 @@ export function TabRegalias({ mina }: { mina: Mina }) {
                   ))}
                   <tr className="bg-stone-50 font-semibold">
                     <th scope="row" className="border-b border-linea px-3 py-2.5 text-left">
-                      Trimestre {t}
+                      Total {nombreTrimestre(t as 1 | 2 | 3 | 4)}
                     </th>
                     <Td num>{fmtEntero(meses.reduce((s, r) => s + r.toneladasDeclaradas, 0))}</Td>
                     <Td num className="whitespace-nowrap">{fmtPrecio(precioBase(meses[0].mes))}</Td>

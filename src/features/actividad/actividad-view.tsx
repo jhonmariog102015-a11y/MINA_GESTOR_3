@@ -7,21 +7,76 @@ import { Input, Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
+import { encabezadoDia, hoyEnColombia } from "@/lib/fechas";
 import { puedeVerActividad } from "@/lib/permisos";
 import type { FilaActividad } from "@/server/actividad";
 
-const fechaHora = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
+const hora = new Intl.DateTimeFormat("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
+
+type Clase = "todas" | "entradas" | "fallidos" | "registros" | "correcciones" | "ajustes";
+
+const CLASES: { valor: Clase; etiqueta: string }[] = [
+  { valor: "todas", etiqueta: "Todas las acciones" },
+  { valor: "entradas", etiqueta: "Entradas y salidas" },
+  { valor: "fallidos", etiqueta: "Intentos fallidos" },
+  { valor: "registros", etiqueta: "Registros del día" },
+  { valor: "correcciones", etiqueta: "Correcciones y borrados" },
+  { valor: "ajustes", etiqueta: "Cambios de datos y usuarios" },
+];
+
+function claseDe(accion: string): Exclude<Clase, "todas"> {
+  if (accion.startsWith("Intento fallido")) return "fallidos";
+  if (/^(Inicio de sesión|Cierre de sesión)/.test(accion)) return "entradas";
+  if (accion.startsWith("Registró")) return "registros";
+  if (/^(Corrigió|Borró)/.test(accion)) return "correcciones";
+  return "ajustes";
+}
+
+/** Una fila de la tabla: varios intentos fallidos seguidos e iguales se cuentan en una sola. */
+interface Grupo {
+  fila: FilaActividad;
+  veces: number;
+  primera: string;
+}
+
+function agrupar(filas: FilaActividad[]): Map<string, Grupo[]> {
+  const dias = new Map<string, Grupo[]>();
+  for (const f of filas) {
+    const dia = hoyEnColombia(new Date(f.fecha));
+    const lista = dias.get(dia) ?? [];
+    const prev = lista.at(-1);
+    if (
+      prev &&
+      claseDe(f.accion) === "fallidos" &&
+      prev.fila.accion === f.accion &&
+      prev.fila.usuario === f.usuario &&
+      prev.fila.detalle === f.detalle
+    ) {
+      prev.veces += 1;
+      prev.primera = f.fecha;
+    } else {
+      lista.push({ fila: f, veces: 1, primera: f.fecha });
+    }
+    dias.set(dia, lista);
+  }
+  return dias;
+}
 
 export function ActividadView({ filas }: { filas: FilaActividad[] }) {
   const [usuario, setUsuario] = useState("todos");
+  const [clase, setClase] = useState<Clase>("todas");
   const [texto, setTexto] = useState("");
+  const hoy = hoyEnColombia();
   const usuarios = [...new Set(filas.map((f) => f.usuario))].sort((a, b) => a.localeCompare(b, "es"));
   const buscar = texto.trim().toLowerCase();
   const visibles = filas.filter(
     (f) =>
       (usuario === "todos" || f.usuario === usuario) &&
-      (!buscar || `${f.accion} ${f.detalle}`.toLowerCase().includes(buscar)),
+      (clase === "todas" || claseDe(f.accion) === clase) &&
+      (!buscar || `${f.accion} ${f.detalle} ${f.usuario}`.toLowerCase().includes(buscar)),
   );
+  const dias = agrupar(visibles);
+  const hayFiltros = usuario !== "todos" || clase !== "todas" || buscar !== "";
 
   return (
     <Restringido permitido={puedeVerActividad}>
@@ -38,6 +93,13 @@ export function ActividadView({ filas }: { filas: FilaActividad[] }) {
             </option>
           ))}
         </Select>
+        <Select aria-label="Tipo de acción" value={clase} onChange={(e) => setClase(e.target.value as Clase)} className="sm:w-60">
+          {CLASES.map((c) => (
+            <option key={c.valor} value={c.valor}>
+              {c.etiqueta}
+            </option>
+          ))}
+        </Select>
         <Input
           type="search"
           aria-label="Buscar en la actividad"
@@ -49,27 +111,64 @@ export function ActividadView({ filas }: { filas: FilaActividad[] }) {
       </BarraFiltros>
       <Card>
         {visibles.length === 0 ? (
-          <p className="py-16 text-center text-sm text-tinta-suave">No hay actividad con estos filtros.</p>
+          <div className="py-16 text-center text-sm text-tinta-suave">
+            <p>No hay actividad con estos filtros.</p>
+            {hayFiltros && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUsuario("todos");
+                  setClase("todas");
+                  setTexto("");
+                }}
+                className="mt-2 font-medium text-marca-fuerte hover:underline"
+              >
+                Quitar los filtros
+              </button>
+            )}
+          </div>
         ) : (
-          <TableWrap titulo="Registro de actividad" className="max-h-[70dvh]">
+          <TableWrap titulo="Registro de actividad" className="max-h-[70dvh] lg:max-h-[70dvh]">
             <thead>
               <tr>
-                <Th>Fecha y hora</Th>
+                <Th className="w-28">Hora</Th>
                 <Th>Usuario</Th>
                 <Th>Acción</Th>
                 <Th>Detalle</Th>
               </tr>
             </thead>
-            <tbody>
-              {visibles.map((f) => (
-                <tr key={f.id} className="hover:bg-stone-50">
-                  <Td className="text-tinta-suave">{fechaHora.format(new Date(f.fecha))}</Td>
-                  <Td>{f.usuario}</Td>
-                  <Td className={f.accion.startsWith("Intento fallido") ? "font-medium text-[#9b2c1f]" : "font-medium"}>{f.accion}</Td>
-                  <Td className="min-w-72 whitespace-normal text-tinta-suave">{f.detalle || "—"}</Td>
+            {[...dias].map(([dia, grupos]) => (
+              <tbody key={dia}>
+                <tr>
+                  <th
+                    scope="rowgroup"
+                    colSpan={4}
+                    className="sticky top-[41px] z-[5] border-b border-linea bg-panel px-3 pt-4 pb-2 text-left text-[13px] font-semibold"
+                  >
+                    {encabezadoDia(dia, hoy)}
+                    <span className="ml-2 font-normal text-tinta-suave">
+                      {grupos.reduce((n, g) => n + g.veces, 0)} {grupos.length === 1 && grupos[0].veces === 1 ? "anotación" : "anotaciones"}
+                    </span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
+                {grupos.map(({ fila: f, veces, primera }) => {
+                  const fallido = claseDe(f.accion) === "fallidos";
+                  return (
+                    <tr key={f.id} className="align-top hover:bg-stone-50">
+                      <Td className="text-tinta-suave">
+                        {veces > 1 ? `${hora.format(new Date(primera))} a ${hora.format(new Date(f.fecha))}` : hora.format(new Date(f.fecha))}
+                      </Td>
+                      <Td>{f.usuario === "—" ? <span className="text-tinta-suave">Sin usuario</span> : f.usuario}</Td>
+                      <Td className={fallido ? "font-medium text-[#9b2c1f]" : "font-medium"}>
+                        {f.accion}
+                        {veces > 1 && <span className="ml-1.5 font-normal">({veces} veces seguidas)</span>}
+                      </Td>
+                      <Td className="min-w-72 whitespace-normal text-tinta-suave">{f.detalle || "—"}</Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            ))}
           </TableWrap>
         )}
       </Card>

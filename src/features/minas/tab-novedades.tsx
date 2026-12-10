@@ -5,14 +5,14 @@ import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Select } from "@/components/ui/fields";
+import { Input, Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { ExportButtons } from "@/components/export-buttons";
 import { BarraFiltros, SelectorPeriodo, usePeriodo } from "@/components/filtros";
 import { SoloSi } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
 import { ORDEN_TIPOS_NOVEDAD, TIPOS_NOVEDAD, etiquetaTipoNovedad } from "@/lib/tipo-novedad";
-import { enRango, fechaCorta, rangoDePeriodo } from "@/lib/fechas";
+import { enRango, fechaConDia, rangoDePeriodo } from "@/lib/fechas";
 import { puedeCorregir, puedeRegistrar } from "@/lib/permisos";
 import { useSesion } from "@/lib/datos/sesion";
 import { CorregirNovedadDialog } from "./corregir-novedad-dialog";
@@ -23,12 +23,14 @@ export function TabNovedades({ mina }: { mina: Mina }) {
   const datos = useDatos();
   const [periodo, setPeriodo] = usePeriodo();
   const [tipo, setTipo] = useState<TipoNovedad | "TODOS">("TODOS");
+  const [buscar, setBuscar] = useState("");
+  const palabra = sinTildes(buscar.trim());
   const { rol } = useSesion();
   const editor = puedeCorregir(rol);
   const [corrigiendo, setCorrigiendo] = useState<NovedadTurno | null>(null);
   const rango = rangoDePeriodo(periodo, datos.hoy);
   const registros = datos.novedades
-    .filter((n) => n.minaId === mina.id && enRango(n.fecha, rango) && (tipo === "TODOS" || n.tipo === tipo))
+    .filter((n) => n.minaId === mina.id && enRango(n.fecha, rango) && (tipo === "TODOS" || n.tipo === tipo) && (!palabra || sinTildes(n.descripcion).includes(palabra)))
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.turno - a.turno);
 
   return (
@@ -49,6 +51,14 @@ export function TabNovedades({ mina }: { mina: Mina }) {
               </option>
             ))}
           </Select>
+          <Input
+            type="search"
+            aria-label="Buscar en las novedades"
+            placeholder="Buscar: derrumbe, ventilador…"
+            value={buscar}
+            onChange={(e) => setBuscar(e.target.value)}
+            className="max-w-64 sm:w-64"
+          />
         </div>
       </BarraFiltros>
 
@@ -68,7 +78,25 @@ export function TabNovedades({ mina }: { mina: Mina }) {
           }
         />
         {registros.length === 0 ? (
-          <p className="py-16 text-center text-sm text-tinta-suave">No hay novedades registradas en este período.</p>
+          <div className="py-16 text-center text-sm text-tinta-suave">
+            <p>
+              {palabra || tipo !== "TODOS"
+                ? "Ninguna novedad coincide con la búsqueda en este período."
+                : "No hay novedades registradas en este período."}
+            </p>
+            {(palabra || tipo !== "TODOS") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBuscar("");
+                  setTipo("TODOS");
+                }}
+                className="mt-2 font-medium text-marca-fuerte hover:underline"
+              >
+                Quitar los filtros
+              </button>
+            )}
+          </div>
         ) : (
           <TableWrap titulo={`Novedades de turno de ${mina.nombre}`}>
             <thead>
@@ -78,14 +106,18 @@ export function TabNovedades({ mina }: { mina: Mina }) {
                 <Th>Tipo</Th>
                 <Th>Novedad</Th>
                 <Th className="hidden md:table-cell">Registró</Th>
-                {editor && <Th className="print:hidden">Acciones</Th>}
+                {editor && (
+                  <Th className="print:hidden">
+                    <span className="sr-only">Acciones</span>
+                  </Th>
+                )}
               </tr>
             </thead>
             <tbody>
               {registros.map((n) => (
                 <tr key={n.id} className="align-top hover:bg-stone-50">
                   <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
-                    {fechaCorta(n.fecha)}
+                    {n.fecha === datos.hoy ? "hoy" : fechaConDia(n.fecha)}
                   </th>
                   <Td className="whitespace-nowrap">Turno {n.turno}</Td>
                   <Td>
@@ -113,4 +145,9 @@ export function TabNovedades({ mina }: { mina: Mina }) {
       {corrigiendo && <CorregirNovedadDialog key={corrigiendo.id} novedad={corrigiendo} onClose={() => setCorrigiendo(null)} />}
     </div>
   );
+}
+
+/** Para buscar sin importar tildes ni mayúsculas: "gas" encuentra "Gás". */
+function sinTildes(texto: string): string {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }

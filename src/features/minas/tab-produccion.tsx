@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Pencil } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/fields";
@@ -13,10 +14,11 @@ import { BarraFiltros, SelectorPeriodo, usePeriodo } from "@/components/filtros"
 import { RevisionBadge } from "@/components/revision";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { serieDiaria, toneladas, totalesProduccion } from "@/lib/calculos";
-import { enRango, fechaCorta, rangoDePeriodo } from "@/lib/fechas";
+import { diasSinRegistro, serieDiaria, toneladas, totalesProduccion } from "@/lib/calculos";
+import { permite } from "@/lib/estado-mina";
+import { enRango, fechaConDia, fechaCorta, rangoDePeriodo, sumarDias } from "@/lib/fechas";
 import { fmtEntero, fmtUno } from "@/lib/formato";
-import { puedeCorregir } from "@/lib/permisos";
+import { puedeCorregir, puedeRegistrar } from "@/lib/permisos";
 import type { Mina, ProduccionTurno } from "@/lib/types";
 
 export function TabProduccion({ mina }: { mina: Mina }) {
@@ -32,6 +34,23 @@ export function TabProduccion({ mina }: { mina: Mina }) {
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || a.turno - b.turno);
   const tot = totalesProduccion(registros);
   const editor = puedeCorregir(rol);
+  // Días hábiles del período sin ningún turno: se muestran como fila para que el hueco no pase desapercibido.
+  const hasta = rango.hasta < datos.hoy ? rango.hasta : datos.hoy;
+  const faltan = permite(mina.estado, "produce")
+    ? diasSinRegistro(
+        datos.produccion.filter((r) => r.minaId === mina.id).map((r) => r.fecha),
+        rango.desde,
+        hasta,
+      )
+    : [];
+  const filas = [
+    ...registros.map((r) => ({ fecha: r.fecha, r })),
+    ...faltan.map((fecha) => ({ fecha, r: null })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha) || (a.r?.turno ?? 0) - (b.r?.turno ?? 0));
+  const capacidades = new Set(registros.map((r) => r.capacidadCocheTon));
+  const verCoche = capacidades.size > 1;
+  const columnas = 7 + (verCoche ? 1 : 0) + (editor ? 1 : 0);
+  const registra = puedeRegistrar(rol);
   const valor = (coches: number, cap: number) =>
     unidad === "toneladas" ? fmtUno(toneladas(coches, cap)) : fmtEntero(coches);
 
@@ -69,7 +88,11 @@ export function TabProduccion({ mina }: { mina: Mina }) {
           <Card>
             <CardHeader
               titulo="Registros por turno"
-              descripcion="Toque la revisión para ver quién creó o corrigió cada registro"
+              descripcion={
+                verCoche || registros.length === 0
+                  ? "Abra la revisión para ver quién creó o corrigió cada registro"
+                  : `Coche de ${fmtUno([...capacidades][0])} t. Abra la revisión para ver quién creó o corrigió cada registro`
+              }
             />
             <TableWrap titulo="Registros de producción por turno">
               <thead>
@@ -78,7 +101,7 @@ export function TabProduccion({ mina }: { mina: Mina }) {
                   <Th>Turno</Th>
                   <Th num>Carbón ({unidad === "toneladas" ? "t" : "coches"})</Th>
                   <Th num>Peña ({unidad === "toneladas" ? "t" : "coches"})</Th>
-                  <Th num>Coche</Th>
+                  {verCoche && <Th num>Coche</Th>}
                   <Th>Revisión</Th>
                   <Th>Registrado por</Th>
                   <Th className="hidden md:table-cell">Observaciones</Th>
@@ -86,15 +109,35 @@ export function TabProduccion({ mina }: { mina: Mina }) {
                 </tr>
               </thead>
               <tbody>
-                {registros.map((r) => (
+                {filas.map(({ fecha, r }) =>
+                  r === null ? (
+                    <tr key={`falta-${fecha}`}>
+                      <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
+                        {fecha === datos.hoy ? "hoy" : fechaConDia(fecha)}
+                      </th>
+                      <Td colSpan={columnas - 1}>
+                        <span className={fecha === datos.hoy ? "text-tinta-suave" : "font-medium text-[#8a5a12]"}>
+                          {fecha === datos.hoy ? "Todavía sin registro" : "Sin registro"}
+                        </span>
+                        {registra && fecha >= sumarDias(datos.hoy, -60) && (
+                          <Link
+                            href={`/registro?tipo=produccion&mina=${mina.id}&fecha=${fecha}`}
+                            className="ml-3 text-sm text-marca-fuerte hover:underline"
+                          >
+                            Registrar
+                          </Link>
+                        )}
+                      </Td>
+                    </tr>
+                  ) : (
                   <tr key={r.id} className="hover:bg-stone-50">
                     <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
-                      {fechaCorta(r.fecha)}
+                      {r.fecha === datos.hoy ? "hoy" : fechaConDia(r.fecha)}
                     </th>
                     <Td>Turno {r.turno}</Td>
                     <Td num className="font-medium">{valor(r.cochesCarbon, r.capacidadCocheTon)}</Td>
                     <Td num>{valor(r.cochesPena, r.capacidadCocheTon)}</Td>
-                    <Td num className="text-tinta-suave">{fmtUno(r.capacidadCocheTon)} t</Td>
+                    {verCoche && <Td num className="text-tinta-suave">{fmtUno(r.capacidadCocheTon)} t</Td>}
                     <Td>
                       <RevisionBadge registro={r} titulo={`${fechaCorta(r.fecha)}, turno ${r.turno}`} />
                     </Td>
@@ -112,16 +155,17 @@ export function TabProduccion({ mina }: { mina: Mina }) {
                       </Td>
                     )}
                   </tr>
-                ))}
+                  ),
+                )}
               </tbody>
               <tfoot>
                 <tr className="bg-stone-50 font-semibold">
                   <th scope="row" colSpan={2} className="px-3 py-2.5 text-left">
-                    Total ({tot.dias} días)
+                    Total ({tot.dias} {tot.dias === 1 ? "día" : "días"}{faltan.length > 0 ? `, ${faltan.length} sin registro` : ""})
                   </th>
                   <Td num>{unidad === "toneladas" ? fmtUno(tot.tonCarbon) : fmtEntero(tot.cochesCarbon)}</Td>
                   <Td num>{unidad === "toneladas" ? fmtUno(tot.tonPena) : fmtEntero(tot.cochesPena)}</Td>
-                  <Td colSpan={editor ? 4 : 3} />
+                  <Td colSpan={columnas - 4} />
                 </tr>
               </tfoot>
             </TableWrap>

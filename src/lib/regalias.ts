@@ -27,3 +27,8 @@ export function precioBaseDe(
 ): number | null {
   return precios.find((p) => p.anio === anio && p.trimestre === trimestre && p.tipoCarbon === tipo)?.precio ?? null;
 }
+
+/** "1.er trimestre", "2.º trimestre": como se escriben los trimestres en los formularios. */
+export function nombreTrimestre(t: 1 | 2 | 3 | 4): string {
+  return `${t}.${t === 1 || t === 3 ? "er" : "º"} trimestre`;
+}

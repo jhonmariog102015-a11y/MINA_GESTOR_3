@@ -39,7 +39,7 @@ export function Actualizado({ className }: { className?: string }) {
       onClick={() => void actualizar()}
       disabled={actualizando}
       title="Traer lo que se ha registrado desde que abrió la página"
-      aria-label={`${texto}. Toque para actualizar los datos.`}
+      aria-label={`${texto}. Actualizar los datos.`}
       className={cn(
         "flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs text-stone-300 hover:bg-white/10 hover:text-white disabled:opacity-70",
         className,

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil } from "lucide-react";
+import Link from "next/link";
+import { Pencil, Plus } from "lucide-react";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
@@ -12,9 +13,10 @@ import { RevisionBadge } from "@/components/revision";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { totalesDespacho } from "@/lib/calculos";
-import { enRango, fechaCorta, rangoDePeriodo } from "@/lib/fechas";
+import { enRango, fechaConDia, fechaCorta, rangoDePeriodo } from "@/lib/fechas";
 import { fmtEntero, fmtPct, fmtTon, fmtUno } from "@/lib/formato";
-import { puedeCorregir } from "@/lib/permisos";
+import { puedeCorregir, puedeRegistrar } from "@/lib/permisos";
+import { permite } from "@/lib/estado-mina";
 import type { Despacho, Mina } from "@/lib/types";
 
 export function TabDespachos({ mina }: { mina: Mina }) {
@@ -37,19 +39,32 @@ export function TabDespachos({ mina }: { mina: Mina }) {
       </BarraFiltros>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard etiqueta="Viajes" valor={fmtEntero(tot.viajes)} acento="acopio" />
-        <StatCard etiqueta="Toneladas despachadas" valor={fmtTon(tot.toneladas)} acento="acopio" />
+        <StatCard etiqueta="Viajes" valor={fmtEntero(tot.viajes)} />
+        <StatCard etiqueta="Toneladas despachadas" valor={fmtTon(tot.toneladas)} />
         <StatCard
           etiqueta="Cenizas promedio"
           valor={fmtPct(tot.cenizasPct)}
           detalle="ponderado por toneladas"
-          acento="acopio"
+         
           className="col-span-2 sm:col-span-1"
         />
       </div>
 
       <Card>
-        <CardHeader titulo="Despachos en acopio" descripcion="Registrados por el encargado del acopio" />
+        <CardHeader
+          titulo="Despachos en acopio"
+          descripcion="Registrados por el encargado del acopio"
+          accion={
+            puedeRegistrar(rol) && permite(mina.estado, "despacha") ? (
+              <Link
+                href={`/registro?tipo=despacho&mina=${mina.id}`}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-linea bg-panel px-3 text-sm font-medium hover:bg-stone-50 print:hidden"
+              >
+                <Plus className="size-4" aria-hidden /> Registrar despacho
+              </Link>
+            ) : undefined
+          }
+        />
         {registros.length === 0 ? (
           <p className="py-16 text-center text-sm text-tinta-suave">No hay despachos en este período.</p>
         ) : (
@@ -62,7 +77,7 @@ export function TabDespachos({ mina }: { mina: Mina }) {
                 <Th num>Cenizas</Th>
                 <Th>Placa</Th>
                 <Th>Destino</Th>
-                <Th>Rev.</Th>
+                <Th>Revisión</Th>
                 {editor && <Th><span className="sr-only">Acciones</span></Th>}
               </tr>
             </thead>
@@ -70,13 +85,13 @@ export function TabDespachos({ mina }: { mina: Mina }) {
               {registros.map((d) => (
                 <tr key={d.id} className="hover:bg-stone-50">
                   <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
-                    {fechaCorta(d.fecha)}
+                    {d.fecha === datos.hoy ? "hoy" : fechaConDia(d.fecha)}
                   </th>
                   <Td num>{d.viajes}</Td>
                   <Td num className="font-medium">{fmtUno(d.toneladas)}</Td>
                   <Td num>{fmtPct(d.cenizasPct)}</Td>
-                  <Td className="font-mono text-xs whitespace-nowrap">{d.placa ?? "—"}</Td>
-                  <Td className="text-tinta-suave">{d.destino}</Td>
+                  <Td className="font-mono text-[13px] whitespace-nowrap">{d.placa ?? "—"}</Td>
+                  <Td>{d.destino}</Td>
                   <Td>
                     <RevisionBadge registro={d} titulo={`Despacho del ${fechaCorta(d.fecha)}`} />
                   </Td>
@@ -94,6 +109,17 @@ export function TabDespachos({ mina }: { mina: Mina }) {
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr className="bg-stone-50 font-semibold">
+                <th scope="row" className="px-3 py-2.5 text-left">
+                  Total ({registros.length} {registros.length === 1 ? "despacho" : "despachos"})
+                </th>
+                <Td num>{fmtEntero(tot.viajes)}</Td>
+                <Td num>{fmtUno(tot.toneladas)}</Td>
+                <Td num>{fmtPct(tot.cenizasPct)}</Td>
+                <Td colSpan={editor ? 4 : 3} />
+              </tr>
+            </tfoot>
           </TableWrap>
         )}
       </Card>

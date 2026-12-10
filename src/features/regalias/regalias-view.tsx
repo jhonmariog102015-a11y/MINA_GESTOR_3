@@ -10,7 +10,7 @@ import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
-import { ETIQUETA_CORTA_TIPO_CARBON, ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON, TIPO_CARBON_EN_FRASE, precioBaseDe } from "@/lib/regalias";
+import { ETIQUETA_CORTA_TIPO_CARBON, ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON, TIPO_CARBON_EN_FRASE, nombreTrimestre, precioBaseDe } from "@/lib/regalias";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { trimestreDeMes } from "@/lib/calculos";
@@ -22,6 +22,7 @@ import { useParametro } from "@/lib/use-parametro";
 import type { TipoCarbon } from "@/lib/types";
 
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
+
 
 /** Consolidado por título: minas en filas, meses en columnas, como el Excel actual de regalías. */
 export function RegaliasView() {
@@ -52,6 +53,9 @@ export function RegaliasView() {
       porTipo: tipos.map((tipo) => ({ tipo, ton: tonDe(minas.filter((m) => m.tipoCarbon === tipo)), precio: precioBaseDe(datos.preciosBase, ANIO, t, tipo) })),
     };
   });
+
+  const pendientes = (minaId: string) =>
+    datos.regalias.filter((r) => r.minaId === minaId && r.anio === ANIO && r.estado === "PENDIENTE").map((r) => r.mes).sort((a, b) => a - b);
 
   if (!titulo) {
     return (
@@ -88,7 +92,7 @@ export function RegaliasView() {
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {trimestres.map(({ t, ton, porTipo }) => (
           <Card key={t} className="p-4">
-            <p className="text-sm text-tinta-suave">Trimestre {t}</p>
+            <p className="text-sm text-tinta-suave">{nombreTrimestre(t)}</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{fmtEntero(ton)} t</p>
             <ul className="mt-1 grid gap-0.5 text-xs text-tinta-suave tabular-nums">
               {porTipo.map((x) => (
@@ -102,11 +106,11 @@ export function RegaliasView() {
         ))}
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1fr_22rem]">
+      <div className="grid gap-5">
         <Card>
           <CardHeader
             titulo={`Título ${titulo.codigo} · ${ANIO}`}
-            descripcion="Toneladas declaradas. Celdas en ámbar: mes pendiente por declarar"
+            descripcion="Toneladas declaradas. En ocre: mes pendiente por declarar"
           />
           <TableWrap titulo={`Regalías del título ${titulo.codigo} en ${ANIO}`}>
             <thead>
@@ -119,6 +123,7 @@ export function RegaliasView() {
                   </Th>
                 ))}
                 <Th num>Total</Th>
+                <Th>Por declarar</Th>
               </tr>
             </thead>
             <tbody>
@@ -133,13 +138,16 @@ export function RegaliasView() {
                     {MESES.map((m, i) => {
                       const r = datos.regalias.find((x) => x.minaId === mina.id && x.anio === ANIO && x.mes === m);
                       return (
-                        <Td key={m} num className={cn(r?.estado === "PENDIENTE" && "bg-acopio-suave")}>
-                          {r ? fmtEntero(fila[i]) : <span className="text-stone-300">—</span>}
-                          {r?.estado === "PENDIENTE" && <span className="block text-xs font-medium text-amber-800">pend.</span>}
+                        <Td key={m} num className={cn(r?.estado === "PENDIENTE" && "bg-[#f3ead3] text-[#8a5a12]")}>
+                          {r ? fmtEntero(fila[i]) : <span className="text-tinta-suave">—</span>}
+                          {r?.estado === "PENDIENTE" && <span className="block text-xs font-medium">pendiente</span>}
                         </Td>
                       );
                     })}
                     <Td num className="font-semibold">{fmtEntero(fila.reduce((s, v) => s + v, 0))}</Td>
+                    <Td>
+                      <PorDeclarar meses={pendientes(mina.id)} />
+                    </Td>
                   </tr>
                 );
               })}
@@ -159,6 +167,9 @@ export function RegaliasView() {
                   );
                 })}
                 <Td num>{fmtEntero(trimestres.reduce((s, t) => s + t.ton, 0))}</Td>
+                <Td>
+                  <PorDeclarar meses={[...new Set(minas.flatMap((m) => pendientes(m.id)))].sort((a, b) => a - b)} total />
+                </Td>
               </tr>
             </tfoot>
           </TableWrap>
@@ -193,7 +204,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
 
   return (
     <Card className="h-fit">
-      <CardHeader titulo="Precio base de liquidación" descripcion="UPME, carbón de consumo interno, en pesos por tonelada" />
+      <CardHeader titulo={`Precio base de liquidación · ${ANIO}`} descripcion="UPME, carbón de consumo interno, en pesos por tonelada" />
       <div className="border-b border-linea px-4 py-3 sm:px-5">
         <Segmented
           etiqueta="Tipo de carbón"
@@ -205,18 +216,18 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
           opciones={ORDEN_TIPOS_CARBON.map((x) => ({ valor: x, etiqueta: ETIQUETA_CORTA_TIPO_CARBON[x] }))}
         />
       </div>
-      <ul className="divide-y divide-linea text-sm">
+      <ul className="divide-y divide-linea text-sm lg:grid lg:grid-cols-4 lg:divide-x lg:divide-y-0">
         {filas.map((p) => (
           <li key={p.trimestre} className="grid gap-1 px-4 py-3 sm:px-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-medium">Trimestre {p.trimestre}</span>
+              <span className="font-medium">{nombreTrimestre(p.trimestre)}</span>
               {editando?.t === p.trimestre ? (
                 <span className="flex items-center gap-2">
                   <Input
                     type="number"
                     inputMode="decimal"
                     step="0.01"
-                    aria-label={`Precio base del trimestre ${p.trimestre}, carbón ${TIPO_CARBON_EN_FRASE[tipo]}`}
+                    aria-label={`Precio base del ${nombreTrimestre(p.trimestre)}, carbón ${TIPO_CARBON_EN_FRASE[tipo]}`}
                     value={editando.valor || ""}
                     onChange={(e) => setEditando({ t: p.trimestre, valor: Number(e.target.value) })}
                     className="h-8 w-32"
@@ -225,9 +236,16 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
                     tamano="sm"
                     disabled={editando.valor <= 0}
                     onClick={async () => {
+                      const antes = p.precio;
                       if (await datos.cambiarPrecioBase(ANIO, p.trimestre, tipo, editando.valor)) {
                         setEditando(null);
-                        avisar(`Precio base del trimestre ${p.trimestre} (${TIPO_CARBON_EN_FRASE[tipo]}) actualizado.`);
+                        avisar(
+                          `Precio base del ${nombreTrimestre(p.trimestre)} (${TIPO_CARBON_EN_FRASE[tipo]}) cambiado a ${fmtPesos(editando.valor)}/t.`,
+                          "info",
+                          antes === null
+                            ? undefined
+                            : { etiqueta: "Deshacer", alHacer: () => void datos.cambiarPrecioBase(ANIO, p.trimestre, tipo, antes) },
+                        );
                       }
                     }}
                   >
@@ -262,4 +280,10 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
       </p>
     </Card>
   );
+}
+
+/** Qué meses del año faltan por declarar: "Al día" o "oct, nov". */
+function PorDeclarar({ meses, total = false }: { meses: number[]; total?: boolean }) {
+  if (meses.length === 0) return <span className="text-[#2f6b3a]">{total ? "Todo declarado" : "Al día"}</span>;
+  return <span className="font-medium text-[#8a5a12]">{meses.map(mesCorto).join(", ")}</span>;
 }

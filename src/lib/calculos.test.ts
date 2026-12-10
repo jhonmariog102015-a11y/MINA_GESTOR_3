@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  diasSinRegistro,
   avanceMeta,
   calcularMargen,
   conteoPorEstado,
@@ -313,5 +314,19 @@ describe("sumarMargenes", () => {
     const t = sumarMargenes([sinNomina]);
     expect(t.margen).toBeNull();
     expect(t.nomina).toBeNull();
+  });
+});
+
+describe("diasSinRegistro", () => {
+  it("lista los días hábiles sin turno, sin domingos y sin mirar antes del primer registro", () => {
+    // 2026-12-06 es domingo.
+    expect(diasSinRegistro(["2026-12-03", "2026-12-05", "2026-12-08"], "2026-12-01", "2026-12-09")).toEqual([
+      "2026-12-04",
+      "2026-12-07",
+      "2026-12-09",
+    ]);
+  });
+  it("sin registros no inventa faltas", () => {
+    expect(diasSinRegistro([], "2026-12-01", "2026-12-09")).toEqual([]);
   });
 });

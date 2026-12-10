@@ -86,7 +86,9 @@ export function UsuariosView() {
                   </th>
                   <Td>
                     <Badge tono={TONO_ROL[u.rol]}>{etiquetaRolDe(u.rol, u.minaId)}</Badge>
-                    <span className="mt-0.5 block text-[13px] text-tinta-suave">{u.cargo}</span>
+                    {u.cargo.trim().toLowerCase() !== etiquetaRolDe(u.rol, u.minaId).toLowerCase() && (
+                      <span className="mt-0.5 block text-[13px] text-tinta-suave">{u.cargo}</span>
+                    )}
                   </Td>
                   <Td className="text-tinta-suave">{u.minaId ? datos.minas.find((m) => m.id === u.minaId)?.nombre ?? "—" : "—"}</Td>
                   <Td className="text-tinta-suave">{u.ultimoIngreso ? momentoCorto(u.ultimoIngreso, datos.hoy) : "Nunca"}</Td>

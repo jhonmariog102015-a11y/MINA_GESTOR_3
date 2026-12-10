@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input, Segmented, Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
+import { NombreMina } from "@/components/nombre-mina";
 import { useAviso } from "@/components/ui/toast";
 import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
@@ -110,15 +111,15 @@ export function RegaliasView() {
         <Card>
           <CardHeader
             titulo={`Título ${titulo.codigo} · ${ANIO}`}
-            descripcion="Toneladas declaradas. En ocre: mes pendiente por declarar"
+            descripcion={`Toneladas declaradas${tipos.length === 1 ? `, carbón ${TIPO_CARBON_EN_FRASE[tipos[0]]}` : ""}. En ocre: mes pendiente por declarar`}
           />
           <TableWrap titulo={`Regalías del título ${titulo.codigo} en ${ANIO}`}>
             <thead>
               <tr>
                 <Th className="sticky left-0 z-20">Mina</Th>
-                <Th>Tipo de carbón</Th>
+                {tipos.length > 1 && <Th>Tipo de carbón</Th>}
                 {MESES.map((m) => (
-                  <Th key={m} num className="capitalize">
+                  <Th key={m} num className="px-2 capitalize">
                     {mesCorto(m)}
                   </Th>
                 ))}
@@ -132,13 +133,13 @@ export function RegaliasView() {
                 return (
                   <tr key={mina.id}>
                     <th scope="row" className="sticky left-0 border-b border-linea bg-panel px-3 py-2.5 text-left font-medium whitespace-nowrap">
-                      {mina.nombre}
+                      <NombreMina nombre={mina.nombre} />
                     </th>
-                    <Td className="whitespace-nowrap text-tinta-suave">{ETIQUETA_TIPO_CARBON[mina.tipoCarbon]}</Td>
+                    {tipos.length > 1 && <Td className="whitespace-nowrap text-tinta-suave">{ETIQUETA_TIPO_CARBON[mina.tipoCarbon]}</Td>}
                     {MESES.map((m, i) => {
                       const r = datos.regalias.find((x) => x.minaId === mina.id && x.anio === ANIO && x.mes === m);
                       return (
-                        <Td key={m} num className={cn(r?.estado === "PENDIENTE" && "bg-aviso-suave text-aviso")}>
+                        <Td key={m} num className={cn("px-2", r?.estado === "PENDIENTE" && "bg-aviso-suave text-aviso")}>
                           {r ? fmtEntero(fila[i]) : <span className="text-tinta-suave">—</span>}
                           {r?.estado === "PENDIENTE" && <span className="block text-xs font-medium">pendiente</span>}
                         </Td>
@@ -157,11 +158,11 @@ export function RegaliasView() {
                 <th scope="row" className="sticky left-0 bg-stone-50 px-3 py-2.5 text-left">
                   Total título
                 </th>
-                <Td />
+                {tipos.length > 1 && <Td />}
                 {MESES.map((m) => {
                   const ton = minas.reduce((s, mi) => s + toneladas(mi.id, m), 0);
                   return (
-                    <Td key={m} num>
+                    <Td key={m} num className="px-2">
                       {ton ? fmtEntero(ton) : "—"}
                     </Td>
                   );

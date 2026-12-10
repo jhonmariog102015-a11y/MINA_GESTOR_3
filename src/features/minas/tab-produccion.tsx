@@ -49,7 +49,8 @@ export function TabProduccion({ mina }: { mina: Mina }) {
   ].sort((a, b) => b.fecha.localeCompare(a.fecha) || (a.r?.turno ?? 0) - (b.r?.turno ?? 0));
   const capacidades = new Set(registros.map((r) => r.capacidadCocheTon));
   const verCoche = capacidades.size > 1;
-  const columnas = 7 + (verCoche ? 1 : 0) + (editor ? 1 : 0);
+  const verObs = registros.some((r) => r.observaciones);
+  const columnas = 6 + (verCoche ? 1 : 0) + (verObs ? 1 : 0) + (editor ? 1 : 0);
   const registra = puedeRegistrar(rol);
   const valor = (coches: number, cap: number) =>
     unidad === "toneladas" ? fmtUno(toneladas(coches, cap)) : fmtEntero(coches);
@@ -94,7 +95,7 @@ export function TabProduccion({ mina }: { mina: Mina }) {
                   : `Coche de ${fmtUno([...capacidades][0])} t. Abra la revisión para ver quién creó o corrigió cada registro`
               }
             />
-            <TableWrap titulo="Registros de producción por turno">
+            <TableWrap titulo="Registros de producción por turno" className="lg:max-h-none">
               <thead>
                 <tr>
                   <Th>Fecha</Th>
@@ -104,7 +105,7 @@ export function TabProduccion({ mina }: { mina: Mina }) {
                   {verCoche && <Th num>Coche</Th>}
                   <Th>Revisión</Th>
                   <Th>Registrado por</Th>
-                  <Th className="hidden md:table-cell">Observaciones</Th>
+                  {verObs && <Th className="hidden md:table-cell">Observaciones</Th>}
                   {editor && <Th><span className="sr-only">Acciones</span></Th>}
                 </tr>
               </thead>
@@ -142,7 +143,7 @@ export function TabProduccion({ mina }: { mina: Mina }) {
                       <RevisionBadge registro={r} titulo={`${fechaCorta(r.fecha)}, turno ${r.turno}`} />
                     </Td>
                     <Td className="text-tinta-suave">{r.registradoPor}</Td>
-                    <Td className="hidden min-w-48 whitespace-pre-line text-tinta-suave md:table-cell">{r.observaciones ?? ""}</Td>
+                    {verObs && <Td className="hidden min-w-48 whitespace-pre-line text-tinta-suave md:table-cell">{r.observaciones ?? ""}</Td>}
                     {editor && (
                       <Td>
                         <button

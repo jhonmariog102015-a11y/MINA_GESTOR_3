@@ -27,7 +27,7 @@ export function MetaProgreso({ avance }: { avance: AvanceMeta }) {
         aria-label="Avance de la meta"
       >
         <div
-          className={cn("h-full rounded-full", avance.atrasada ? "bg-acopio" : "bg-bien")}
+          className={cn("h-full rounded-full", avance.atrasada ? "bg-aviso-punto" : "bg-bien")}
           style={{ width: `${Math.min(pct, 100)}%` }}
         />
       </div>

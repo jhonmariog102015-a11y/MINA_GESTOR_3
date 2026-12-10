@@ -97,7 +97,7 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
                 maxLength={60}
                 value={placa}
                 onChange={(e) => setPlaca(e.target.value.toUpperCase())}
-                className="uppercase"
+                className="uppercase placeholder:normal-case"
                 required
               />
             )}

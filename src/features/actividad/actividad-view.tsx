@@ -32,7 +32,7 @@ function claseDe(accion: string): Exclude<Clase, "todas"> {
   return "ajustes";
 }
 
-/** Una fila de la tabla: varios intentos fallidos seguidos e iguales se cuentan en una sola. */
+/** Una fila de la tabla: varias entradas o intentos fallidos seguidos e iguales se cuentan en una sola. */
 interface Grupo {
   fila: FilaActividad;
   veces: number;
@@ -47,7 +47,7 @@ function agrupar(filas: FilaActividad[]): Map<string, Grupo[]> {
     const prev = lista.at(-1);
     if (
       prev &&
-      claseDe(f.accion) === "fallidos" &&
+      (claseDe(f.accion) === "fallidos" || claseDe(f.accion) === "entradas") &&
       prev.fila.accion === f.accion &&
       prev.fila.usuario === f.usuario &&
       prev.fila.detalle === f.detalle

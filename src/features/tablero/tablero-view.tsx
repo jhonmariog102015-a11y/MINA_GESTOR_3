@@ -213,7 +213,7 @@ export function TableroView() {
             </li>
           ))}
         </ul>
-        <TableWrap titulo="Comparativo de minas" className="hidden sm:block">
+        <TableWrap titulo="Comparativo de minas" className="hidden sm:block lg:max-h-none">
           <thead>
             <tr>
               <Th className="left-0 z-20">Mina · registro de hoy</Th>

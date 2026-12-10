@@ -106,7 +106,7 @@ export function MargenView() {
           titulo={`Detalle por mina · ${nombreMes(mes)} ${anio}`}
           descripcion={`${conNomina.length === filas.length ? "Ordenado por margen, de mayor a menor" : "Ordenado por margen; al final, las minas sin nómina"}. Elija una mina para ver su nómina y ajustar el margen.`}
         />
-        <TableWrap titulo="Margen por mina">
+        <TableWrap titulo="Margen por mina" className="lg:max-h-none">
           <thead>
             <tr>
               <Th>Mina</Th>

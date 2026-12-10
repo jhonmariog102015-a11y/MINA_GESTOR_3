@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 
 /** Campos del inicio de sesión sobre fondo carbón: texto claro, contorno visible (≥ 3:1) y 48 px de alto. */
 const CAMPO_OSCURO =
-  "h-12 w-full rounded-md border border-[#8c7a66] bg-[#211c18] px-3.5 text-base text-stone-50 placeholder:text-stone-500 outline-none focus-visible:border-marca-claro focus-visible:ring-2 focus-visible:ring-marca-claro/40 disabled:opacity-55 aria-invalid:border-2 aria-invalid:border-[#e07a6a]";
+  "h-12 w-full rounded-md border border-[#8c7a66] bg-[#211c18] px-3.5 text-base text-stone-50 placeholder:text-[#a59f98] outline-none focus-visible:border-marca-claro focus-visible:ring-2 focus-visible:ring-marca-claro/40 disabled:opacity-55 aria-invalid:border-2 aria-invalid:border-[#e07a6a]";
 export const FOCO_OSCURO = "outline-none focus-visible:ring-2 focus-visible:ring-marca-claro focus-visible:ring-offset-2 focus-visible:ring-offset-riel";
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" });
@@ -70,6 +70,9 @@ export function FormularioIngreso() {
           key={recordado ?? "sin-recordar"}
           disabled={enviando}
           required
+          // El mensaje dice "correo o contraseña": se marcan los dos, para no dar a entender cuál falló.
+          aria-invalid={conError || undefined}
+          aria-describedby={conError ? `${id}-error` : undefined}
           className={CAMPO_OSCURO}
         />
         {recordado && !estado.error && <p className="text-[13px] text-stone-400">Último correo usado en este celular</p>}

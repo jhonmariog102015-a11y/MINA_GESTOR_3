@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell, ChevronDown, Info, X } from "lucide-react";
 import { useDatos } from "@/lib/datos/store";
 import { diaHabilAnterior, minasSinRegistro } from "@/lib/calculos";
-import { diaSemana, fechaLarga } from "@/lib/fechas";
+import { diaSemana, fechaLarga, horaEnColombia } from "@/lib/fechas";
 import { FOCO } from "@/components/ui/fields";
 import { cn } from "@/lib/cn";
 import type { Mina } from "@/lib/types";
@@ -13,11 +13,20 @@ import type { Mina } from "@/lib/types";
 /** Cuántas filas se ven antes de "Ver más" en el grupo de hoy. */
 const VISIBLES = 4;
 
+/**
+ * Desde esta hora (Colombia) el registro de hoy ya cuenta en la campana: los turnos del día ya cerraron.
+ * Antes, las minas sin registro de hoy se listan en la hoja pero no suman, para que la campana no amanezca llena.
+ */
+export const HORA_CIERRE_REGISTRO = 18;
+const CIERRE_TEXTO = "6:00 p. m.";
+
 export type Falta = { mina: Mina; anterior: boolean; hoy: boolean };
+type Tono = "rojo" | "ambar" | "neutro";
 
 /**
  * Minas que no han registrado producción: el último día hábil (ya debió quedar) y hoy (aún pueden).
  * Los domingos no se espera registro. Es lo que antes ocupaba una tarjeta grande en el tablero.
+ * `enAviso` es lo que suma la campana: el día anterior siempre, y hoy solo desde la hora de cierre.
  */
 export function usePendientesRegistro() {
   const datos = useDatos();
@@ -27,7 +36,9 @@ export function usePendientesRegistro() {
   const faltas: Falta[] = datos.minas
     .filter((m) => sinAnterior.has(m.id) || sinHoy.has(m.id))
     .map((m) => ({ mina: m, anterior: sinAnterior.has(m.id), hoy: sinHoy.has(m.id) }));
-  return { faltas, anterior, hoy: datos.hoy, atrasadas: faltas.filter((f) => f.anterior).length };
+  const hoyCuenta = horaEnColombia(datos.actualizadoEn) >= HORA_CIERRE_REGISTRO;
+  const enAviso = faltas.filter((f) => f.anterior || hoyCuenta).length;
+  return { faltas, anterior, hoy: datos.hoy, atrasadas: faltas.filter((f) => f.anterior).length, hoyCuenta, enAviso };
 }
 
 /** "lun 7": el día anterior en corto, para las filas. */
@@ -36,10 +47,10 @@ function diaCorto(fecha: string) {
   return `${dias[diaSemana(fecha)]} ${Number(fecha.slice(8, 10))}`;
 }
 
-export function textoFalta(f: Falta, anterior: string) {
+export function textoFalta(f: Falta, anterior: string, hoyCuenta: boolean) {
   if (f.anterior && f.hoy) return `Falta ${diaCorto(anterior)} y hoy`;
   if (f.anterior) return `Falta ${diaCorto(anterior)}`;
-  return "Falta hoy";
+  return hoyCuenta ? "Sin registro de hoy" : "Sin registro aún";
 }
 
 /** Dirección del registro de producción para una mina, en una fecha, dentro de la cola del aviso. */
@@ -52,12 +63,13 @@ function hrefRegistro(minaId: string, fecha: string, cola: string[], sinProducci
 
 /** Campana de la barra superior: cuántas minas no han registrado producción, con la lista al tocarla. */
 export function CampanaRegistro() {
-  const { faltas, anterior, hoy, atrasadas } = usePendientesRegistro();
+  const { faltas, anterior, hoy, atrasadas, hoyCuenta, enAviso: n } = usePendientesRegistro();
   const [abierta, setAbierta] = useState(false);
-  const n = faltas.length;
   const etiqueta =
     n === 0
-      ? "Avisos: todas las minas tienen su registro"
+      ? faltas.length
+        ? `Avisos: ninguna mina atrasada; ${faltas.length === 1 ? "1 aún no registra" : `${faltas.length} aún no registran`} hoy`
+        : "Avisos: todas las minas tienen su registro"
       : `Avisos: ${n === 1 ? "1 mina" : `${n} minas`} sin registro${atrasadas ? `, ${atrasadas === 1 ? "1 lleva" : `${atrasadas} llevan`} desde el ${fechaLarga(anterior)}` : ""}`;
 
   return (
@@ -83,7 +95,7 @@ export function CampanaRegistro() {
           </span>
         )}
       </button>
-      <HojaAvisos abierta={abierta} onClose={() => setAbierta(false)} faltas={faltas} anterior={anterior} hoy={hoy} />
+      <HojaAvisos abierta={abierta} onClose={() => setAbierta(false)} faltas={faltas} anterior={anterior} hoy={hoy} hoyCuenta={hoyCuenta} />
     </>
   );
 }
@@ -94,12 +106,14 @@ function HojaAvisos({
   faltas,
   anterior,
   hoy,
+  hoyCuenta,
 }: {
   abierta: boolean;
   onClose: () => void;
   faltas: Falta[];
   anterior: string;
   hoy: string;
+  hoyCuenta: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [todas, setTodas] = useState(false);
@@ -120,20 +134,21 @@ function HojaAvisos({
   const cola = [...dosDias, ...soloAnterior, ...soloHoy];
   const colaIds = cola.map((f) => f.mina.id);
   const fechaDe = (f: Falta) => (f.anterior ? anterior : hoy);
-  const hora = new Date(actualizadoEn).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" });
+  const hora = new Date(actualizadoEn).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
 
-  const grupo = (titulo: string, tono: "rojo" | "ambar", lista: Falta[], limitar = false) => {
+  const grupo = (titulo: string, tono: Tono, lista: Falta[], limitar = false, nota?: string) => {
     if (lista.length === 0) return null;
     // En el computador caben todas: las que en el celular esperan a "Ver más" solo se ocultan en pantallas chicas.
     const oculta = (k: number) => limitar && !todas && k >= VISIBLES;
     return (
       <section aria-label={`${titulo}: ${lista.length}`}>
-        <h3 className={cn("bg-stone-100 px-4 py-2 text-[13px] font-bold", tono === "rojo" ? "text-rose-800" : "text-amber-800")}>
+        <h3 className={cn("bg-stone-100 px-4 py-2 text-[13px] font-bold", COLOR_TEXTO[tono])}>
           {titulo} · {lista.length}
+          {nota && <span className="block font-normal text-tinta-suave">{nota}</span>}
         </h3>
         <ul>
           {lista.map((f, k) => (
-            <FilaMina key={f.mina.id} className={oculta(k) ? "max-lg:hidden" : undefined} f={f} tono={tono} texto={textoFalta(f, anterior)} anterior={anterior} hoy={hoy} cola={colaIds} onIr={onClose} fecha={fechaDe(f)} />
+            <FilaMina key={f.mina.id} className={oculta(k) ? "max-lg:hidden" : undefined} f={f} tono={tono} texto={textoFalta(f, anterior, hoyCuenta)} anterior={anterior} hoy={hoy} cola={colaIds} onIr={onClose} fecha={fechaDe(f)} />
           ))}
         </ul>
         {limitar && !todas && lista.length > VISIBLES && (
@@ -168,7 +183,7 @@ function HojaAvisos({
           <h2 id="avisos-titulo" className="font-display text-lg font-bold">
             {porQue ? "¿Por qué aparece este aviso?" : "Minas sin registro"}
           </h2>
-          <p className="text-[13px] text-tinta-suave">{porQue ? "Registro de producción por turno" : `Conteo de las ${hora} · hoy y el día hábil anterior`}</p>
+          <p className="text-[13px] text-tinta-suave">{porQue ? "Registro de producción por turno" : `Conteo de las ${hora} · día hábil anterior y hoy`}</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className={cn("grid size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100", FOCO)}>
           <X className="size-5" aria-hidden />
@@ -178,15 +193,15 @@ function HojaAvisos({
       {porQue ? (
         <div className="grid gap-3 px-4 pt-3 pb-6 text-[15px] leading-relaxed">
           <p>
-            Cada mina debe registrar su producción <strong>por turno, todos los días</strong>. El aviso cuenta las minas a las que les falta el
-            registro de hoy o del día hábil anterior.
+            Cada mina debe registrar su producción <strong>por turno, todos los días</strong>. La campana cuenta las minas a las que les falta el
+            registro del día hábil anterior y, desde las {CIERRE_TEXTO}, cuando ya cerraron los turnos, también las que no registraron hoy.
           </p>
           <p>
-            <strong className="text-rose-800">Rojo</strong>: le falta el día anterior. <strong className="text-amber-800">Ámbar</strong>: solo
-            hoy, que aún puede registrar.
+            <strong className="text-rose-800">Rojo</strong>: le falta el día anterior. <strong className="text-amber-800">Ámbar</strong>: le
+            falta hoy y ya pasó la hora de cierre. Antes de las {CIERRE_TEXTO}, las de hoy aparecen en la lista en gris, sin sumar en la campana.
           </p>
           <p>
-            Los domingos no se espera registro. Si una mina no trabajó, use <strong>Sin producción</strong> en su fila y escriba el motivo:
+            Los domingos no se espera registro. Si una mina no trabajó, use <strong>Sin producción</strong> en su fila y elija el motivo (Paro, Falla, Inundación u Otro):
             cuenta como registrada y sale del aviso.
           </p>
           <button
@@ -207,7 +222,9 @@ function HojaAvisos({
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {grupo(`Faltan ${fechaCortaLarga(anterior)} y hoy`, "rojo", dosDias)}
             {grupo(`Falta ${fechaCortaLarga(anterior)}`, "rojo", soloAnterior)}
-            {grupo("Solo hoy", "ambar", soloHoy, true)}
+            {hoyCuenta
+              ? grupo("Solo hoy", "ambar", soloHoy, true)
+              : grupo("Hoy, aún a tiempo", "neutro", soloHoy, true, `No suman en la campana hasta las ${CIERRE_TEXTO}`)}
           </div>
           <div className="border-t border-linea bg-panel px-4 pt-3 pb-4">
             <Link
@@ -231,6 +248,8 @@ function HojaAvisos({
   );
 }
 
+const COLOR_TEXTO: Record<Tono, string> = { rojo: "text-rose-800", ambar: "text-amber-800", neutro: "text-tinta-suave" };
+
 /** "el lunes 7" para los encabezados de grupo. */
 function fechaCortaLarga(fecha: string) {
   const dias = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -250,7 +269,7 @@ function FilaMina({
 }: {
   className?: string;
   f: Falta;
-  tono: "rojo" | "ambar";
+  tono: Tono;
   texto: string;
   anterior: string;
   hoy: string;
@@ -265,9 +284,9 @@ function FilaMina({
     <li className={cn("border-b border-stone-100", className)}>
       <div className="flex items-center gap-1 py-1.5 pr-2 pl-4 lg:py-1 lg:pr-4">
         <span className="min-w-0 flex-1 leading-5">
-          <span className="block truncate font-semibold">{f.mina.nombre}</span>
-          <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-semibold", tono === "rojo" ? "text-rose-800" : "text-amber-800")}>
-            <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-rose-700" : "bg-amber-600")} />
+          <span className="line-clamp-2 font-semibold break-words">{f.mina.nombre}</span>
+          <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-semibold", COLOR_TEXTO[tono])}>
+            <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-rose-700" : tono === "ambar" ? "bg-amber-600" : "bg-stone-400")} />
             {texto}
           </span>
         </span>
@@ -291,7 +310,7 @@ function FilaMina({
       </div>
       {dosDias && eligiendoDia && (
         <div role="group" aria-label={`${f.mina.nombre}: ¿qué día no hubo producción?`} className="mx-4 mb-3 rounded-lg bg-stone-100 p-2">
-          <p className="px-2 pt-1 pb-2 text-[13px] font-semibold text-tinta-suave">¿Qué día no hubo producción? Después escriba el motivo.</p>
+          <p className="px-2 pt-1 pb-2 text-[13px] font-semibold text-tinta-suave">¿Qué día no hubo producción? Después elija el motivo.</p>
           <div className="grid gap-1">
             <Link href={hrefRegistro(f.mina.id, anterior, cola, true)} onClick={onIr} className={cn("flex min-h-11 items-center rounded-md bg-panel px-3", FOCO)}>
               {fechaCortaLarga(anterior).replace(/^el /, "El ")} (empiece por este)

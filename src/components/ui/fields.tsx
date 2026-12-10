@@ -37,7 +37,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
 
 export function Select({ className, children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(CAMPO, "cursor-pointer pr-8", className)} {...props}>
+    <select className={cn(CAMPO, "select-flecha cursor-pointer pr-9", className)} {...props}>
       {children}
     </select>
   );

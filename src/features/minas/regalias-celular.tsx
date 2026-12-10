@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Info, Loader2, Pencil, Upload, X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Info, Loader2, Pencil, Share2, Upload, X } from "lucide-react";
 import { useAviso } from "@/components/ui/toast";
 import { RevisionBadge } from "@/components/revision";
 import { ExportButtons } from "@/components/export-buttons";
@@ -10,6 +10,7 @@ import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { nombreMes } from "@/lib/fechas";
 import { fmtEntero, fmtPesos } from "@/lib/formato";
+import { toneladas as toneladasDeCoches } from "@/lib/calculos";
 import { TIPO_CARBON_EN_FRASE, precioBaseDe } from "@/lib/regalias";
 import { puedeEditar } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
@@ -150,30 +151,34 @@ export function RegaliasCelular({
         <div className="min-w-0 flex-1 lg:flex-none">
           <h2 className="font-display text-[22px] leading-7 font-bold">Regalías</h2>
           <p className="text-[13px] text-tinta-suave">
-            Título {titulo?.codigo} · carbón {TIPO_CARBON_EN_FRASE[mina.tipoCarbon]}
+            <span className="font-semibold text-tinta">{mina.nombre}</span> · Título {titulo?.codigo} · carbón {TIPO_CARBON_EN_FRASE[mina.tipoCarbon]}
           </p>
         </div>
-        <div role="group" aria-label="Año" className="flex items-center rounded border border-linea bg-panel">
-          <button
-            type="button"
-            aria-label={`Año anterior${anios.includes(anio - 1) ? `, ${anio - 1}` : ", sin datos"}`}
-            disabled={!anios.includes(anio - 1)}
-            onClick={() => onAnio(anio - 1)}
-            className={cn("grid h-11 w-10 place-items-center disabled:text-stone-300", FOCO)}
-          >
-            <ChevronLeft className="size-[18px]" aria-hidden />
-          </button>
-          <span className="px-0.5 font-bold tabular-nums">{anio}</span>
-          <button
-            type="button"
-            aria-label={`Año siguiente${anios.includes(anio + 1) ? `, ${anio + 1}` : ", sin datos"}`}
-            disabled={!anios.includes(anio + 1)}
-            onClick={() => onAnio(anio + 1)}
-            className={cn("grid h-11 w-10 place-items-center disabled:text-stone-300", FOCO)}
-          >
-            <ChevronRight className="size-[18px]" aria-hidden />
-          </button>
-        </div>
+        {anios.length <= 1 ? (
+          <span className="rounded border border-linea bg-panel px-3 py-2.5 font-bold tabular-nums">{anio}</span>
+        ) : (
+          <div role="group" aria-label="Año" className="flex items-center rounded border border-linea bg-panel">
+            <button
+              type="button"
+              aria-label={`Año anterior${anios.includes(anio - 1) ? `, ${anio - 1}` : ", sin datos"}`}
+              disabled={!anios.includes(anio - 1)}
+              onClick={() => onAnio(anio - 1)}
+              className={cn("grid h-11 w-10 place-items-center disabled:text-stone-400", FOCO)}
+            >
+              <ChevronLeft className="size-[18px]" aria-hidden />
+            </button>
+            <span className="px-0.5 font-bold tabular-nums">{anio}</span>
+            <button
+              type="button"
+              aria-label={`Año siguiente${anios.includes(anio + 1) ? `, ${anio + 1}` : ", sin datos"}`}
+              disabled={!anios.includes(anio + 1)}
+              onClick={() => onAnio(anio + 1)}
+              className={cn("grid h-11 w-10 place-items-center disabled:text-stone-400", FOCO)}
+            >
+              <ChevronRight className="size-[18px]" aria-hidden />
+            </button>
+          </div>
+        )}
         {/* Computador: la ayuda y el certificado van arriba, junto al año. */}
         <div className="ml-auto hidden items-center gap-3 lg:flex">
           <button type="button" onClick={() => setAyuda(true)} className={cn("inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-marca-fuerte underline", FOCO)}>
@@ -455,9 +460,31 @@ export function RegaliasCelular({
         <div className="grid gap-3 px-4 pt-3 pb-5">
           <p className="text-sm text-tinta-suave">Se descarga la tabla de regalías de la mina, mes por mes, con su estado y el precio base.</p>
           <ExportButtons que={`las regalías de ${mina.nombre} ${anio}`} />
+          <Compartir
+            texto={`Regalías ${anio} de ${mina.nombre} (título ${titulo?.codigo ?? ""}): declarado ${fmtEntero(tDecl)} t${rango(declaradas) ? ` (${rango(declaradas)})` : ""}, por declarar ${fmtEntero(tPor)} t, total ${fmtEntero(tTotal)} t.`}
+          />
         </div>
       </Hoja>
     </div>
+  );
+}
+
+/** Compartir el resumen por WhatsApp o correo con la hoja de compartir del celular. Solo aparece donde existe. */
+function Compartir({ texto }: { texto: string }) {
+  const puede = useSyncExternalStore(
+    () => () => undefined,
+    () => "share" in navigator,
+    () => false,
+  );
+  if (!puede) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => navigator.share({ title: "Regalías", text: texto, url: location.href }).catch(() => undefined)}
+      className={cn("inline-flex h-11 items-center justify-center gap-1.5 rounded border border-borde-campo bg-panel px-3 text-sm font-semibold", FOCO)}
+    >
+      <Share2 className="size-4" aria-hidden /> Compartir el resumen
+    </button>
   );
 }
 
@@ -640,6 +667,39 @@ function ConfirmarDeclaracion({
           <>
             {fila("Mina", `${mina.nombre} · ${tituloCodigo}`)}
             {fila("Toneladas", `${fmtEntero(uno.toneladasDeclaradas)} t`, `revisión ${uno.revision}`)}
+            {(() => {
+              // Para cotejar: lo registrado por turno ese mes, si ya está cargado en el celular.
+              const mm = String(uno.mes).padStart(2, "0");
+              if (`${uno.anio}-${mm}-01` < datos.cargadoDesde) return null;
+              const del = datos.produccion.filter((p) => p.minaId === mina.id && p.fecha.startsWith(`${uno.anio}-${mm}`));
+              if (del.length === 0) return null;
+              const t = del.reduce((s, p) => s + toneladasDeCoches(p.cochesCarbon, p.capacidadCocheTon), 0);
+              const dias = new Set(del.map((p) => p.fecha)).size;
+              const dif = uno.toneladasDeclaradas - t;
+              // Más del 2 % de diferencia se señala: con prisa nadie resta las dos cifras.
+              const notable = t > 0 && Math.abs(dif) / t > 0.02;
+              return (
+                <>
+                  {fila("Producción registrada", `${fmtEntero(t)} t`, `${dias} ${dias === 1 ? "día" : "días"} con registro por turno`)}
+                  {notable && (
+                    <details className="group border-b border-stone-100 py-2.5 text-sm">
+                      <summary className={cn("flex min-h-8 cursor-pointer list-none items-center gap-2 font-semibold text-amber-800", FOCO)}>
+                        <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                        <span className="flex-1">
+                          {fmtEntero(Math.abs(dif))} t {dif < 0 ? "menos" : "más"} que la producción registrada
+                        </span>
+                        <span className="text-marca-fuerte underline">¿Por qué?</span>
+                      </summary>
+                      <p className="mt-1.5 leading-relaxed text-tinta-suave">
+                        Las toneladas a declarar son las del formulario de regalías del mes. La producción registrada es la suma de los coches
+                        contados en cada turno por la capacidad del coche. Pueden diferir por coches mal contados, turnos sin registrar o ajustes
+                        de báscula. Si la diferencia no tiene explicación, revise el registro del mes antes de declarar.
+                      </p>
+                    </details>
+                  )}
+                </>
+              );
+            })()}
             {fila(
               "Soporte",
               <a href={`/soportes/regalias/${uno.id}`} download className="inline-flex items-center gap-1 text-marca-fuerte underline">

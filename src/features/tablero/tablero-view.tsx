@@ -10,6 +10,7 @@ import { PorTituloChart, ProduccionDiariaChart, type Unidad } from "@/components
 import { ExportButtons } from "@/components/export-buttons";
 import { FiltrosTablero, useFiltroTituloMina, usePeriodo } from "@/components/filtros";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
+import { LineaActualizado } from "@/components/layout/actualizado";
 import { avanceDeMina, idsDeMinas, metaDelMes, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
@@ -57,7 +58,7 @@ export function TableroView() {
     <Restringido permitido={puedeConsultar}>
       <PageHeader
         titulo="Tablero general"
-        descripcion="Producción, despachos y personal de las minas en el período elegido."
+        descripcion={<LineaActualizado className="sm:hidden" />}
         acciones={<ExportButtons que="el resumen" />}
       />
 
@@ -109,7 +110,6 @@ export function TableroView() {
         <Card className="mt-5 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm text-tinta-suave">
-              <span className="mr-1.5 rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-tinta">Este mes</span>
               Meta de {nombreMes(Number(datos.hoy.slice(5, 7)))} · {metaMes.minasConMeta}{" "}
               {metaMes.minasConMeta === 1 ? "mina" : "minas"} con meta
             </p>
@@ -223,7 +223,7 @@ export function TableroView() {
                   <Link href={`/minas/${mina.id}`} className="text-marca-fuerte hover:underline">
                     {mina.nombre}
                   </Link>
-                  <EstadoRegistro falta={faltaDe.get(mina.id)} anterior={pendientes.anterior} activa={permite(mina.estado, "produce")} />
+                  <EstadoRegistro falta={faltaDe.get(mina.id)} anterior={pendientes.anterior} hoyCuenta={pendientes.hoyCuenta} activa={permite(mina.estado, "produce")} />
                 </th>
                 <Td className="font-mono text-xs">{tituloPorId(mina.tituloId)?.codigo}</Td>
                 <Td num>{fmtTon(mm.produccion.tonCarbon)}</Td>
@@ -246,19 +246,22 @@ export function TableroView() {
   );
 }
 
-/** "Falta hoy" (ámbar), "Falta lun 7 y hoy" (rojo) o "Al día" (verde): el estado del registro de la mina, con texto y color. */
-function EstadoRegistro({ falta, anterior, activa }: { falta?: Falta; anterior: string; activa: boolean }) {
+/**
+ * Estado del registro de la mina, con texto y color: "Falta lun 7" (rojo), "Sin registro de hoy" (ámbar, desde la hora de cierre),
+ * "Sin registro aún" (gris, antes del cierre: los turnos siguen abiertos) o "Al día" (verde).
+ */
+function EstadoRegistro({ falta, anterior, hoyCuenta, activa }: { falta?: Falta; anterior: string; hoyCuenta: boolean; activa: boolean }) {
   if (!activa) return null;
-  const tono = falta ? (falta.anterior ? "rojo" : "ambar") : "ok";
+  const tono = falta ? (falta.anterior ? "rojo" : hoyCuenta ? "ambar" : "neutro") : "ok";
   return (
     <span
       className={cn(
         "mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold",
-        tono === "rojo" ? "text-rose-800" : tono === "ambar" ? "text-amber-800" : "text-emerald-800",
+        tono === "rojo" ? "text-rose-800" : tono === "ambar" ? "text-amber-800" : tono === "neutro" ? "font-normal text-tinta-suave" : "text-emerald-800",
       )}
     >
-      <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-rose-700" : tono === "ambar" ? "bg-amber-600" : "bg-emerald-700")} />
-      {falta ? textoFalta(falta, anterior) : "Al día"}
+      <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-rose-700" : tono === "ambar" ? "bg-amber-600" : tono === "neutro" ? "bg-stone-400" : "bg-emerald-700")} />
+      {falta ? textoFalta(falta, anterior, hoyCuenta) : "Al día"}
     </span>
   );
 }

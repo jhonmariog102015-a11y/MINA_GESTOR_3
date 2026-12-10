@@ -96,7 +96,7 @@ export function FormProduccion({
   };
 
   return (
-    <Card className="p-4 sm:p-6">
+    <Card className="p-4 sm:p-6 max-sm:border-t-0">
       <form
         className="grid gap-5"
         onSubmit={async (e) => {
@@ -233,7 +233,13 @@ export function FormProduccion({
             className="w-full"
             disabled={(sinProduccion ? !motivoListo : carbon === 0 && pena === 0) || yaRegistrado || guardando}
           >
-            {guardando ? "Guardando…" : "Enviar registro"}
+            {guardando
+              ? "Guardando…"
+              : sinProduccion
+                ? `Enviar turno ${turno} sin producción`
+                : carbon + pena > 0
+                  ? `Enviar turno ${turno} · ${carbon} ${carbon === 1 ? "coche" : "coches"}`
+                  : "Enviar registro"}
           </Button>
         </BarraEnviar>
       </form>

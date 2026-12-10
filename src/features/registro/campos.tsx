@@ -1,13 +1,15 @@
 "use client";
 
-import { useId } from "react";
-import { Minus, Plus } from "lucide-react";
+import { useId, useState } from "react";
+import { CalendarDays, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
-import { fechaLarga, sumarDias } from "@/lib/fechas";
+import { NOMBRES_DIA, diaSemana, fechaLarga, sumarDias } from "@/lib/fechas";
+import { FOCO } from "@/components/ui/fields";
 import type { Mina } from "@/lib/types";
+import { cn } from "@/lib/cn";
 
 /** Dice qué falta para poder enviar, en vez de dejar el botón apagado sin explicación. */
 export function Falta({ items }: { items: (string | false)[] }) {
@@ -59,12 +61,44 @@ export function SelectMina({ minas, valor, onChange }: { minas: Mina[]; valor: s
 
 export function CampoFecha({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
   const { hoy } = useDatos();
-  return (
+  // En el celular casi siempre se registra hoy: la fecha va en una línea y el calendario solo sale con "Cambiar fecha".
+  const [cambiando, setCambiando] = useState(false);
+  const dia = NOMBRES_DIA[diaSemana(valor)].toLowerCase();
+  const larga = fechaLarga(valor).replace(/ de \d{4}$/, "");
+  const campo = (
     <Field etiqueta="Fecha" ayuda={valor === hoy ? `Hoy, ${fechaLarga(hoy)}` : fechaLarga(valor)}>
       {(id) => (
         <Input id={id} type="date" value={valor} max={hoy} min={sumarDias(hoy, -60)} onChange={(e) => onChange(e.target.value)} required />
       )}
     </Field>
+  );
+  return (
+    <>
+      <div className="hidden sm:block">{campo}</div>
+      <div className="sm:hidden">
+        {cambiando ? (
+          campo
+        ) : (
+          <div className="-mx-4 flex min-h-12 items-center gap-2.5 border-b border-linea px-4 pb-3">
+            <CalendarDays className="size-5 shrink-0 text-tinta-suave" aria-hidden />
+            <p className="min-w-0 flex-1 text-[15px]">
+              {valor === hoy ? (
+                <>
+                  <strong>Hoy</strong>, {dia} {larga}
+                </>
+              ) : (
+                <strong>
+                  {NOMBRES_DIA[diaSemana(valor)]} {larga}
+                </strong>
+              )}
+            </p>
+            <button type="button" onClick={() => setCambiando(true)} className={cn("min-h-11 shrink-0 rounded-md px-1 text-sm font-semibold text-marca-fuerte", FOCO)}>
+              Cambiar fecha
+            </button>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 

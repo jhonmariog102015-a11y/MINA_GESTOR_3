@@ -13,6 +13,8 @@ export function PageHeader({
   migas,
   acciones,
   subtitulo,
+  accionesSoloEscritorio,
+  tituloBarra,
 }: {
   titulo: string;
   descripcion?: React.ReactNode;
@@ -20,12 +22,16 @@ export function PageHeader({
   acciones?: React.ReactNode;
   /** Texto corto bajo el título en la barra del celular. Sin él, la barra dice de qué hora son los datos. */
   subtitulo?: string;
+  /** En el celular las acciones van en otro lugar de la página (p. ej. junto al buscador). */
+  accionesSoloEscritorio?: boolean;
+  /** Otro título para la barra del celular, si el de la página es largo o genérico. */
+  tituloBarra?: string;
 }) {
   // En el celular el título va en la barra oscura de arriba (con la flecha a la página anterior, si hay migas);
   // aquí queda para lectores de pantalla y para pantallas medianas y grandes.
-  usePonerBarra(titulo, subtitulo, migas?.at(-1));
+  usePonerBarra(tituloBarra ?? titulo, subtitulo, migas?.at(-1));
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-4 sm:mb-5", acciones && "mb-4 max-sm:has-[.exportar-escritorio]:mb-0")}>
+    <div className={cn("flex flex-wrap items-end justify-between gap-4 sm:mb-5", acciones && "mb-4 max-sm:has-[.exportar-escritorio]:mb-0", accionesSoloEscritorio && "max-sm:mb-0")}>
       <div className="min-w-0 max-sm:sr-only">
         {migas && (
           <nav aria-label="Ruta" className="mb-1.5 flex flex-wrap items-center gap-1 text-sm text-tinta-suave">
@@ -42,7 +48,7 @@ export function PageHeader({
         <h1 className="font-display text-2xl font-bold tracking-tight">{titulo}</h1>
         {descripcion && <p className="mt-1 text-sm text-tinta-suave">{descripcion}</p>}
       </div>
-      {acciones && <div className="flex flex-wrap gap-2 max-sm:has-[.exportar-escritorio]:hidden">{acciones}</div>}
+      {acciones && <div className={cn("flex flex-wrap gap-2 max-sm:has-[.exportar-escritorio]:hidden", accionesSoloEscritorio && "max-sm:hidden")}>{acciones}</div>}
     </div>
   );
 }

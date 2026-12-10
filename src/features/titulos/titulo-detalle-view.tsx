@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { ChevronRight, Pencil, Plus } from "lucide-react";
+import { ESTADOS_MINA } from "@/lib/estado-mina";
+import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader, Restringido, SoloSi } from "@/components/layout/page-header";
@@ -10,7 +12,7 @@ import { NoEncontrado } from "@/components/layout/no-encontrado";
 import { avanceDeMina, metricas } from "@/lib/datos/consultas";
 import { ETIQUETA_PERIODO_META } from "@/lib/calculos";
 import { useDatos } from "@/lib/datos/store";
-import { rangoDePeriodo } from "@/lib/fechas";
+import { fechaCorta, rangoDePeriodo } from "@/lib/fechas";
 import { fmtDos, fmtEntero, fmtTon, fmtUno } from "@/lib/formato";
 import { puedeConsultar, puedeEditar } from "@/lib/permisos";
 import { EstadoMinaBadge } from "./estado-mina";
@@ -35,7 +37,8 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
       <PageHeader
         migas={[{ href: "/titulos", etiqueta: "Títulos y minas" }]}
         titulo={`Título ${titulo.codigo}`}
-        subtitulo={`${titulo.municipio} · ${minas.length} ${minas.length === 1 ? "mina" : "minas"}`}
+        subtitulo={`${titulo.modalidad ?? "Modalidad por registrar"} · ${minas.length} ${minas.length === 1 ? "mina" : "minas"}`}
+        accionesSoloEscritorio
         descripcion={
           <span className="flex flex-col gap-1">
             <span>
@@ -62,7 +65,85 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {/* Celular: datos del título y la lista de sus minas con su carbón y su meta. */}
+      <div className="-mx-4 -mt-5 sm:hidden">
+        <section className="border-b border-linea bg-panel">
+          <div className="flex items-center justify-between bg-stone-100 px-4 py-2.5">
+            <h2 className="font-display text-[15px] font-bold">Datos del título</h2>
+            <SoloSi permitido={puedeEditar}>
+              <button type="button" onClick={() => setEditando(true)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-marca-fuerte">
+                <Pencil className="size-4" aria-hidden /> Editar
+              </button>
+            </SoloSi>
+          </div>
+          <dl className="divide-y divide-linea text-[15px]">
+            <div className="flex justify-between gap-4 px-4 py-3">
+              <dt className="text-tinta-suave">Modalidad</dt>
+              <dd className="text-right font-semibold">{titulo.modalidad ?? "por registrar"}</dd>
+            </div>
+            <div className="flex justify-between gap-4 px-4 py-3">
+              <dt className="text-tinta-suave">Municipio</dt>
+              <dd className="text-right font-semibold">{titulo.municipio}</dd>
+            </div>
+            <div className="flex justify-between gap-4 px-4 py-3">
+              <dt className="text-tinta-suave">Titular</dt>
+              <dd className="text-right">
+                <span className="block font-semibold">{titulo.titular}</span>
+                <span className="block text-sm text-tinta-suave">{titulo.relacion === "OPERADOR" ? "Carbotrans opera minas del título" : "Carbotrans es titular"}</span>
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4 px-4 py-3">
+              <dt className="text-tinta-suave">Carbón, quincena</dt>
+              <dd className="text-right tabular-nums">
+                <span className="block font-semibold">{fmtTon(metricas(datos, minas.map((x) => x.id), rango).produccion.tonCarbon)}</span>
+                <span className="block text-sm text-tinta-suave">
+                  {Number(rango.desde.slice(8))} al {fechaCorta(rango.hasta < datos.hoy ? rango.hasta : datos.hoy)}
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <section className="mt-3 border-y border-linea bg-panel">
+          <div className="flex items-center justify-between bg-stone-100 px-4 py-2.5">
+            <h2 className="font-display text-[15px] font-bold">Minas del título</h2>
+            <SoloSi permitido={puedeEditar}>
+              <button type="button" onClick={() => setNueva(true)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-marca-fuerte">
+                <Plus className="size-4" aria-hidden /> Agregar mina
+              </button>
+            </SoloSi>
+          </div>
+          <ul className="divide-y divide-linea">
+            {minas.map((mina) => {
+              const m = metricas(datos, [mina.id], rango);
+              const avance = avanceDeMina(datos, mina.id);
+              const e = ESTADOS_MINA[mina.estado];
+              return (
+                <li key={mina.id}>
+                  <Link href={`/minas/${mina.id}`} className="flex items-center gap-3 px-4 py-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{mina.nombre}</span>
+                      <span className={cn("mt-0.5 inline-flex items-center gap-1.5 text-sm font-semibold", e.tono === "exito" ? "text-emerald-800" : e.tono === "acopio" ? "text-amber-800" : "text-tinta-suave")}>
+                        <span className={cn("size-2 rounded-full", e.tono === "exito" ? "bg-emerald-600" : e.tono === "acopio" ? "bg-amber-500" : "bg-stone-400")} aria-hidden />
+                        {e.etiqueta}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right tabular-nums">
+                      <span className="block font-semibold">{fmtTon(m.produccion.tonCarbon)}</span>
+                      <span className="block text-sm text-tinta-suave">
+                        {m.rendimiento === null ? "sin producción" : `${fmtDos(m.rendimiento)} t/persona`}
+                        {avance ? ` · meta ${fmtEntero(avance.avance * 100)} %` : ""}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-tinta-suave" aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+
+      <div className="grid gap-4 max-sm:hidden sm:grid-cols-2 xl:grid-cols-3">
         {minas.map((mina) => {
           const m = metricas(datos, [mina.id], rango);
           return (

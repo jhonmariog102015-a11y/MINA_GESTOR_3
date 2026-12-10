@@ -101,8 +101,7 @@ function Marco({ children }: { children: React.ReactNode }) {
             ) : (
               <Marca compacta />
             )}
-            {/* El encargado tiene una sola página y su nombre ya ocupa la barra. */}
-            {barra && conBarra && (
+            {barra && (
               <div aria-hidden className="min-w-0 leading-tight">
                 <p className="truncate font-display text-base font-bold">{barra.titulo}</p>
                 {barra.subtitulo ? <p className="truncate text-xs text-marca-claro">{barra.subtitulo}</p> : puedeConsultar(rol) && <LineaActualizado enBarra className="truncate" />}
@@ -112,8 +111,20 @@ function Marco({ children }: { children: React.ReactNode }) {
           <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
             {puedeConsultar(rol) && <CampanaRegistro />}
             {puedeConsultar(rol) && <Actualizado />}
+            {/* Encargados, en el celular: sus iniciales abren la hoja con la huella, la contraseña y la salida. */}
+            {!conBarra && (
+              <button
+                type="button"
+                onClick={() => setMas(true)}
+                aria-haspopup="dialog"
+                aria-label={`Cuenta de ${usuario.nombre}`}
+                className={cn("ml-1 grid size-11 place-items-center rounded-full lg:hidden", FOCO)}
+              >
+                <span className="grid size-9 place-items-center rounded-full bg-marca/20 text-sm font-bold text-marca-claro">{iniciales(usuario.nombre)}</span>
+              </button>
+            )}
             {/* Con barra inferior, en el celular el nombre, la contraseña y la salida están en "Más". */}
-            <div className={cn("min-w-0 text-right leading-tight", conBarra && "hidden lg:block")}>
+            <div className="hidden min-w-0 text-right leading-tight lg:block">
               <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
               <p className="truncate text-xs text-marca-claro">{etiquetaRolDe(rol, usuario.minaId)}</p>
             </div>
@@ -125,7 +136,7 @@ function Marco({ children }: { children: React.ReactNode }) {
               className={cn(
                 "size-11 place-items-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white",
                 FOCO,
-                conBarra ? "hidden lg:grid" : "grid",
+                "hidden lg:grid",
               )}
             >
               <Fingerprint className="size-[18px]" aria-hidden />
@@ -138,12 +149,12 @@ function Marco({ children }: { children: React.ReactNode }) {
               className={cn(
                 "size-11 place-items-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white",
                 FOCO,
-                conBarra ? "hidden lg:grid" : "grid",
+                "hidden lg:grid",
               )}
             >
               <KeyRound className="size-[18px]" aria-hidden />
             </button>
-            <BotonSalir usuarioId={usuario.id} className={cn("ml-2", conBarra ? "hidden lg:flex" : "flex")} />
+            <BotonSalir usuarioId={usuario.id} className="ml-2 hidden lg:flex" />
           </div>
         </div>
       </header>
@@ -196,7 +207,7 @@ function Marco({ children }: { children: React.ReactNode }) {
           </ul>
         </nav>
       )}
-      {conBarra && (
+      {(
         <MenuMas
           abierto={mas}
           onClose={() => setMas(false)}
@@ -233,8 +244,8 @@ function BotonSalir({ usuarioId, className, enMenu }: { usuarioId: string; class
       }}
     >
       {enMenu ? (
-        <button type="submit" className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-base text-tinta hover:bg-stone-50">
-          <LogOut className="size-5 text-tinta-suave" aria-hidden />
+        <button type="submit" className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-base font-medium text-rose-800 hover:bg-rose-50">
+          <LogOut className="size-5" aria-hidden />
           Cerrar sesión
         </button>
       ) : (
@@ -267,4 +278,14 @@ function Marca({ compacta }: { compacta?: boolean }) {
       )}
     </Link>
   );
+}
+
+/** Las iniciales del nombre (dos letras), para el botón de la cuenta. */
+function iniciales(nombre: string) {
+  return nombre
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
 }

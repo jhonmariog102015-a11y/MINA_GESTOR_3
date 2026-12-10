@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
+import { Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
 import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
 import { HuellaDialog } from "@/components/huella-dialog";
 import { useSesion } from "@/lib/datos/sesion";
 import { etiquetaRolDe, puedeConsultar } from "@/lib/permisos";
 import { cerrarSesion } from "@/server/acciones-sesion";
-import { Actualizado, LineaActualizado } from "./actualizado";
-import { ProveedorBarra, useBarra } from "./barra-titulo";
+import { Actualizado } from "./actualizado";
 import { CampanaRegistro } from "./campana-registro";
 import { LogoEmpresa } from "./logo-empresa";
 import { Logotipo } from "./logotipo";
@@ -22,15 +21,6 @@ import { completarRecordado } from "@/lib/recordar-ingreso";
 import { esActiva, navDeRol } from "./nav";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  return (
-    <ProveedorBarra>
-      <Marco>{children}</Marco>
-    </ProveedorBarra>
-  );
-}
-
-function Marco({ children }: { children: React.ReactNode }) {
-  const barra = useBarra();
   const pathname = usePathname();
   const { usuario, rol } = useSesion();
   const items = navDeRol(rol);
@@ -88,28 +78,10 @@ function Marco({ children }: { children: React.ReactNode }) {
       {/* Marco en carbón y oro: la barra superior es oscura, como el riel lateral. */}
       <header className="sticky top-0 z-20 bg-riel pt-[env(safe-area-inset-top)] text-stone-100 print:hidden">
         <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
-          {/* Celular y tableta: flecha para volver (en una mina o un título) o el logo, y el título de la página. */}
-          <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
-            {barra?.atras ? (
-              <Link
-                href={barra.atras.href}
-                aria-label={`Volver a ${barra.atras.etiqueta}`}
-                className={cn("-ml-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/10", FOCO)}
-              >
-                <ChevronLeft className="size-6" aria-hidden />
-              </Link>
-            ) : (
-              <Marca compacta />
-            )}
-            {/* El encargado tiene una sola página y su nombre ya ocupa la barra. */}
-            {barra && conBarra && (
-              <div aria-hidden className="min-w-0 leading-tight">
-                <p className="truncate font-display text-base font-bold">{barra.titulo}</p>
-                {barra.subtitulo ? <p className="truncate text-xs text-marca-claro">{barra.subtitulo}</p> : puedeConsultar(rol) && <LineaActualizado enBarra className="truncate" />}
-              </div>
-            )}
+          <div className="lg:hidden">
+            <Marca compacta />
           </div>
-          <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
             {puedeConsultar(rol) && <CampanaRegistro />}
             {puedeConsultar(rol) && <Actualizado />}
             {/* Con barra inferior, en el celular el nombre, la contraseña y la salida están en "Más". */}

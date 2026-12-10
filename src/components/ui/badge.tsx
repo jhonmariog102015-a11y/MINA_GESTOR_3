@@ -2,13 +2,17 @@ import { cn } from "@/lib/cn";
 
 type Tono = "neutro" | "marca" | "acopio" | "peligro" | "info" | "exito";
 
+/**
+ * Cuatro tonos con significado y nada más: neutro (roles, relaciones, tipos), bien (verde), aviso (ámbar sobre crema)
+ * y error (rojo óxido, solo para errores y riesgos). "info" se ve como neutro: un dato no es una alerta.
+ */
 const TONOS: Record<Tono, string> = {
-  neutro: "bg-stone-100 text-stone-700",
+  neutro: "border border-[#d9d2c3] bg-panel text-[#4a4540]",
   marca: "bg-marca-suave text-marca-fuerte",
-  acopio: "bg-acopio-suave text-amber-800",
-  peligro: "bg-rose-50 text-rose-700",
-  info: "bg-sky-50 text-sky-700",
-  exito: "bg-emerald-50 text-emerald-700",
+  acopio: "bg-[#f3ead3] text-[#8a5a12]",
+  peligro: "bg-[#f8e7e3] text-[#9b2c1f]",
+  info: "border border-[#d9d2c3] bg-panel text-[#4a4540]",
+  exito: "bg-[#e6f0e7] text-[#2f6b3a]",
 };
 
 export function Badge({ tono = "neutro", className, ...props }: React.HTMLAttributes<HTMLSpanElement> & { tono?: Tono }) {

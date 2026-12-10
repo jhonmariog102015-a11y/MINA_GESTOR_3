@@ -12,17 +12,15 @@ import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
+import { momentoCorto } from "@/lib/fechas";
 import { useSesion } from "@/lib/datos/sesion";
 import { DESCRIPCION_ROL, ETIQUETA_ROL, etiquetaRolDe, puedeGestionarUsuarios } from "@/lib/permisos";
 import type { EntradaUsuario } from "@/lib/entradas";
 import type { Rol } from "@/lib/types";
 
-const TONO_ROL = { SUPERADMIN: "peligro", ADMIN: "marca", VISUALIZADOR: "info", OPERADOR: "acopio" } as const;
+// El rol es un dato, no una alerta: todos en el tono neutro (el texto ya dice cuál es).
+const TONO_ROL = { SUPERADMIN: "neutro", ADMIN: "neutro", VISUALIZADOR: "neutro", OPERADOR: "neutro" } as const;
 
-function fechaHora(iso: string | null) {
-  if (!iso) return "Nunca";
-  return new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" }).format(new Date(iso));
-}
 
 export function UsuariosView() {
   const datos = useDatos();
@@ -30,12 +28,16 @@ export function UsuariosView() {
   const avisar = useAviso();
   const [nuevo, setNuevo] = useState(false);
   const [restablecer, setRestablecer] = useState<{ id: string; nombre: string } | null>(null);
+  const [roles, setRoles] = useState(false);
 
   async function alternarActivo(id: string, nombre: string, activo: boolean) {
     // Desactivar cierra las sesiones de la persona al instante: se confirma para no sacar a un encargado en turno.
     if (!activo && !window.confirm(`¿Desactivar a ${nombre}? No podrá entrar y sus sesiones abiertas se cierran ya.`)) return;
     if (await datos.cambiarActivoUsuario(id, activo)) {
-      avisar(activo ? `${nombre} puede volver a entrar.` : `${nombre} ya no puede entrar. Sus sesiones abiertas se cerraron.`);
+      avisar(activo ? `${nombre} puede volver a entrar.` : `${nombre} quedó inactivo: ya no puede entrar y sus sesiones se cerraron.`, "info", {
+        etiqueta: "Deshacer",
+        alHacer: () => void datos.cambiarActivoUsuario(id, !activo),
+      });
     }
   }
 
@@ -43,7 +45,14 @@ export function UsuariosView() {
     <Restringido permitido={puedeGestionarUsuarios}>
       <PageHeader
         titulo="Usuarios"
-        descripcion="Quién entra a la página y qué puede hacer cada uno."
+        descripcion={
+          <>
+            Quién entra a la página.{" "}
+            <button type="button" onClick={() => setRoles(true)} className="font-semibold text-marca-fuerte underline">
+              ¿Qué puede hacer cada rol?
+            </button>
+          </>
+        }
         acciones={
           <Button onClick={() => setNuevo(true)}>
             <Plus className="size-4" aria-hidden /> Nuevo usuario
@@ -55,10 +64,8 @@ export function UsuariosView() {
         <TableWrap titulo="Usuarios de la página">
           <thead>
             <tr>
-              <Th>Nombre</Th>
-              <Th>Correo</Th>
-              <Th>Rol</Th>
-              <Th>Cargo</Th>
+              <Th>Nombre y correo</Th>
+              <Th>Rol y cargo</Th>
               <Th>Mina asignada</Th>
               <Th>Último ingreso</Th>
               <Th>Estado</Th>
@@ -75,14 +82,14 @@ export function UsuariosView() {
                   <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
                     {u.nombre}
                     {u.id === yo.id && <span className="ml-1.5 text-xs font-normal text-tinta-suave">(usted)</span>}
+                    <span className="block text-[13px] font-normal text-tinta-suave">{u.email}</span>
                   </th>
-                  <Td className="text-tinta-suave">{u.email}</Td>
                   <Td>
                     <Badge tono={TONO_ROL[u.rol]}>{etiquetaRolDe(u.rol, u.minaId)}</Badge>
+                    <span className="mt-0.5 block text-[13px] text-tinta-suave">{u.cargo}</span>
                   </Td>
-                  <Td>{u.cargo}</Td>
                   <Td className="text-tinta-suave">{u.minaId ? datos.minas.find((m) => m.id === u.minaId)?.nombre ?? "—" : "—"}</Td>
-                  <Td className="text-tinta-suave">{fechaHora(u.ultimoIngreso)}</Td>
+                  <Td className="text-tinta-suave">{u.ultimoIngreso ? momentoCorto(u.ultimoIngreso, datos.hoy) : "Nunca"}</Td>
                   <Td>
                     <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
                       <input
@@ -112,6 +119,7 @@ export function UsuariosView() {
 
       {nuevo && <NuevoUsuarioDialog esSuperadmin={yo.rol === "SUPERADMIN"} onClose={() => setNuevo(false)} />}
       {restablecer && <RestablecerContrasenaDialog usuario={restablecer} onClose={() => setRestablecer(null)} />}
+      {roles && <RolesDialog onClose={() => setRoles(false)} />}
     </Restringido>
   );
 }
@@ -200,6 +208,29 @@ function NuevoUsuarioDialog({ esSuperadmin, onClose }: { esSuperadmin: boolean; 
           )}
         </Field>
       </div>
+    </Dialog>
+  );
+}
+
+/** Qué puede hacer cada rol, en palabras (los textos de src/lib/permisos.ts). */
+function RolesDialog({ onClose }: { onClose: () => void }) {
+  const filas: [string, string][] = [
+    [ETIQUETA_ROL.SUPERADMIN, DESCRIPCION_ROL.SUPERADMIN],
+    [ETIQUETA_ROL.ADMIN, DESCRIPCION_ROL.ADMIN],
+    [ETIQUETA_ROL.VISUALIZADOR, DESCRIPCION_ROL.VISUALIZADOR],
+    ["Encargado de mina", "Registra la producción, los despachos y las novedades de su mina."],
+    ["Encargado de acopio", "Registra los despachos del acopio, de cualquier mina."],
+  ];
+  return (
+    <Dialog abierto onClose={onClose} titulo="Qué puede hacer cada rol" pie={<Button variante="secundario" onClick={onClose}>Cerrar</Button>}>
+      <dl className="grid gap-3 text-sm">
+        {filas.map(([rol, puede]) => (
+          <div key={rol} className="grid gap-0.5 border-b border-linea pb-3 last:border-0 last:pb-0">
+            <dt className="font-semibold">{rol}</dt>
+            <dd className="text-tinta-suave">{puede}</dd>
+          </div>
+        ))}
+      </dl>
     </Dialog>
   );
 }

@@ -8,7 +8,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { ExportButtons } from "@/components/export-buttons";
-import { SelectorPeriodo, usePeriodo } from "@/components/filtros";
+import { BarraFiltros, SelectorPeriodo, usePeriodo } from "@/components/filtros";
 import { SoloSi } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
 import { ORDEN_TIPOS_NOVEDAD, TIPOS_NOVEDAD, etiquetaTipoNovedad } from "@/lib/tipo-novedad";
@@ -33,14 +33,14 @@ export function TabNovedades({ mina }: { mina: Mina }) {
 
   return (
     <div className="grid gap-5">
-      <Card className="flex flex-wrap items-start justify-between gap-3 p-4">
+      <BarraFiltros descargas={<ExportButtons que="las novedades de turno" />}>
         <SelectorPeriodo valor={periodo} onChange={setPeriodo} />
         <div className="flex flex-wrap items-center gap-2">
           <Select
             aria-label="Tipo de novedad"
             value={tipo}
             onChange={(e) => setTipo(e.target.value as TipoNovedad | "TODOS")}
-            className="h-9 max-w-56"
+            className="max-w-56 sm:w-56"
           >
             <option value="TODOS">Todos los tipos</option>
             {ORDEN_TIPOS_NOVEDAD.map((t) => (
@@ -49,9 +49,8 @@ export function TabNovedades({ mina }: { mina: Mina }) {
               </option>
             ))}
           </Select>
-          <ExportButtons que="las novedades de turno" />
         </div>
-      </Card>
+      </BarraFiltros>
 
       <Card>
         <CardHeader

@@ -7,7 +7,7 @@ import { Segmented } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { PorTituloChart, ProduccionDiariaChart, type Unidad } from "@/components/charts";
 import { ExportButtons } from "@/components/export-buttons";
-import { FiltrosTablero, useFiltroTituloMina, usePeriodo } from "@/components/filtros";
+import { BarraFiltros, FiltrosTablero, useFiltroTituloMina, usePeriodo } from "@/components/filtros";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { LineaActualizado } from "@/components/layout/actualizado";
 import { avanceDeMina, idsDeMinas, metaDelMes, metricas } from "@/lib/datos/consultas";
@@ -58,10 +58,9 @@ export function TableroView() {
       <PageHeader
         titulo="Tablero general"
         descripcion={<LineaActualizado className="sm:hidden" />}
-        acciones={<ExportButtons que="el resumen" />}
       />
 
-      <Card className="mb-5 p-4">
+      <BarraFiltros className="mb-5" descargas={<ExportButtons que="el resumen" />}>
         <FiltrosTablero
           periodo={periodo}
           tituloId={tituloId}
@@ -70,7 +69,7 @@ export function TableroView() {
           onTitulo={setTituloId}
           onMina={setMinaId}
         />
-      </Card>
+      </BarraFiltros>
 
       {/* El registro pendiente ya no ocupa una tarjeta aquí: lo avisa la campana de la barra superior. */}
       {MOSTRAR_REQUERIMIENTOS && <AlertasRequerimientos minaIds={ids} />}

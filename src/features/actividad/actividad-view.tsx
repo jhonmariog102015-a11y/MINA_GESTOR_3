@@ -1,5 +1,6 @@
 "use client";
 
+import { BarraFiltros } from "@/components/filtros";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/fields";
@@ -27,9 +28,8 @@ export function ActividadView({ filas }: { filas: FilaActividad[] }) {
       <PageHeader
         titulo="Actividad"
         descripcion="Quién entró a la página y quién cambió qué. Se muestran las últimas 500 anotaciones."
-        acciones={<ExportButtons que="la actividad" />}
       />
-      <Card className="mb-5 flex flex-col gap-3 p-4 sm:flex-row">
+      <BarraFiltros className="mb-5" descargas={<ExportButtons que="la actividad" />}>
         <Select aria-label="Usuario" value={usuario} onChange={(e) => setUsuario(e.target.value)} className="sm:w-60">
           <option value="todos">Todos los usuarios</option>
           {usuarios.map((u) => (
@@ -46,7 +46,7 @@ export function ActividadView({ filas }: { filas: FilaActividad[] }) {
           onChange={(e) => setTexto(e.target.value)}
           className="sm:w-72"
         />
-      </Card>
+      </BarraFiltros>
       <Card>
         {visibles.length === 0 ? (
           <p className="py-16 text-center text-sm text-tinta-suave">No hay actividad con estos filtros.</p>
@@ -65,7 +65,7 @@ export function ActividadView({ filas }: { filas: FilaActividad[] }) {
                 <tr key={f.id} className="hover:bg-stone-50">
                   <Td className="text-tinta-suave">{fechaHora.format(new Date(f.fecha))}</Td>
                   <Td>{f.usuario}</Td>
-                  <Td className={f.accion.startsWith("Intento fallido") ? "font-medium text-rose-700" : "font-medium"}>{f.accion}</Td>
+                  <Td className={f.accion.startsWith("Intento fallido") ? "font-medium text-[#9b2c1f]" : "font-medium"}>{f.accion}</Td>
                   <Td className="min-w-72 whitespace-normal text-tinta-suave">{f.detalle || "—"}</Td>
                 </tr>
               ))}

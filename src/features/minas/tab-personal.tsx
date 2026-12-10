@@ -22,13 +22,14 @@ const COLOR_ESTADO: Record<EstadoTrabajador, string> = {
   BAJO_TIERRA: "bg-carbon",
   SUPERFICIE: "bg-marca",
   INCAPACITADO: "bg-acopio",
-  REUBICADO: "bg-sky-500",
+  REUBICADO: "bg-stone-500",
   RETIRADO: "bg-stone-300",
 };
 
 export function TabPersonal({ mina }: { mina: Mina }) {
   const { rol } = useSesion();
   const datos = useDatos();
+  const avisar = useAviso();
   const gente = datos.trabajadores.filter((t) => t.minaId === mina.id);
   const [filtro, setFiltro] = useState<EstadoTrabajador | "TODOS">("TODOS");
   const [busqueda, setBusqueda] = useState("");
@@ -45,9 +46,18 @@ export function TabPersonal({ mina }: { mina: Mina }) {
     .filter((t) => !q || t.nombre.toLowerCase().includes(q) || t.cedula.includes(q) || (verObs && t.observaciones?.toLowerCase().includes(q)))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
-  function cambiarEstado(id: string, estado: EstadoTrabajador) {
-    void datos.cambiarEstadoTrabajador(id, estado);
+  // Un cambio de un clic se puede deshacer desde el aviso (vuelve a guardar el estado anterior).
+  async function cambiarEstado(t: Trabajador, estado: EstadoTrabajador) {
+    const antes = t.estado;
+    if (await datos.cambiarEstadoTrabajador(t.id, estado)) {
+      avisar(`${t.nombre} quedó ${ETIQUETA_ESTADO[estado].toLowerCase()}.`, "info", {
+        etiqueta: "Deshacer",
+        alHacer: () => void datos.cambiarEstadoTrabajador(t.id, antes),
+      });
+    }
   }
+  // Sin ninguna observación escrita, la columna no ocupa la tabla: la nota se abre desde la fila.
+  const hayObs = gente.some((t) => t.observaciones);
 
   return (
     <div className="grid gap-5">
@@ -109,8 +119,8 @@ export function TabPersonal({ mina }: { mina: Mina }) {
               <Th className="hidden sm:table-cell">Cédula</Th>
               <Th>Estado</Th>
               <Th className="hidden md:table-cell">Ingreso</Th>
-              {verObs && <Th className="hidden lg:table-cell">Observaciones</Th>}
-              {verObs && <Th className="lg:hidden"><span className="sr-only">Observaciones</span></Th>}
+              {verObs && hayObs && <Th className="hidden lg:table-cell">Observaciones</Th>}
+              {verObs && <Th className={cn(hayObs && "lg:hidden")}><span className="sr-only">Observaciones</span></Th>}
             </tr>
           </thead>
           <tbody>
@@ -131,7 +141,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
                     <Select
                       aria-label={`Estado de ${t.nombre}`}
                       value={t.estado}
-                      onChange={(e) => cambiarEstado(t.id, e.target.value as EstadoTrabajador)}
+                      onChange={(e) => void cambiarEstado(t, e.target.value as EstadoTrabajador)}
                       className="h-9 w-40 min-w-40 pl-2.5"
                     >
                       {ORDEN_ESTADOS.map((e) => (
@@ -148,7 +158,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
                   )}
                 </Td>
                 <Td className="hidden text-tinta-suave md:table-cell">{fechaCorta(t.fechaIngreso)} {t.fechaIngreso.slice(0, 4)}</Td>
-                {verObs && (
+                {verObs && hayObs && (
                   <Td className="hidden min-w-48 lg:table-cell">
                     <span className="flex items-start justify-between gap-2">
                       <span className={cn("whitespace-pre-line", !t.observaciones && "text-tinta-suave")}>{t.observaciones ?? "—"}</span>
@@ -157,7 +167,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
                   </Td>
                 )}
                 {verObs && (
-                  <Td className="w-0 lg:hidden">
+                  <Td className={cn("w-0", hayObs && "lg:hidden")}>
                     <BotonObservaciones trabajador={t} onClick={() => setAnotando(t)} />
                   </Td>
                 )}
@@ -186,10 +196,12 @@ function BotonObservaciones({ trabajador, onClick }: { trabajador: Trabajador; o
       type="button"
       onClick={onClick}
       aria-label={`Observaciones de ${trabajador.nombre}`}
-      title="Editar observaciones"
-      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-marca-fuerte hover:bg-stone-100 print:hidden"
+      className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-lg text-sm text-marca-fuerte hover:bg-stone-100 lg:px-2 lg:underline print:hidden"
     >
       <Pencil className="size-3.5" aria-hidden />
+      <span className="hidden lg:inline" aria-hidden>
+        Nota
+      </span>
     </button>
   );
 }

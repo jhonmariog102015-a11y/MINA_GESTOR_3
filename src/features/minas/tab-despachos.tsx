@@ -7,7 +7,7 @@ import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { CorregirDialog } from "@/components/corregir-dialog";
 import { ExportButtons } from "@/components/export-buttons";
-import { SelectorPeriodo, usePeriodo } from "@/components/filtros";
+import { BarraFiltros, SelectorPeriodo, usePeriodo } from "@/components/filtros";
 import { RevisionBadge } from "@/components/revision";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
@@ -32,12 +32,9 @@ export function TabDespachos({ mina }: { mina: Mina }) {
 
   return (
     <div className="grid gap-5">
-      <Card className="flex flex-wrap items-start justify-between gap-3 p-4">
+      <BarraFiltros descargas={<ExportButtons que="los despachos" />}>
         <SelectorPeriodo valor={periodo} onChange={setPeriodo} />
-        <div className="flex gap-2">
-          <ExportButtons que="los despachos" />
-        </div>
-      </Card>
+      </BarraFiltros>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatCard etiqueta="Viajes" valor={fmtEntero(tot.viajes)} acento="acopio" />

@@ -43,7 +43,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
             <span>Modalidad: {titulo.modalidad ?? "por registrar"}</span>
             <span className="inline-flex flex-wrap items-center gap-2">
               Titular: {titulo.titular}
-              <Badge tono={titulo.relacion === "OPERADOR" ? "info" : "marca"}>
+              <Badge tono="neutro">
                 {titulo.relacion === "OPERADOR" ? "Carbotrans opera minas del título" : "Carbotrans es titular"}
               </Badge>
             </span>

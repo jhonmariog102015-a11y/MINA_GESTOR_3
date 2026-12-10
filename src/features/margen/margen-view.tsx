@@ -1,11 +1,12 @@
 "use client";
 
+import { BarraFiltros } from "@/components/filtros";
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
-import { MargenChart } from "@/components/charts";
+import { NombreMina } from "@/components/nombre-mina";
 import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { avanceDeMina, idsDeMinas, margenDeMina } from "@/lib/datos/consultas";
@@ -42,16 +43,18 @@ export function MargenView() {
   const faltan = total.sinNomina;
   const ingresos = total.ingresos;
   const margenTotal = total.margen;
+  // De mayor a menor margen; las minas sin nómina (sin margen) al final.
+  const ordenadas = [...filas].sort((a, b) => (b.margen.margen ?? -1e18) - (a.margen.margen ?? -1e18));
+  const maxMargen = Math.max(0, ...filas.map((f) => Math.abs(f.margen.margen ?? 0)));
 
   return (
     <Restringido permitido={puedeVerFinanzas}>
       <PageHeader
         titulo="Resumen y margen por mina"
         descripcion="Margen = ingresos por toneladas despachadas − nómina + ajustes del mes."
-        acciones={<ExportButtons que={`el resumen de ${nombreMes(mes)}`} />}
       />
 
-      <Card className="mb-5 flex flex-wrap items-center gap-3 p-4">
+      <BarraFiltros className="mb-5" descargas={<ExportButtons que={`el resumen de ${nombreMes(mes)}`} />}>
         <Select aria-label="Mes" value={mesSel} onChange={(e) => setMesSel(e.target.value)} className="capitalize sm:w-52">
           {mesesRecientes(datos.hoy).map((x) => (
             <option key={`${x.anio}-${x.mes}`} value={`${x.anio}-${x.mes}`}>
@@ -72,15 +75,14 @@ export function MargenView() {
             <Lock className="size-4 shrink-0" aria-hidden /> Solo el administrador y el superadministrador suben la nómina y ajustan el margen.
           </p>
         )}
-      </Card>
+      </BarraFiltros>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard etiqueta="Ingresos" valor={fmtMillones(ingresos)} detalle={`${fmtTon(toneladas)} despachadas`} acento="acopio" />
+        <StatCard etiqueta="Ingresos" valor={fmtMillones(ingresos)} detalle={`${fmtTon(toneladas)} despachadas`} />
         <StatCard
           etiqueta="Nómina"
           valor={fmtMillones(total.nomina)}
           detalle={faltan ? `Faltan ${faltan} ${faltan === 1 ? "mina" : "minas"} por subir` : "Todas las minas cargadas"}
-          acento="carbon"
         />
         <StatCard etiqueta="Ajustes" valor={fmtMillones(total.ajustes)} detalle={faltan ? "De las minas con nómina" : "Otros costos e ingresos"} />
         <StatCard
@@ -95,67 +97,82 @@ export function MargenView() {
                   ? "Sin ingresos"
                   : `${fmtPct(total.margenPct)} de los ingresos`
           }
-          acento="marca"
         />
       </div>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <Card>
-          <CardHeader titulo={`Detalle por mina · ${nombreMes(mes)} ${anio}`} descripcion="Toque una mina para ver su nómina y ajustar el margen" />
-          <TableWrap titulo="Margen por mina">
-            <thead>
-              <tr>
-                <Th>Mina</Th>
-                <Th>Título</Th>
-                <Th num>Despachado</Th>
-                <Th num>Ingresos</Th>
-                <Th num>Nómina</Th>
-                <Th num>Ajustes</Th>
-                <Th num>Margen</Th>
-                <Th num>Margen %</Th>
-                <Th num>Meta</Th>
+      {/* La tabla va a todo el ancho (con la columna Margen siempre a la vista) y el margen se ve como barra dentro de su celda. */}
+      <Card className="mt-5">
+        <CardHeader
+          titulo={`Detalle por mina · ${nombreMes(mes)} ${anio}`}
+          descripcion={`${conNomina.length === filas.length ? "Ordenado por margen, de mayor a menor" : "Ordenado por margen; al final, las minas sin nómina"}. Elija una mina para ver su nómina y ajustar el margen.`}
+        />
+        <TableWrap titulo="Margen por mina">
+          <thead>
+            <tr>
+              <Th>Mina</Th>
+              <Th>Título</Th>
+              <Th num>Despachado</Th>
+              <Th num>Ingresos</Th>
+              <Th num>Nómina</Th>
+              <Th num>Ajustes</Th>
+              <Th num>Margen</Th>
+              <Th className="w-40">
+                <span className="sr-only">Margen en barra</span>
+              </Th>
+              <Th num>% margen</Th>
+              <Th num>Avance de la meta</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {ordenadas.map(({ mina, margen, avance }) => (
+              <tr key={mina.id} className="hover:bg-stone-50">
+                <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
+                  <Link href={`/minas/${mina.id}?pestana=nomina&mes=${mesSel}`} className="hover:underline">
+                    <NombreMina nombre={mina.nombre} />
+                  </Link>
+                </th>
+                <Td>{datos.titulos.find((t) => t.id === mina.tituloId)?.codigo}</Td>
+                <Td num>{fmtTon(margen.toneladasDespachadas)}</Td>
+                <Td num>{fmtMillones(margen.ingresos)}</Td>
+                <Td num>{margen.nomina === null ? <span className="text-[#8a5a12]">Pendiente</span> : fmtMillones(margen.nomina)}</Td>
+                <Td num>{margen.ajustes ? fmtMillones(margen.ajustes) : "—"}</Td>
+                <Td num className={cn("font-semibold", margen.margen !== null && margen.margen < 0 && "text-[#9b2c1f]")}>
+                  {fmtMillones(margen.margen)}
+                </Td>
+                <Td className="w-40 py-0" aria-hidden>
+                  {margen.margen !== null && maxMargen > 0 && (
+                    <span className="flex h-2.5 w-full items-center">
+                      <span
+                        className={cn("h-full rounded-sm", margen.margen < 0 ? "bg-[#9b2c1f]/70" : "bg-marca")}
+                        style={{ width: `${Math.max(2, (Math.abs(margen.margen) / maxMargen) * 100)}%` }}
+                      />
+                    </span>
+                  )}
+                </Td>
+                <Td num>{fmtPct(margen.margenPct)}</Td>
+                <Td num className={cn(avance && (avance.atrasada ? "text-[#8a5a12]" : "text-[#2f6b3a]"))}>
+                  {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
+                </Td>
               </tr>
-            </thead>
-            <tbody>
-              {filas.map(({ mina, margen, avance }) => (
-                <tr key={mina.id} className="hover:bg-stone-50">
-                  <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
-                    <Link href={`/minas/${mina.id}?pestana=nomina&mes=${mesSel}`} className="text-marca-fuerte hover:underline">
-                      {mina.nombre}
-                    </Link>
-                  </th>
-                  <Td className="font-mono text-xs">{datos.titulos.find((t) => t.id === mina.tituloId)?.codigo}</Td>
-                  <Td num>{fmtTon(margen.toneladasDespachadas)}</Td>
-                  <Td num>{fmtMillones(margen.ingresos)}</Td>
-                  <Td num>{margen.nomina === null ? <span className="text-amber-700">Pendiente</span> : fmtMillones(margen.nomina)}</Td>
-                  <Td num className={cn(margen.ajustes < 0 && "text-rose-700")}>{margen.ajustes ? fmtMillones(margen.ajustes) : "—"}</Td>
-                  <Td num className={cn("font-semibold", margen.margen !== null && margen.margen < 0 && "text-rose-700")}>
-                    {fmtMillones(margen.margen)}
-                  </Td>
-                  <Td num>{fmtPct(margen.margenPct)}</Td>
-                  <Td num className={cn(avance && (avance.atrasada ? "text-amber-700" : "text-emerald-700"))}>
-                    {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </TableWrap>
-        </Card>
-        <Card>
-          <CardHeader titulo="Margen por mina" descripcion="Millones de pesos; solo minas con nómina cargada" />
-          <div className="p-3 sm:p-4">
-            {conNomina.length ? (
-              <MargenChart
-                datos={conNomina
-                  .map((f) => ({ mina: f.mina.nombre.replace(" (por confirmar)", ""), margen: f.margen.margen ?? 0 }))
-                  .sort((a, b) => b.margen - a.margen)}
-              />
-            ) : (
-              <p className="py-16 text-center text-sm text-tinta-suave">Aún no hay nóminas cargadas para este mes.</p>
-            )}
-          </div>
-        </Card>
-      </div>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="font-bold">
+              <th scope="row" className="px-3 py-3 text-left" colSpan={2}>
+                Total {faltan ? `(${conNomina.length} con nómina)` : ""}
+              </th>
+              <Td num className="border-0">{fmtTon(toneladas)}</Td>
+              <Td num className="border-0">{fmtMillones(ingresos)}</Td>
+              <Td num className="border-0">{fmtMillones(total.nomina)}</Td>
+              <Td num className="border-0">{fmtMillones(total.ajustes)}</Td>
+              <Td num className="border-0">{fmtMillones(margenTotal)}</Td>
+              <Td className="border-0" />
+              <Td num className="border-0">{fmtPct(total.margenPct)}</Td>
+              <Td className="border-0" />
+            </tr>
+          </tfoot>
+        </TableWrap>
+      </Card>
     </Restringido>
   );
 }

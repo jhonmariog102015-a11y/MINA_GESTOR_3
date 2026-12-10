@@ -165,7 +165,7 @@ export function EmpresaView() {
                 <Td>{t.municipio}</Td>
                 <Td className="whitespace-normal">{t.titular}</Td>
                 <Td>
-                  <Badge tono={t.relacion === "OPERADOR" ? "info" : "marca"}>{t.relacion === "OPERADOR" ? "Operador" : "Titular"}</Badge>
+                  <Badge tono="neutro">{t.relacion === "OPERADOR" ? "Operador" : "Titular"}</Badge>
                 </Td>
                 <Td num>{datos.minas.filter((m) => m.tituloId === t.id).length}</Td>
                 {MOSTRAR_REQUERIMIENTOS && <Td num>{datos.requerimientos.filter((r) => r.tituloId === t.id && r.estado !== "CUMPLIDO").length}</Td>}

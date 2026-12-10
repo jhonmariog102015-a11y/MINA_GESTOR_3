@@ -60,25 +60,22 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
         <StatCard
           etiqueta="Ingresos"
           valor={fmtMillones(m.ingresos)}
-          detalle={`${fmtTon(m.toneladasDespachadas)} × ${fmtPesos(m.precioTonelada)}`}
-          acento="acopio"
+          detalle={`${fmtTon(m.toneladasDespachadas)} despachadas × ${fmtPesos(m.precioTonelada)}`}
         />
         <StatCard
           etiqueta="Nómina"
           valor={m.nomina === null ? "Pendiente" : fmtMillones(m.nomina)}
           detalle={m.nomina === null ? "Aún no se ha subido" : "Mano de obra del mes"}
-          acento="carbon"
         />
         <StatCard etiqueta="Ajustes" valor={fmtMillones(m.ajustes)} detalle={`${ajustes.length} ${ajustes.length === 1 ? "concepto" : "conceptos"}`} />
         <StatCard
           etiqueta="Margen"
           valor={fmtMillones(m.margen)}
           detalle={m.margenPct === null ? "Falta la nómina" : `${fmtPct(m.margenPct)} de los ingresos`}
-          acento="marca"
         />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid items-start gap-5 xl:grid-cols-2">
         <ParametrosMargen key={`${anio}-${mes}`} mina={mina} margen={m} anio={anio} mes={mes} editable={admin} />
 
         <Card>
@@ -92,7 +89,7 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
                   <Th>Mes</Th>
                   <Th num>Trabajadores</Th>
                   <Th num>Total</Th>
-                  <Th>Rev.</Th>
+                  <Th>Revisión</Th>
                   <Th>Cargada</Th>
                 </tr>
               </thead>
@@ -186,6 +183,9 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
                 />
               )}
             </Field>
+            <p className="mt-1 text-xs text-tinta-suave tabular-nums">
+              {fmtPesos(precio)} por tonelada. Es un solo precio para la mina: si lo cambia, se recalculan también los márgenes de los meses anteriores.
+            </p>
           </div>
           <SoloSi permitido={puedeGestionarNomina}>
             <Button
@@ -210,17 +210,23 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
                 <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2">
                   <span>{a.concepto}</span>
                   <span className="flex items-center gap-2">
-                    <span className={cn("font-medium tabular-nums", a.valor < 0 ? "text-rose-700" : "text-emerald-700")}>
+                    <span className={cn("font-medium tabular-nums", a.valor < 0 ? "text-tinta" : "text-[#2f6b3a]")}>
                       {fmtPesos(a.valor)}
                     </span>
                     {editable && (
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`¿Quitar el ajuste "${a.concepto}" (${fmtPesos(a.valor)})? El margen del mes cambia.`)) void datos.quitarAjuste(a.id);
+                        onClick={async () => {
+                          // Se quita de una vez y se puede deshacer: el aviso vuelve a agregar el mismo ajuste.
+                          if (await datos.quitarAjuste(a.id)) {
+                            avisar(`Se quitó «${a.concepto}» (${fmtPesos(a.valor)}).`, "info", {
+                              etiqueta: "Deshacer",
+                              alHacer: () => void datos.agregarAjuste({ minaId: a.minaId, anio: a.anio, mes: a.mes, concepto: a.concepto, valor: a.valor }),
+                            });
+                          }
                         }}
                         aria-label={`Quitar ajuste ${a.concepto}`}
-                        className="grid size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-rose-700"
+                        className="grid size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-[#9b2c1f]"
                       >
                         <Trash2 className="size-4" aria-hidden />
                       </button>

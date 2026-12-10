@@ -1,5 +1,6 @@
 "use client";
 
+import { BarraFiltros } from "@/components/filtros";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,10 +66,9 @@ export function RegaliasView() {
       <PageHeader
         titulo="Regalías"
         descripcion="Toneladas declaradas por mina y por mes, con su tipo de carbón y el precio base de liquidación de la UPME, consolidadas por título y por trimestre."
-        acciones={<ExportButtons que={`las regalías del título ${titulo.codigo}`} />}
       />
 
-      <Card className="mb-5 flex flex-wrap items-center gap-3 p-4">
+      <BarraFiltros className="mb-5" descargas={<ExportButtons que={`las regalías del título ${titulo.codigo}`} />}>
         <Select aria-label="Título minero" value={tituloId} onChange={(e) => setTituloId(e.target.value)} className="sm:w-56">
           {datos.titulos.map((t) => (
             <option key={t.id} value={t.id}>
@@ -83,7 +83,7 @@ export function RegaliasView() {
             </option>
           ))}
         </Select>
-      </Card>
+      </BarraFiltros>
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {trimestres.map(({ t, ton, porTipo }) => (

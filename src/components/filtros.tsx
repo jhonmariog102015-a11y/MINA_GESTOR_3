@@ -23,6 +23,24 @@ export function useFiltroTituloMina() {
   return { tituloId, minaId: mina ? mina.id : "todas", setTituloId, setMinaId };
 }
 
+/**
+ * La fila de filtros de una pantalla, con las descargas. En el computador es una fila sin tarjeta bajo el título:
+ * las listas a la izquierda y Excel y PDF siempre a la derecha. En el celular sigue en su tarjeta.
+ */
+export function BarraFiltros({ children, descargas, className }: { children?: React.ReactNode; descargas?: React.ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-start gap-3 rounded-xl border border-linea bg-panel p-4 lg:items-center lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0",
+        className,
+      )}
+    >
+      {children}
+      {descargas && <div className="flex flex-wrap items-center gap-2 lg:ml-auto print:hidden">{descargas}</div>}
+    </div>
+  );
+}
+
 export function SelectorPeriodo({ valor, onChange }: { valor: Periodo; onChange: (p: Periodo) => void }) {
   const { hoy, cargadoDesde, cargarHistorico, cargandoHistorico } = useDatos();
   const r = rangoDePeriodo(valor, hoy);
@@ -32,7 +50,7 @@ export function SelectorPeriodo({ valor, onChange }: { valor: Periodo; onChange:
     if (faltaHistorico) void cargarHistorico();
   }, [faltaHistorico, cargarHistorico]);
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-2.5">
       <Select aria-label="Período" value={valor} onChange={(e) => onChange(e.target.value as Periodo)} className="sm:w-48">
         {PERIODOS.map((p) => (
           <option key={p.valor} value={p.valor}>
@@ -40,7 +58,7 @@ export function SelectorPeriodo({ valor, onChange }: { valor: Periodo; onChange:
           </option>
         ))}
       </Select>
-      <span className="text-xs text-tinta-suave tabular-nums">
+      <span className="text-xs text-tinta-suave tabular-nums lg:text-[13px]">
         {cargandoHistorico
           ? "Cargando el histórico…"
           : valor === "todo"
@@ -91,7 +109,7 @@ export function FiltrosTablero({
         <span className="text-xs text-tinta-suave">{abierto ? "Cerrar" : "Cambiar"}</span>
         <ChevronDown className={cn("size-4 shrink-0 text-tinta-suave transition-transform", abierto && "rotate-180")} aria-hidden />
       </button>
-      <div className={cn("flex-col gap-3 sm:flex sm:flex-row sm:items-start", abierto ? "mt-3 flex" : "hidden")}>
+      <div className={cn("flex-col gap-3 sm:flex sm:flex-row sm:items-start lg:items-center", abierto ? "mt-3 flex" : "hidden")}>
         <SelectorPeriodo valor={periodo} onChange={onPeriodo} />
         <Select
           aria-label="Título minero"

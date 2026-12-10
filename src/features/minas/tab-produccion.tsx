@@ -9,7 +9,7 @@ import { useAviso } from "@/components/ui/toast";
 import { ProduccionDiariaChart, type Unidad } from "@/components/charts";
 import { CorregirDialog } from "@/components/corregir-dialog";
 import { ExportButtons } from "@/components/export-buttons";
-import { SelectorPeriodo, usePeriodo } from "@/components/filtros";
+import { BarraFiltros, SelectorPeriodo, usePeriodo } from "@/components/filtros";
 import { RevisionBadge } from "@/components/revision";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
@@ -37,21 +37,24 @@ export function TabProduccion({ mina }: { mina: Mina }) {
 
   return (
     <div className="grid gap-5">
-      <Card className="flex flex-wrap items-start justify-between gap-3 p-4">
+      <BarraFiltros
+        descargas={
+          <>
+            <Segmented
+              etiqueta="Unidad"
+              valor={unidad}
+              onChange={setUnidad}
+              opciones={[
+                { valor: "toneladas", etiqueta: "Toneladas" },
+                { valor: "coches", etiqueta: "Coches" },
+              ]}
+            />
+            <ExportButtons que="la producción" />
+          </>
+        }
+      >
         <SelectorPeriodo valor={periodo} onChange={setPeriodo} />
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented
-            etiqueta="Unidad"
-            valor={unidad}
-            onChange={setUnidad}
-            opciones={[
-              { valor: "toneladas", etiqueta: "Toneladas" },
-              { valor: "coches", etiqueta: "Coches" },
-            ]}
-          />
-          <ExportButtons que="la producción" />
-        </div>
-      </Card>
+      </BarraFiltros>
 
       {registros.length === 0 ? (
         <Card className="py-16 text-center text-sm text-tinta-suave">No hay producción registrada en este período.</Card>

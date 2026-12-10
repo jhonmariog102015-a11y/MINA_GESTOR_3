@@ -2,16 +2,24 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Info, X } from "lucide-react";
+import { cn } from "@/lib/cn";
 
 type TipoAviso = "info" | "error";
+
+/** Una acción en el aviso, por ejemplo "Deshacer" después de un cambio de un clic. */
+interface AccionAviso {
+  etiqueta: string;
+  alHacer: () => void;
+}
 
 interface Aviso {
   id: number;
   texto: string;
   tipo: TipoAviso;
+  accion?: AccionAviso;
 }
 
-type Avisar = (texto: string, tipo?: TipoAviso) => void;
+type Avisar = (texto: string, tipo?: TipoAviso, accion?: AccionAviso) => void;
 
 const AvisoContext = createContext<Avisar | null>(null);
 
@@ -36,10 +44,11 @@ export function AvisoProvider({ children }: { children: React.ReactNode }) {
 
   const quitar = useCallback((id: number) => setAvisos((a) => a.filter((x) => x.id !== id)), []);
   const avisar = useCallback<Avisar>(
-    (texto, tipo = "info") => {
+    (texto, tipo = "info", accion) => {
       const id = siguienteId++;
-      setAvisos((a) => [...a, { id, texto, tipo }]);
-      setTimeout(() => quitar(id), DURACION[tipo]);
+      setAvisos((a) => [...a, { id, texto, tipo, accion }]);
+      // Con "Deshacer" dura más: hay que alcanzar a leerlo y decidir.
+      setTimeout(() => quitar(id), accion ? 12_000 : DURACION[tipo]);
     },
     [quitar],
   );
@@ -55,9 +64,21 @@ export function AvisoProvider({ children }: { children: React.ReactNode }) {
       >
         <div aria-live="polite" className="contents">
           {avisos.filter((a) => a.tipo === "info").map((a) => (
-            <div key={a.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl bg-tinta px-4 py-3 text-sm text-white shadow-lg">
-              <Info className="mt-0.5 size-4 shrink-0 text-marca-suave" aria-hidden />
-              <span>{a.texto}</span>
+            <div key={a.id} className={cn("pointer-events-auto flex max-w-md items-start gap-2 rounded-xl bg-tinta px-4 py-3 text-sm text-white shadow-lg", a.accion && "items-center py-1.5 pr-1.5")}>
+              <Info className={cn("size-4 shrink-0 text-marca-suave", !a.accion && "mt-0.5")} aria-hidden />
+              <span className="flex-1">{a.texto}</span>
+              {a.accion && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    a.accion?.alHacer();
+                    quitar(a.id);
+                  }}
+                  className="h-11 shrink-0 rounded-lg px-3 font-bold text-marca-claro hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-marca-claro"
+                >
+                  {a.accion.etiqueta}
+                </button>
+              )}
             </div>
           ))}
         </div>

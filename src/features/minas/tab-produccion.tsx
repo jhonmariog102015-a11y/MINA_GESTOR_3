@@ -116,7 +116,7 @@ export function TabProduccion({ mina }: { mina: Mina }) {
                         {fecha === datos.hoy ? "hoy" : fechaConDia(fecha)}
                       </th>
                       <Td colSpan={columnas - 1}>
-                        <span className={fecha === datos.hoy ? "text-tinta-suave" : "font-medium text-[#8a5a12]"}>
+                        <span className={fecha === datos.hoy ? "text-tinta-suave" : "font-medium text-aviso"}>
                           {fecha === datos.hoy ? "Todavía sin registro" : "Sin registro"}
                         </span>
                         {registra && fecha >= sumarDias(datos.hoy, -60) && (

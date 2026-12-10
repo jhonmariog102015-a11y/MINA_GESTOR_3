@@ -226,7 +226,7 @@ export function RegaliasCelular({
         </div>
         <div className="border-l border-linea px-3 py-2.5 lg:px-5 lg:py-3.5">
           <dt className="text-[13px] text-tinta-suave">Por declarar</dt>
-          <dd className={cn("text-[17px] font-bold tabular-nums lg:text-2xl", tPor > 0 && "text-amber-800")}>{fmtEntero(tPor)} t</dd>
+          <dd className={cn("text-[17px] font-bold tabular-nums lg:text-2xl", tPor > 0 && "text-aviso")}>{fmtEntero(tPor)} t</dd>
           <dd className="text-xs text-tinta-suave lg:text-[13px]">{rango(porDeclarar) || "nada por declarar"}</dd>
         </div>
         <div className="border-l border-linea px-3 py-2.5 lg:px-5 lg:py-3.5">
@@ -297,7 +297,7 @@ export function RegaliasCelular({
             )}
           >
             {sinPdf.length > 0 && (
-              <p id="regalias-falta" className={cn("mb-2.5 flex gap-2 text-sm leading-5 text-amber-800 lg:mb-0 lg:flex-1 lg:text-[15px]", errorPdf && "lg:hidden")}>
+              <p id="regalias-falta" className={cn("mb-2.5 flex gap-2 text-sm leading-5 text-aviso lg:mb-0 lg:flex-1 lg:text-[15px]", errorPdf && "lg:hidden")}>
                 <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />
                 <span>
                   {subiendo
@@ -328,7 +328,7 @@ export function RegaliasCelular({
               </p>
             )}
             {errorPdf && (
-              <p role="alert" className="mb-2.5 flex gap-2 rounded-md bg-rose-50 px-3 py-2 text-sm leading-5 text-rose-900 lg:order-first lg:mb-0 lg:flex-1">
+              <p role="alert" className="mb-2.5 flex gap-2 rounded-md bg-error-suave px-3 py-2 text-sm leading-5 text-error lg:order-first lg:mb-0 lg:flex-1">
                 <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />
                 <span className="flex-1">{errorPdf}</span>
               </p>
@@ -425,7 +425,7 @@ export function RegaliasCelular({
                 <span className="leading-[18px] lg:contents">
                   <span className="lg:flex lg:flex-col">
                     <span className="block font-bold">{ORDINAL[t - 1]} trimestre</span>
-                    <span className={cn("text-[13px]", p === null ? "font-semibold text-amber-800" : "text-tinta-suave")}>
+                    <span className={cn("text-[13px]", p === null ? "font-semibold text-aviso" : "text-tinta-suave")}>
                       Precio base {p === null ? "pendiente de la UPME" : `${fmtPesos(p)}/t`}
                     </span>
                   </span>
@@ -433,7 +433,7 @@ export function RegaliasCelular({
                   <span
                     className={cn(
                       "hidden text-sm font-semibold lg:block",
-                      nTerm === 0 ? "text-tinta-suave" : nDecl === nTerm ? "text-emerald-800" : "text-amber-800",
+                      nTerm === 0 ? "text-tinta-suave" : nDecl === nTerm ? "text-bien" : "text-aviso",
                     )}
                   >
                     {nTerm === 0
@@ -581,7 +581,7 @@ function FilaMes({
   ) : estado === "enCurso" ? (
     <span className="text-tinta-suave">—</span>
   ) : editor ? (
-    <button type="button" onClick={onSubir} disabled={subiendo} className={cn("inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 underline", FOCO)}>
+    <button type="button" onClick={onSubir} disabled={subiendo} className={cn("inline-flex items-center gap-1.5 text-sm font-semibold text-aviso underline", FOCO)}>
       {subiendo ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />} {subiendo ? "Subiendo…" : "Subir PDF"}
     </button>
   ) : (
@@ -598,7 +598,7 @@ function FilaMes({
       <span className="text-sm leading-[18px]">
         {estado === "declarado" ? (
           <>
-            <span className="font-semibold text-emerald-800">Declarado</span>
+            <span className="font-semibold text-bien">Declarado</span>
             <br className="lg:hidden" />
             <span className="lg:hidden">{r.soporte && pdf}</span>
           </>
@@ -610,13 +610,13 @@ function FilaMes({
           </>
         ) : (
           <>
-            <span className="font-semibold text-amber-800">Por declarar</span>
+            <span className="font-semibold text-aviso">Por declarar</span>
             <br />
             {estado === "listo" ? (
               <span className="text-[13px] text-tinta-suave">PDF listo</span>
             ) : editor ? (
               <>
-                <button type="button" onClick={onSubir} disabled={subiendo} className="inline-flex min-h-7 items-center gap-1 text-[13px] text-amber-800 underline lg:hidden">
+                <button type="button" onClick={onSubir} disabled={subiendo} className="inline-flex min-h-7 items-center gap-1 text-[13px] text-aviso underline lg:hidden">
                   <Upload className="size-3.5" aria-hidden /> {subiendo ? "Subiendo…" : "Subir PDF"}
                 </button>
                 <span className="hidden text-[13px] text-tinta-suave lg:inline">falta el PDF</span>
@@ -756,7 +756,7 @@ function ConfirmarDeclaracion({
                   {fila("Producción registrada", `${fmtEntero(t)} t`, `${dias} ${dias === 1 ? "día" : "días"} con registro por turno`)}
                   {notable && (
                     <details className="group border-b border-stone-100 py-2.5 text-sm">
-                      <summary className={cn("flex min-h-8 cursor-pointer list-none items-center gap-2 font-semibold text-amber-800", FOCO)}>
+                      <summary className={cn("flex min-h-8 cursor-pointer list-none items-center gap-2 font-semibold text-aviso", FOCO)}>
                         <AlertTriangle className="size-4 shrink-0" aria-hidden />
                         <span className="flex-1">
                           {fmtEntero(Math.abs(dif))} t {dif < 0 ? "menos" : "más"} que la producción registrada
@@ -829,7 +829,7 @@ function ConfirmarDeclaracion({
           </span>
         </p>
         {fallo && (
-          <p role="alert" className="mt-3 flex gap-2 rounded bg-rose-50 px-3 py-2.5 text-sm leading-5 text-rose-900">
+          <p role="alert" className="mt-3 flex gap-2 rounded bg-error-suave px-3 py-2.5 text-sm leading-5 text-error">
             <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />
             <span>
               No se pudo declarar {uno ? nombreMes(uno.mes) : "los meses"}. No se envió nada y lo que eligió sigue aquí: revise la conexión y vuelva a
@@ -891,7 +891,7 @@ function Ayuda({ filas, precio, tituloCodigo }: { filas: Regalia[]; precio: (t: 
       <p className="mt-2 text-[13px] text-tinta-suave">Se declara mes a mes; el pago se liquida por trimestre, con el precio base de ese trimestre.</p>
       <p className="mt-3.5 mb-1 font-semibold">Qué significa cada estado</p>
       <p>
-        <strong className="text-emerald-800">Declarado</strong>: ya se envió; si el PDF se subió aquí, queda en Soporte (los meses de antes pueden no tenerlo). <strong className="text-amber-800">Por declarar</strong>: el mes
+        <strong className="text-bien">Declarado</strong>: ya se envió; si el PDF se subió aquí, queda en Soporte (los meses de antes pueden no tenerlo). <strong className="text-aviso">Por declarar</strong>: el mes
         terminó y falta declararlo. <strong className="text-tinta-suave">En curso</strong>: el mes no ha terminado.
       </p>
       <p className="mt-2.5">

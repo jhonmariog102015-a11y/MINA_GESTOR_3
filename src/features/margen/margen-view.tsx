@@ -134,23 +134,23 @@ export function MargenView() {
                 <Td>{datos.titulos.find((t) => t.id === mina.tituloId)?.codigo}</Td>
                 <Td num>{fmtTon(margen.toneladasDespachadas)}</Td>
                 <Td num>{fmtMillones(margen.ingresos)}</Td>
-                <Td num>{margen.nomina === null ? <span className="text-[#8a5a12]">Pendiente</span> : fmtMillones(margen.nomina)}</Td>
+                <Td num>{margen.nomina === null ? <span className="text-aviso">Pendiente</span> : fmtMillones(margen.nomina)}</Td>
                 <Td num>{margen.ajustes ? fmtMillones(margen.ajustes) : "—"}</Td>
-                <Td num className={cn("font-semibold", margen.margen !== null && margen.margen < 0 && "text-[#9b2c1f]")}>
+                <Td num className={cn("font-semibold", margen.margen !== null && margen.margen < 0 && "text-error")}>
                   {fmtMillones(margen.margen)}
                 </Td>
                 <Td className="w-40 py-0" aria-hidden>
                   {margen.margen !== null && maxMargen > 0 && (
                     <span className="flex h-2.5 w-full items-center">
                       <span
-                        className={cn("h-full rounded-sm", margen.margen < 0 ? "bg-[#9b2c1f]/70" : "bg-marca")}
+                        className={cn("h-full rounded-sm", margen.margen < 0 ? "bg-error/70" : "bg-marca")}
                         style={{ width: `${Math.max(2, (Math.abs(margen.margen) / maxMargen) * 100)}%` }}
                       />
                     </span>
                   )}
                 </Td>
                 <Td num>{fmtPct(margen.margenPct)}</Td>
-                <Td num className={cn(avance && (avance.atrasada ? "text-[#8a5a12]" : "text-[#2f6b3a]"))}>
+                <Td num className={cn(avance && (avance.atrasada ? "text-aviso" : "text-bien"))}>
                   {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
                 </Td>
               </tr>

@@ -9,10 +9,10 @@ type Tono = "neutro" | "marca" | "acopio" | "peligro" | "info" | "exito";
 const TONOS: Record<Tono, string> = {
   neutro: "border border-[#d9d2c3] bg-panel text-[#4a4540]",
   marca: "bg-marca-suave text-marca-fuerte",
-  acopio: "bg-[#f3ead3] text-[#8a5a12]",
-  peligro: "bg-[#f8e7e3] text-[#9b2c1f]",
+  acopio: "bg-aviso-suave text-aviso",
+  peligro: "bg-error-suave text-error",
   info: "border border-[#d9d2c3] bg-panel text-[#4a4540]",
-  exito: "bg-[#e6f0e7] text-[#2f6b3a]",
+  exito: "bg-bien-suave text-bien",
 };
 
 export function Badge({ tono = "neutro", className, ...props }: React.HTMLAttributes<HTMLSpanElement> & { tono?: Tono }) {

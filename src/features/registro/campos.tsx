@@ -1,12 +1,12 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
-import { fechaLarga, sumarDias } from "@/lib/fechas";
+import { fechaConDia, fechaLarga, sumarDias } from "@/lib/fechas";
 import { cn } from "@/lib/cn";
 import type { Mina } from "@/lib/types";
 
@@ -59,14 +59,39 @@ export function SelectMina({ minas, valor, onChange }: { minas: Mina[]; valor: s
   );
 }
 
+/**
+ * Fecha del registro. En computador casi siempre es hoy: se muestra escrita, con «Cambiar» para abrir el calendario,
+ * en vez de un campo de fecha que hay que leer en formato dd/mm/aaaa.
+ */
 export function CampoFecha({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
   const { hoy } = useDatos();
+  const [abierto, setAbierto] = useState(false);
+  const texto = valor === hoy ? `Hoy, ${fechaConDia(hoy)}` : valor === sumarDias(hoy, -1) ? `Ayer, ${fechaConDia(valor)}` : fechaLarga(valor);
   return (
-    <Field etiqueta="Fecha" ayuda={valor === hoy ? `Hoy, ${fechaLarga(hoy)}` : fechaLarga(valor)}>
-      {(id) => (
-        <Input id={id} type="date" value={valor} max={hoy} min={sumarDias(hoy, -60)} onChange={(e) => onChange(e.target.value)} required />
+    <>
+      {!abierto && (
+        <div className="hidden flex-col gap-1.5 lg:flex">
+          <span className="text-sm font-medium">Fecha</span>
+          <p className="flex h-11 items-center gap-3 text-[15px]">
+            <span className="font-semibold">{texto}</span>
+            <button
+              type="button"
+              onClick={() => setAbierto(true)}
+              className="rounded-md px-1 text-sm font-semibold text-marca-fuerte underline hover:bg-stone-100"
+            >
+              Cambiar
+            </button>
+          </p>
+        </div>
       )}
-    </Field>
+      <div className={cn(!abierto && "lg:hidden")}>
+        <Field etiqueta="Fecha" ayuda={valor === hoy ? `Hoy, ${fechaLarga(hoy)}` : fechaLarga(valor)}>
+          {(id) => (
+            <Input id={id} type="date" value={valor} max={hoy} min={sumarDias(hoy, -60)} onChange={(e) => onChange(e.target.value)} required />
+          )}
+        </Field>
+      </div>
+    </>
   );
 }
 
@@ -126,7 +151,7 @@ export function Contador({
         </Button>
       </div>
       {(ayuda || muchos) && (
-        <p id={idAyuda} className={cn("text-[13px] tabular-nums", muchos ? "font-medium text-amber-800" : "text-tinta-suave")} aria-live="polite">
+        <p id={idAyuda} className={cn("text-[13px] tabular-nums", muchos ? "font-medium text-aviso" : "text-tinta-suave")} aria-live="polite">
           {muchos ? `Es mucho más que el último turno (${referencia}). Revise antes de enviar.` : ayuda}
         </p>
       )}

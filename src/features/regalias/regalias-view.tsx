@@ -138,7 +138,7 @@ export function RegaliasView() {
                     {MESES.map((m, i) => {
                       const r = datos.regalias.find((x) => x.minaId === mina.id && x.anio === ANIO && x.mes === m);
                       return (
-                        <Td key={m} num className={cn(r?.estado === "PENDIENTE" && "bg-[#f3ead3] text-[#8a5a12]")}>
+                        <Td key={m} num className={cn(r?.estado === "PENDIENTE" && "bg-aviso-suave text-aviso")}>
                           {r ? fmtEntero(fila[i]) : <span className="text-tinta-suave">—</span>}
                           {r?.estado === "PENDIENTE" && <span className="block text-xs font-medium">pendiente</span>}
                         </Td>
@@ -284,6 +284,6 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
 
 /** Qué meses del año faltan por declarar: "Al día" o "oct, nov". */
 function PorDeclarar({ meses, total = false }: { meses: number[]; total?: boolean }) {
-  if (meses.length === 0) return <span className="text-[#2f6b3a]">{total ? "Todo declarado" : "Al día"}</span>;
-  return <span className="font-medium text-[#8a5a12]">{meses.map(mesCorto).join(", ")}</span>;
+  if (meses.length === 0) return <span className="text-bien">{total ? "Todo declarado" : "Al día"}</span>;
+  return <span className="font-medium text-aviso">{meses.map(mesCorto).join(", ")}</span>;
 }

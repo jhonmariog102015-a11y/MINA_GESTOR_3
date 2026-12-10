@@ -122,7 +122,7 @@ export function SubirNominaDialog({
           )}
         </Field>
         {existente && (
-          <p className="rounded-lg bg-acopio-suave px-3 py-2 text-sm text-amber-900">
+          <p className="rounded-lg bg-acopio-suave px-3 py-2 text-sm text-aviso">
             Ya hay una nómina de {nombreMes(mes)} (revisión {existente.revision}). Si sube otra, la reemplaza y queda en la
             revisión {existente.revision + 1}.
           </p>
@@ -145,7 +145,7 @@ export function SubirNominaDialog({
               <Download className="size-4" aria-hidden /> Descargar plantilla
             </Button>
           </div>
-          {aviso && <p className="text-sm text-amber-800">{aviso}</p>}
+          {aviso && <p className="text-sm text-aviso">{aviso}</p>}
         </div>
 
         {archivo && !filasArchivo && (

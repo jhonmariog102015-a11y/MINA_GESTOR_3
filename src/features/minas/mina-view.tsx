@@ -32,7 +32,7 @@ function AvisoEstado({ estado }: { estado: EstadoMina }) {
       role="status"
       className={cn(
         "mb-4 flex items-start gap-2 rounded-xl border px-4 py-3 text-sm",
-        aviso.grave ? "border-rose-200 bg-rose-50 text-rose-900" : "border-amber-200 bg-amber-50 text-amber-900",
+        aviso.grave ? "border-error-borde bg-error-suave text-error" : "border-aviso-borde bg-aviso-suave/60 text-aviso",
       )}
     >
       <Icono className="mt-0.5 size-4 shrink-0" aria-hidden />

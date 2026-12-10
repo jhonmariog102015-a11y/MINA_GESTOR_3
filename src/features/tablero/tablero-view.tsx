@@ -204,7 +204,7 @@ export function TableroView() {
                   </span>
                   <span>
                     Avance meta
-                    <strong className={cn("block text-sm", avance ? (avance.atrasada ? "text-[#8a5a12]" : "text-[#2f6b3a]") : "text-tinta")}>
+                    <strong className={cn("block text-sm", avance ? (avance.atrasada ? "text-aviso" : "text-bien") : "text-tinta")}>
                       {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
                     </strong>
                   </span>
@@ -250,7 +250,7 @@ export function TableroView() {
                   {mm.efectivo} / {mm.nomina}
                 </Td>
                 <Td num>{mm.rendimiento === null ? "—" : `${fmtDos(mm.rendimiento)} t`}</Td>
-                <Td num className={cn(avance && (avance.atrasada ? "text-[#8a5a12]" : "text-[#2f6b3a]"), "font-medium")}>
+                <Td num className={cn(avance && (avance.atrasada ? "text-aviso" : "text-bien"), "font-medium")}>
                   {avance ? (
                     <>
                       {fmtEntero(avance.avance * 100)} %
@@ -290,10 +290,10 @@ function EstadoRegistro({ falta, anterior, hoyCuenta, activa }: { falta?: Falta;
     <span
       className={cn(
         "mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold",
-        tono === "rojo" ? "text-[#9b2c1f]" : tono === "ambar" ? "text-[#8a5a12]" : tono === "neutro" ? "font-normal text-tinta-suave" : "text-[#2f6b3a]",
+        tono === "rojo" ? "text-error" : tono === "ambar" ? "text-aviso" : tono === "neutro" ? "font-normal text-tinta-suave" : "text-bien",
       )}
     >
-      <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-[#9b2c1f]" : tono === "ambar" ? "bg-[#b07a1e]" : tono === "neutro" ? "bg-stone-400" : "bg-[#2f6b3a]")} />
+      <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-error" : tono === "ambar" ? "bg-aviso-punto" : tono === "neutro" ? "bg-stone-400" : "bg-bien")} />
       {falta ? textoFalta(falta, anterior, hoyCuenta) : "Al día"}
     </span>
   );
@@ -330,7 +330,7 @@ function AlertasRequerimientos({ minaIds }: { minaIds: string[] }) {
     .sort((a, b) => (a.r.vence ?? "").localeCompare(b.r.vence ?? ""));
   if (alertas.length === 0) return null;
   return (
-    <Card className="mt-3 border-amber-200">
+    <Card className="mt-3 border-aviso-borde">
       <CardHeader
         titulo="Requerimientos de la autoridad minera por atender"
         descripcion={resumenAlertas(

@@ -159,7 +159,7 @@ export function ActividadView({ filas }: { filas: FilaActividad[] }) {
                         {veces > 1 ? `${hora.format(new Date(primera))} a ${hora.format(new Date(f.fecha))}` : hora.format(new Date(f.fecha))}
                       </Td>
                       <Td>{f.usuario === "—" ? <span className="text-tinta-suave">Sin usuario</span> : f.usuario}</Td>
-                      <Td className={fallido ? "font-medium text-[#9b2c1f]" : "font-medium"}>
+                      <Td className={fallido ? "font-medium text-error" : "font-medium"}>
                         {f.accion}
                         {veces > 1 && <span className="ml-1.5 font-normal">({veces} veces seguidas)</span>}
                       </Td>

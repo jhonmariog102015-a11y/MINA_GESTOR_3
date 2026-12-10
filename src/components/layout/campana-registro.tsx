@@ -95,7 +95,7 @@ export function CampanaRegistro() {
             ) : (
               <>
                 <strong>{n === 1 ? "1 mina" : `${n} minas`} sin registro</strong>
-                {atrasadas > 0 && <span className="text-rose-800"> · {atrasadas === 1 ? "1 lleva" : `${atrasadas} llevan`} desde el {diaCorto(anterior)}</span>}
+                {atrasadas > 0 && <span className="text-error"> · {atrasadas === 1 ? "1 lleva" : `${atrasadas} llevan`} desde el {diaCorto(anterior)}</span>}
               </>
             )}
           </span>
@@ -106,7 +106,7 @@ export function CampanaRegistro() {
             aria-hidden
             className={cn(
               "absolute top-1 right-0.5 min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-bold tabular-nums",
-              atrasadas ? "bg-rose-700 text-white" : "bg-amber-500 text-riel",
+              atrasadas ? "bg-error text-white" : "bg-marca text-riel",
             )}
           >
             {n}
@@ -236,7 +236,7 @@ function HojaAvisos({
             registro del día hábil anterior y, desde las {CIERRE_TEXTO}, cuando ya cerraron los turnos, también las que no registraron hoy.
           </p>
           <p>
-            <strong className="text-rose-800">Rojo</strong>: le falta el día anterior. <strong className="text-amber-800">Ámbar</strong>: le
+            <strong className="text-error">Rojo</strong>: le falta el día anterior. <strong className="text-aviso">Ámbar</strong>: le
             falta hoy y ya pasó la hora de cierre. Antes de las {CIERRE_TEXTO}, las de hoy aparecen en la lista en gris, sin sumar en la campana.
           </p>
           <p>
@@ -296,7 +296,7 @@ function HojaAvisos({
   );
 }
 
-const COLOR_TEXTO: Record<Tono, string> = { rojo: "text-rose-800", ambar: "text-amber-800", neutro: "text-tinta-suave" };
+const COLOR_TEXTO: Record<Tono, string> = { rojo: "text-error", ambar: "text-aviso", neutro: "text-tinta-suave" };
 
 /** "el lunes 7" para los encabezados de grupo. */
 function fechaCortaLarga(fecha: string) {
@@ -334,7 +334,7 @@ function FilaMina({
         <span className="min-w-0 flex-1 leading-5 lg:leading-[18px]">
           <NombreMina nombre={f.mina.nombre} className="line-clamp-2 font-semibold break-words" />
           <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-semibold", COLOR_TEXTO[tono])}>
-            <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-rose-700" : tono === "ambar" ? "bg-amber-600" : "bg-stone-400")} />
+            <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-error" : tono === "ambar" ? "bg-aviso-punto" : "bg-stone-400")} />
             {texto}
           </span>
         </span>

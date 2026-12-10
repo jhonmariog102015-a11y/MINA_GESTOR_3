@@ -103,7 +103,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
                   {(() => {
                     const avance = avanceDeMina(datos, mina.id);
                     return avance ? (
-                      <span className={avance.atrasada ? "font-medium text-[#8a5a12]" : "font-medium text-[#2f6b3a]"}>
+                      <span className={avance.atrasada ? "font-medium text-aviso" : "font-medium text-bien"}>
                         Meta {ETIQUETA_PERIODO_META[avance.periodo]}: {fmtEntero(avance.avance * 100)} %
                       </span>
                     ) : null;

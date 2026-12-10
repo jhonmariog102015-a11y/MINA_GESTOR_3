@@ -85,7 +85,7 @@ export function HuellaDialog({ onClose }: { onClose: () => void }) {
       }
     >
       {!soportada && (
-        <p role="alert" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p role="alert" className="mb-3 rounded-lg bg-aviso-suave/60 px-3 py-2 text-sm text-aviso">
           Este navegador no permite entrar con huella. Pruebe con Chrome o Safari actualizados.
         </p>
       )}

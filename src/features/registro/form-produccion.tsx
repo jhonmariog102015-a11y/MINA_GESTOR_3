@@ -164,7 +164,7 @@ export function FormProduccion({
               }))}
             />
             {yaRegistrado && (
-              <p className="text-sm font-medium text-amber-800">
+              <p className="text-sm font-medium text-aviso">
                 El turno {turno} de este día ya está registrado. Si tiene un error, pídale al administrador que lo corrija.
               </p>
             )}
@@ -276,14 +276,14 @@ function TurnosRegistrados({
     <div className="rounded-xl border border-linea p-3 text-sm">
       <p className="font-medium">
         Registrado {dia}
-        {completo && <span className="ml-1 font-normal text-emerald-700">· los 3 turnos completos</span>}
+        {completo && <span className="ml-1 font-normal text-bien">· los 3 turnos completos</span>}
       </p>
       <ul className="mt-1.5 grid gap-1 text-tinta-suave">
         {registrados.map((p) => (
           <li key={p.id} className="flex justify-between gap-2 tabular-nums">
             <span>
               Turno {p.turno}
-              {p.pendiente && <span className="ml-1 text-amber-700">(sin enviar)</span>}
+              {p.pendiente && <span className="ml-1 text-aviso">(sin enviar)</span>}
             </span>
             <span>
               {p.cochesCarbon} coches de carbón ({fmtUno(toneladas(p.cochesCarbon, p.capacidadCocheTon))} t) · {p.cochesPena} de peña

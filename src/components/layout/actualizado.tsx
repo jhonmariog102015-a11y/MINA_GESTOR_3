@@ -72,7 +72,7 @@ export function LineaActualizado({ className }: { className?: string }) {
   if (enLinea === null) return null;
   const hora = new Date(actualizadoEn).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
   return (
-    <span className={cn("block text-[13px]", enLinea ? "text-tinta-suave" : "font-medium text-amber-800", className)}>
+    <span className={cn("block text-[13px]", enLinea ? "text-tinta-suave" : "font-medium text-aviso", className)}>
       {enLinea ? `Actualizado ${hora}` : `Sin señal · datos de las ${hora}`}
     </span>
   );

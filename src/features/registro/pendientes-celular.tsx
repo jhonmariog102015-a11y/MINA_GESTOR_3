@@ -28,9 +28,9 @@ function SinEnviar({ cantidad, lista }: { cantidad: number; lista: string[] }) {
   const [enviando, setEnviando] = useState(false);
   const [sinSenal, setSinSenal] = useState(false);
   return (
-    <Card className="mt-4 border-amber-300 bg-amber-50 p-4 text-sm">
+    <Card className="mt-4 border-aviso-borde bg-aviso-suave/60 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex items-center gap-2 font-medium text-amber-900">
+        <p className="flex items-center gap-2 font-medium text-aviso">
           <WifiOff className="size-4" aria-hidden />
           {cantidad === 1 ? "1 registro guardado en el celular, sin enviar" : `${cantidad} registros guardados en el celular, sin enviar`}
         </p>
@@ -48,16 +48,16 @@ function SinEnviar({ cantidad, lista }: { cantidad: number; lista: string[] }) {
         </Button>
       </div>
       {sinSenal && ultimoIntento && (
-        <p role="status" className="mt-2 font-medium text-amber-900">
+        <p role="status" className="mt-2 font-medium text-aviso">
           Sin señal todavía. Último intento: {horaCorta(ultimoIntento)}.
         </p>
       )}
-      <ul className="mt-2 grid gap-1 text-amber-900/80">
+      <ul className="mt-2 grid gap-1 text-aviso">
         {lista.map((texto, i) => (
           <li key={i}>{texto}</li>
         ))}
       </ul>
-      <p className="mt-2 text-amber-900/80">Se envían solos cuando vuelve la señal. Deje esta página abierta y no borre los datos del navegador.</p>
+      <p className="mt-2 text-aviso">Se envían solos cuando vuelve la señal. Deje esta página abierta y no borre los datos del navegador.</p>
     </Card>
   );
 }
@@ -67,16 +67,16 @@ function Rechazados({ lista }: { lista: ReturnType<typeof rechazados> }) {
   const { reintentarPendiente, descartarPendiente } = useDatos();
   const [ocupado, setOcupado] = useState<string | null>(null);
   return (
-    <Card className="mt-4 border-rose-300 bg-rose-50 p-4 text-sm" role="alert">
-      <p className="flex items-center gap-2 font-medium text-rose-900">
+    <Card className="mt-4 border-error-borde bg-error-suave p-4 text-sm" role="alert">
+      <p className="flex items-center gap-2 font-medium text-error">
         <AlertTriangle className="size-4" aria-hidden />
         {lista.length === 1 ? "1 registro no se pudo enviar" : `${lista.length} registros no se pudieron enviar`}
       </p>
       <ul className="mt-3 grid gap-3">
         {lista.map((p) => (
-          <li key={p.id} className="rounded-lg border border-rose-200 bg-panel p-3">
+          <li key={p.id} className="rounded-lg border border-error-borde bg-panel p-3">
             <p className="font-medium text-tinta">{describirPendiente(p)}</p>
-            <p className="mt-1 text-rose-900">Motivo: {p.rechazo}</p>
+            <p className="mt-1 text-error">Motivo: {p.rechazo}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button
                 variante="secundario"
@@ -103,7 +103,7 @@ ${describirPendiente(p)}`)) descartarPendiente(p.id);
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-rose-900/80">
+      <p className="mt-3 text-error">
         Si el dato está mal, regístrelo de nuevo con el formulario y descarte este. Si ya lo corrigió el administrador, intente de nuevo.
       </p>
     </Card>

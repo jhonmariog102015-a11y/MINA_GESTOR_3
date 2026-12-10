@@ -96,7 +96,7 @@ export function RegistroView() {
   return (
     <Restringido permitido={puedeRegistrar}>
       {/* El registro de producción usa dos columnas en el computador; los demás formularios siguen angostos. */}
-      <div className={cn("mx-auto max-w-xl", tipo === "produccion" && !enviado && "lg:max-w-4xl")}>
+      <div className={cn("mx-auto max-w-xl", !enviado && "lg:max-w-4xl")}>
         <PageHeader
           titulo="Registro diario"
           descripcion={
@@ -132,9 +132,9 @@ export function RegistroView() {
           {enviado ? (
             <Card className="p-8 text-center" role="status">
               {enviado.pendiente ? (
-                <WifiOff className="mx-auto size-10 text-amber-600" aria-hidden />
+                <WifiOff className="mx-auto size-10 text-aviso-punto" aria-hidden />
               ) : (
-                <CheckCircle2 className="mx-auto size-10 text-emerald-600" aria-hidden />
+                <CheckCircle2 className="mx-auto size-10 text-bien" aria-hidden />
               )}
               <h2 className="mt-3 font-display text-lg font-bold">{enviado.pendiente ? "Guardado en el celular" : "Registro guardado"}</h2>
               <p className="mt-1 text-sm text-tinta-suave">{enviado.texto}</p>

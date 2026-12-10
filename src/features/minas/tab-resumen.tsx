@@ -244,9 +244,9 @@ function EstadoDeHoy({ mina }: { mina: Mina }) {
         <span
           className={cn(
             "font-semibold",
-            tono === "error" && "text-[#9b2c1f]",
-            tono === "aviso" && "text-[#8a5a12]",
-            tono === "bien" && "text-[#2f6b3a]",
+            tono === "error" && "text-error",
+            tono === "aviso" && "text-aviso",
+            tono === "bien" && "text-bien",
             tono === "neutro" && "font-normal text-tinta-suave",
           )}
         >

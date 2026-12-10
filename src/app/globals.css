@@ -23,6 +23,18 @@
   --color-acopio-suave: #fef3c7;
 
   /* Superficies */
+  /* Cuatro tonos de estado, y nada más: bien, aviso y error (el cuarto es el neutro, tinta-suave). */
+  --color-bien: #2f6b3a;
+  --color-bien-suave: #e6f0e7;
+  --color-aviso: #8a5a12;
+  --color-aviso-punto: #b07a1e;
+  --color-aviso-suave: #f3ead3;
+  --color-aviso-borde: #e6d3a8;
+  --color-error: #9b2c1f;
+  --color-error-hover: #82241a;
+  --color-error-suave: #f8e7e3;
+  --color-error-borde: #e8c2ba;
+
   --color-fondo: #f6f4ef;
   --color-panel: #ffffff;
   --color-linea: #e7e3da;

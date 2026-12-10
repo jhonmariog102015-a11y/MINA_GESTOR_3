@@ -84,14 +84,14 @@ export function AvisoProvider({ children }: { children: React.ReactNode }) {
         </div>
         <div role="alert" className="contents">
           {avisos.filter((a) => a.tipo === "error").map((a) => (
-            <div key={a.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 py-3 pr-2 pl-4 text-sm text-rose-900 shadow-lg">
+            <div key={a.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl border border-error-borde bg-error-suave py-3 pr-2 pl-4 text-sm text-error shadow-lg">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span className="flex-1">{a.texto}</span>
               <button
                 type="button"
                 onClick={() => quitar(a.id)}
                 aria-label="Cerrar el aviso"
-                className="-my-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-900"
+                className="-my-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-error-borde/50 focus-visible:outline-2 focus-visible:outline-error"
               >
                 <X className="size-4" aria-hidden />
               </button>

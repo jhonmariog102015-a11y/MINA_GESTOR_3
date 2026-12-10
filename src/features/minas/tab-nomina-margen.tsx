@@ -98,7 +98,7 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
                   <tr key={n.id} className="hover:bg-stone-50">
                     <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium capitalize">
                       <span className="inline-flex items-center gap-1.5">
-                        <FileSpreadsheet className="size-4 text-emerald-700" aria-hidden />
+                        <FileSpreadsheet className="size-4 text-bien" aria-hidden />
                         {nombreMes(n.mes)}
                       </span>
                     </th>
@@ -210,7 +210,7 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
                 <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2">
                   <span>{a.concepto}</span>
                   <span className="flex items-center gap-2">
-                    <span className={cn("font-medium tabular-nums", a.valor < 0 ? "text-tinta" : "text-[#2f6b3a]")}>
+                    <span className={cn("font-medium tabular-nums", a.valor < 0 ? "text-tinta" : "text-bien")}>
                       {fmtPesos(a.valor)}
                     </span>
                     {editable && (
@@ -226,7 +226,7 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
                           }
                         }}
                         aria-label={`Quitar ajuste ${a.concepto}`}
-                        className="grid size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-[#9b2c1f]"
+                        className="grid size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-error"
                       >
                         <Trash2 className="size-4" aria-hidden />
                       </button>

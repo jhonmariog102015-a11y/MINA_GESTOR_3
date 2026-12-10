@@ -78,6 +78,12 @@ export function FormProduccion({
   // Lo que se guarda en observaciones: "Paro: sin energía", "Falla" o lo escrito en "Otro".
   const textoObservaciones = sinProduccion ? (motivo === "Otro" ? detalle : detalle ? `${motivo}: ${detalle}` : motivo) : detalle;
   const codigoTitulo = datos.titulos.find((t) => t.id === mina.tituloId)?.codigo;
+  // El último turno registrado de la mina (cualquier día), para cotejar lo que se cuenta ahora.
+  const ultimo = hechos
+    .filter((p) => p.minaId === mina.id)
+    .reduce<TurnoHecho | null>((u, p) => (!u || p.fecha > u.fecha || (p.fecha === u.fecha && p.turno > u.turno) ? p : u), null);
+  const ayudaUltimo = (coches: (p: TurnoHecho) => number) =>
+    ultimo ? `Último turno: ${coches(ultimo)} coches · ${fmtUno(ultimo.capacidadCocheTon)} t por coche` : undefined;
 
   // Al cambiar de mina o de fecha se vuelve a proponer el turno que falta.
   const setMinaId = (id: string) => {
@@ -122,8 +128,8 @@ export function FormProduccion({
           <div className="-mb-1 flex items-center gap-2 rounded-lg border border-linea bg-stone-50 py-1 pr-1 pl-3">
             <p className="min-w-0 flex-1 text-sm leading-snug">
               <span className="font-semibold">{mina.nombre}</span>
-              {codigoTitulo && <span className="text-tinta-suave"> · Título {codigoTitulo}</span>}
-              <span className="text-tinta-suave"> · {fecha === datos.hoy ? `hoy, ${fechaCorta(fecha)}` : fechaLarga(fecha)}</span>
+              <span className="whitespace-nowrap text-tinta-suave"> · {fecha === datos.hoy ? `hoy, ${fechaCorta(fecha)}` : fechaLarga(fecha)}</span>
+              {codigoTitulo && <span className="block text-[13px] text-tinta-suave">Título {codigoTitulo}</span>}
             </p>
             <button
               type="button"
@@ -166,8 +172,8 @@ export function FormProduccion({
         {!sinProduccion && (
           <>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Contador etiqueta="Coches de carbón" valor={carbon} onChange={setCarbon} />
-          <Contador etiqueta="Coches de peña" valor={pena} onChange={setPena} />
+          <Contador etiqueta="Coches de carbón" valor={carbon} onChange={setCarbon} ayuda={ayudaUltimo((p) => p.cochesCarbon)} />
+          <Contador etiqueta="Coches de peña" valor={pena} onChange={setPena} ayuda={ayudaUltimo((p) => p.cochesPena)} />
         </div>
         <div className="rounded-xl bg-stone-50 p-4 text-sm">
           <p className="text-tinta-suave">

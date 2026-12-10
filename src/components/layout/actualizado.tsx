@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { RefreshCw } from "lucide-react";
 import { useDatos } from "@/lib/datos/store";
 import { cn } from "@/lib/cn";
@@ -50,5 +50,30 @@ export function Actualizado({ className }: { className?: string }) {
         {texto}
       </span>
     </button>
+  );
+}
+
+function suscribirSenal(avisar: () => void) {
+  window.addEventListener("online", avisar);
+  window.addEventListener("offline", avisar);
+  return () => {
+    window.removeEventListener("online", avisar);
+    window.removeEventListener("offline", avisar);
+  };
+}
+
+/**
+ * "Actualizado 8:05 a. m." bajo el título, para el celular (donde la barra solo muestra el ícono).
+ * Sin señal dice de qué hora son los datos que se ven. Solo se pinta en el navegador.
+ */
+export function LineaActualizado({ className }: { className?: string }) {
+  const { actualizadoEn } = useDatos();
+  const enLinea = useSyncExternalStore(suscribirSenal, () => navigator.onLine, () => null);
+  if (enLinea === null) return null;
+  const hora = new Date(actualizadoEn).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
+  return (
+    <span className={cn("block text-[13px]", enLinea ? "text-tinta-suave" : "font-medium text-amber-800", className)}>
+      {enLinea ? `Actualizado ${hora}` : `Sin señal · datos de las ${hora}`}
+    </span>
   );
 }

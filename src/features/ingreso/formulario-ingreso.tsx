@@ -70,6 +70,9 @@ export function FormularioIngreso() {
           key={recordado ?? "sin-recordar"}
           disabled={enviando}
           required
+          // El mensaje dice "correo o contraseña": se marcan los dos, para no dar a entender cuál falló.
+          aria-invalid={conError || undefined}
+          aria-describedby={conError ? `${id}-error` : undefined}
           className={CAMPO_OSCURO}
         />
         {recordado && !estado.error && <p className="text-[13px] text-stone-400">Último correo usado en este celular</p>}

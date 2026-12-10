@@ -50,7 +50,7 @@ function diaCorto(fecha: string) {
 function textoFalta(f: Falta, anterior: string, hoyCuenta: boolean) {
   if (f.anterior && f.hoy) return `Falta ${diaCorto(anterior)} y hoy`;
   if (f.anterior) return `Falta ${diaCorto(anterior)}`;
-  return hoyCuenta ? "Falta hoy" : "Sin registro aún";
+  return hoyCuenta ? "Sin registro de hoy" : "Sin registro aún";
 }
 
 /** Dirección del registro de producción para una mina, en una fecha, dentro de la cola del aviso. */
@@ -196,7 +196,7 @@ function HojaAvisos({
             falta hoy y ya pasó la hora de cierre. Antes de las {CIERRE_TEXTO}, las de hoy aparecen en la lista en gris, sin sumar en la campana.
           </p>
           <p>
-            Los domingos no se espera registro. Si una mina no trabajó, toque <strong>Sin producción</strong> en su fila y escriba el motivo:
+            Los domingos no se espera registro. Si una mina no trabajó, use <strong>Sin producción</strong> en su fila y elija el motivo (Paro, Falla, Inundación u Otro):
             cuenta como registrada y sale del aviso.
           </p>
           <button
@@ -303,7 +303,7 @@ function FilaMina({
       </div>
       {dosDias && eligiendoDia && (
         <div role="group" aria-label={`${f.mina.nombre}: ¿qué día no hubo producción?`} className="mx-4 mb-3 rounded-lg bg-stone-100 p-2">
-          <p className="px-2 pt-1 pb-2 text-[13px] font-semibold text-tinta-suave">¿Qué día no hubo producción? Después escribe el motivo.</p>
+          <p className="px-2 pt-1 pb-2 text-[13px] font-semibold text-tinta-suave">¿Qué día no hubo producción? Después elija el motivo.</p>
           <div className="grid gap-1">
             <Link href={hrefRegistro(f.mina.id, anterior, cola, true)} onClick={onIr} className={cn("flex min-h-11 items-center rounded-md bg-panel px-3", FOCO)}>
               {fechaCortaLarga(anterior).replace(/^el /, "El ")} (empiece por este)

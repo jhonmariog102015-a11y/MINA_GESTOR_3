@@ -501,7 +501,30 @@ function ConfirmarDeclaracion({
               if (del.length === 0) return null;
               const t = del.reduce((s, p) => s + toneladasDeCoches(p.cochesCarbon, p.capacidadCocheTon), 0);
               const dias = new Set(del.map((p) => p.fecha)).size;
-              return fila("Producción registrada", `${fmtEntero(t)} t`, `${dias} ${dias === 1 ? "día" : "días"} con registro por turno`);
+              const dif = uno.toneladasDeclaradas - t;
+              // Más del 2 % de diferencia se señala: con prisa nadie resta las dos cifras.
+              const notable = t > 0 && Math.abs(dif) / t > 0.02;
+              return (
+                <>
+                  {fila("Producción registrada", `${fmtEntero(t)} t`, `${dias} ${dias === 1 ? "día" : "días"} con registro por turno`)}
+                  {notable && (
+                    <details className="group border-b border-stone-100 py-2.5 text-sm">
+                      <summary className={cn("flex min-h-8 cursor-pointer list-none items-center gap-2 font-semibold text-amber-800", FOCO)}>
+                        <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                        <span className="flex-1">
+                          {fmtEntero(Math.abs(dif))} t {dif < 0 ? "menos" : "más"} que la producción registrada
+                        </span>
+                        <span className="text-marca-fuerte underline">¿Por qué?</span>
+                      </summary>
+                      <p className="mt-1.5 leading-relaxed text-tinta-suave">
+                        Las toneladas a declarar son las del formulario de regalías del mes. La producción registrada es la suma de los coches
+                        contados en cada turno por la capacidad del coche. Pueden diferir por coches mal contados, turnos sin registrar o ajustes
+                        de báscula. Si la diferencia no tiene explicación, revise el registro del mes antes de declarar.
+                      </p>
+                    </details>
+                  )}
+                </>
+              );
             })()}
             {fila(
               "Soporte",

@@ -77,13 +77,17 @@ export function Contador({
   valor,
   onChange,
   minimo = 0,
+  ayuda,
 }: {
   etiqueta: string;
   valor: number;
   onChange: (v: number) => void;
   minimo?: number;
+  /** Línea gris bajo el contador, por ejemplo el último turno para cotejar. */
+  ayuda?: string;
 }) {
   const idEtiqueta = useId();
+  const idAyuda = useId();
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-medium" id={idEtiqueta}>
@@ -104,6 +108,7 @@ export function Contador({
           inputMode="numeric"
           min={minimo}
           aria-label={etiqueta}
+          aria-describedby={ayuda ? idAyuda : undefined}
           value={valor}
           onChange={(e) => onChange(Math.max(minimo, Number(e.target.value) || 0))}
           className="h-14 min-w-0 text-center text-lg font-semibold tabular-nums"
@@ -112,6 +117,11 @@ export function Contador({
           <Plus className="size-5" aria-hidden />
         </Button>
       </div>
+      {ayuda && (
+        <p id={idAyuda} className="text-[13px] text-tinta-suave tabular-nums">
+          {ayuda}
+        </p>
+      )}
     </div>
   );
 }

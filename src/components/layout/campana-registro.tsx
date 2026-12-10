@@ -265,11 +265,11 @@ function HojaAvisos({
               : grupo("Hoy, aún a tiempo", "neutro", soloHoy, true, `No suman en la campana hasta las ${CIERRE_TEXTO}`)}
           </div>
           {debajo > 0 && (
-            <p aria-hidden className="pointer-events-none -mt-8 h-8 bg-gradient-to-t from-panel to-panel/0 pt-2.5 text-center text-[13px] font-semibold text-tinta-suave">
+            <p aria-hidden className="pointer-events-none border-t border-linea bg-stone-50 py-1.5 text-center text-[13px] font-semibold text-tinta-suave shadow-[0_-6px_12px_rgb(0_0_0/0.06)]">
               Desplace para ver {debajo === 1 ? "1 más" : `${debajo} más`}
             </p>
           )}
-          <div className="relative border-t border-linea bg-panel px-4 pt-3 pb-4">
+          <div className="border-t border-linea bg-panel px-4 pt-3 pb-4">
             <Link
               href={hrefRegistro(cola[0].mina.id, fechaDe(cola[0]), colaIds)}
               onClick={onClose}

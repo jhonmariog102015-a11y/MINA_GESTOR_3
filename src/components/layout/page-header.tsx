@@ -25,7 +25,7 @@ export function PageHeader({
   // aquí queda para lectores de pantalla y para pantallas medianas y grandes.
   usePonerBarra(titulo, subtitulo, migas?.at(-1));
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-4 sm:mb-5", acciones && "mb-4 max-sm:has-[.exportar-escritorio]:mb-0")}>
+    <div className={cn("flex flex-wrap items-end justify-between gap-4 sm:mb-5", acciones && "mb-4")}>
       <div className="min-w-0 max-sm:sr-only">
         {migas && (
           <nav aria-label="Ruta" className="mb-1.5 flex flex-wrap items-center gap-1 text-sm text-tinta-suave">
@@ -42,7 +42,7 @@ export function PageHeader({
         <h1 className="font-display text-2xl font-bold tracking-tight">{titulo}</h1>
         {descripcion && <p className="mt-1 text-sm text-tinta-suave">{descripcion}</p>}
       </div>
-      {acciones && <div className="flex flex-wrap gap-2 max-sm:has-[.exportar-escritorio]:hidden">{acciones}</div>}
+      {acciones && <div className="flex flex-wrap gap-2">{acciones}</div>}
     </div>
   );
 }

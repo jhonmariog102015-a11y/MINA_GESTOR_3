@@ -8,7 +8,7 @@ import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { ProduccionDiariaChart, type Unidad } from "@/components/charts";
 import { CorregirDialog } from "@/components/corregir-dialog";
-import { ExportButtons, ExportarCelular } from "@/components/export-buttons";
+import { ExportButtons } from "@/components/export-buttons";
 import { SelectorPeriodo, usePeriodo } from "@/components/filtros";
 import { RevisionBadge } from "@/components/revision";
 import { useDatos } from "@/lib/datos/store";
@@ -144,7 +144,6 @@ export function TabProduccion({ mina }: { mina: Mina }) {
           }}
         />
       )}
-      <ExportarCelular que="la producción" className="mt-0" />
     </div>
   );
 }

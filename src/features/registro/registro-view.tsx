@@ -82,7 +82,6 @@ export function RegistroView() {
         )}
         {!enCola && tipos.length > 1 && (
           <Tabs
-            className="max-sm:-mt-5"
             etiqueta="Tipo de registro"
             activa={tipo}
             onChange={(t) => {

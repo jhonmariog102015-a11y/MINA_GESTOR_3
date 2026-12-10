@@ -86,7 +86,7 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
       </div>
 
       <div className="grid content-start gap-5">
-        <div className="cifras-movil grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <StatCard etiqueta="Carbón, quincena" valor={fmtTon(q.produccion.tonCarbon)} detalle={`${fmtEntero(q.produccion.cochesCarbon)} coches`} acento="carbon" />
           <StatCard etiqueta="Despachado, quincena" valor={fmtTon(q.despacho.toneladas)} detalle={`Cenizas ${fmtPct(q.despacho.cenizasPct)}`} acento="acopio" />
           <StatCard etiqueta="Personal bajo tierra" valor={fmtEntero(q.efectivo)} detalle={`de ${q.nomina} en nómina activa`} />

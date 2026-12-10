@@ -56,7 +56,7 @@ export function TabNominaMargen({ mina }: { mina: Mina }) {
         )}
       </Card>
 
-      <div className="cifras-movil grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           etiqueta="Ingresos"
           valor={fmtMillones(m.ingresos)}

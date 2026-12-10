@@ -388,11 +388,23 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
 /** Qué meses del año faltan por declarar: "Al día" o "oct, nov". */
 function PorDeclarar({ meses, total = false, href }: { meses: number[]; total?: boolean; href?: string }) {
   if (meses.length === 0) return <span className="text-bien">{total ? "Todo declarado" : "Al día"}</span>;
-  const texto = meses.map(mesCorto).join(", ");
-  if (!href) return <span className="font-medium text-aviso">{texto}</span>;
+  const texto = rangosDeMeses(meses);
+  if (!href) return <span className="font-medium whitespace-nowrap text-aviso">{texto}</span>;
   return (
-    <Link href={href} className="font-medium text-aviso underline underline-offset-2 hover:text-tinta">
+    <Link href={href} className="font-medium whitespace-nowrap text-aviso underline underline-offset-2 hover:text-tinta">
       {texto} ›
     </Link>
   );
+}
+
+/** "nov", "sep–nov" o "mar, sep–nov": los meses seguidos se juntan para que quepan en la columna. */
+function rangosDeMeses(meses: number[]): string {
+  const partes: string[] = [];
+  for (let i = 0; i < meses.length; ) {
+    let j = i;
+    while (j + 1 < meses.length && meses[j + 1] === meses[j] + 1) j++;
+    partes.push(j - i >= 2 ? `${mesCorto(meses[i])}–${mesCorto(meses[j])}` : meses.slice(i, j + 1).map(mesCorto).join(", "));
+    i = j + 1;
+  }
+  return partes.join(", ");
 }

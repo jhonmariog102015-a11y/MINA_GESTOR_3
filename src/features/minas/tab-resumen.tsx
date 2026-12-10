@@ -250,11 +250,10 @@ function EstadoDeHoy({ mina }: { mina: Mina }) {
         <span className="text-tinta-suave">Producción: </span>
         <span
           className={cn(
-            "font-semibold",
-            tono === "error" && "text-error",
-            tono === "aviso" && "text-aviso",
-            tono === "bien" && "text-bien",
-            tono === "neutro" && "font-normal text-tinta-suave",
+            tono === "error" && "font-semibold text-error",
+            tono === "aviso" && "font-semibold text-aviso",
+            tono === "bien" && "font-semibold text-bien",
+            tono === "neutro" && "text-tinta-suave",
           )}
         >
           {!activa ? "No lleva registro diario" : falta ? textoFalta(falta, anterior, hoyCuenta) : "Al día"}

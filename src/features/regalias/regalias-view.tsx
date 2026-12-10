@@ -23,6 +23,7 @@ import { fmtEntero, fmtPesos } from "@/lib/formato";
 import { puedeConsultar, puedeEditarPrecioBase } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
 import { useParametro } from "@/lib/use-parametro";
+import { ESTADOS_MINA } from "@/lib/estado-mina";
 import type { TipoCarbon } from "@/lib/types";
 
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -40,8 +41,13 @@ export function RegaliasView() {
   const tituloId = tituloCrudo === "todos" || datos.titulos.some((t) => t.id === tituloCrudo) ? tituloCrudo : "todos";
   const titulos = datos.titulos.filter((t) => tituloId === "todos" || t.id === tituloId);
   const conRegalias = (m: { id: string }) => datos.regalias.some((r) => r.minaId === m.id);
+  // Las minas sin regalías (en mantenimiento, por ejemplo) también se listan, en gris: si no, el título parece tener menos minas.
   const grupos = titulos
-    .map((t) => ({ titulo: t, minas: datos.minas.filter((m) => m.tituloId === t.id && conRegalias(m)) }))
+    .map((t) => ({
+      titulo: t,
+      minas: datos.minas.filter((m) => m.tituloId === t.id && conRegalias(m)),
+      sinRegalias: datos.minas.filter((m) => m.tituloId === t.id && !conRegalias(m)),
+    }))
     .filter((g) => g.minas.length > 0);
   const minas = grupos.flatMap((g) => g.minas);
 
@@ -154,7 +160,7 @@ export function RegaliasView() {
                 <Th>Por declarar</Th>
               </tr>
             </thead>
-            {grupos.map(({ titulo, minas: delTitulo }) => (
+            {grupos.map(({ titulo, minas: delTitulo, sinRegalias }) => (
               <tbody key={titulo.id}>
                 {grupos.length > 1 && (
                   <tr>
@@ -162,7 +168,7 @@ export function RegaliasView() {
                       <Link href={`/titulos/${titulo.id}`} className="hover:underline">
                         <span className="font-mono font-semibold">{titulo.codigo}</span>
                         <span className="ml-2 text-[13px] text-tinta-suave">
-                          {delTitulo.length} {delTitulo.length === 1 ? "mina" : "minas"}
+                          {delTitulo.length + sinRegalias.length} {delTitulo.length + sinRegalias.length === 1 ? "mina" : "minas"}
                         </span>
                       </Link>
                     </th>
@@ -201,6 +207,20 @@ export function RegaliasView() {
                     </tr>
                   );
                 })}
+                {sinRegalias.map((mina) => (
+                  <tr key={mina.id} className="text-tinta-suave">
+                    <th scope="row" className={cn("sticky left-0 border-b border-linea bg-panel py-2.5 pr-3 text-left font-normal whitespace-nowrap", grupos.length > 1 ? "pl-5" : "pl-3")}>
+                      <Link href={`/minas/${mina.id}`} className="hover:underline">
+                        <NombreMina nombre={mina.nombre} />
+                      </Link>
+                    </th>
+                    {tipos.length > 1 && <Td />}
+                    <Td colSpan={MESES.length + 1} className="text-[13px]">
+                      Sin toneladas declaradas en {ANIO} · {ESTADOS_MINA[mina.estado].etiqueta.toLowerCase()}
+                    </Td>
+                    <Td className="text-[13px]">—</Td>
+                  </tr>
+                ))}
                 {grupos.length > 1 && (
                   <tr className="font-semibold">
                     <th scope="row" className="sticky left-0 border-b border-linea bg-panel py-2 pr-3 pl-6 text-left text-[13px] text-tinta-suave">

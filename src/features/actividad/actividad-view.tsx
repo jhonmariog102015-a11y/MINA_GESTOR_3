@@ -8,6 +8,10 @@ import { TableWrap, Td, Th } from "@/components/ui/table";
 import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { encabezadoDia, hoyEnColombia } from "@/lib/fechas";
+import Link from "next/link";
+import { useDatos } from "@/lib/datos/store";
+import { ETIQUETA_ESTADO } from "@/lib/calculos";
+import { ETIQUETA_ROL } from "@/lib/permisos";
 import { puedeVerActividad } from "@/lib/permisos";
 import type { FilaActividad } from "@/server/actividad";
 
@@ -170,7 +174,9 @@ export function ActividadView({ filas }: { filas: FilaActividad[] }) {
                         {f.accion}
                         {veces > 1 && <span className="ml-1.5 font-normal">({veces} veces seguidas)</span>}
                       </Td>
-                      <Td className="min-w-72 whitespace-normal text-tinta-suave">{f.detalle || "—"}</Td>
+                      <Td className="min-w-72 whitespace-normal text-tinta-suave">
+                        <DetalleActividad fila={f} />
+                      </Td>
                     </tr>
                   );
                 })}
@@ -180,5 +186,42 @@ export function ActividadView({ filas }: { filas: FilaActividad[] }) {
         )}
       </Card>
     </Restringido>
+  );
+}
+
+/** Pestaña de la mina donde se ve lo que cambió cada acción. */
+function pestanaDe(accion: string): string | null {
+  if (/regal/i.test(accion)) return "regalias";
+  if (/producción/i.test(accion)) return "produccion";
+  if (/despacho/i.test(accion)) return "despachos";
+  if (/novedad/i.test(accion)) return "novedades";
+  if (/nómina|ajuste|precio por tonelada/i.test(accion)) return "nomina";
+  if (/trabajador/i.test(accion)) return "personal";
+  if (/meta/i.test(accion)) return "resumen";
+  return null;
+}
+
+const CODIGOS: Record<string, string> = { ...ETIQUETA_ESTADO, ...ETIQUETA_ROL };
+
+/**
+ * El detalle con palabras de la página (no los códigos guardados, como BAJO_TIERRA)
+ * y, cuando se sabe de qué mina o trabajador habla, un enlace a la pestaña donde se ve.
+ */
+function DetalleActividad({ fila: f }: { fila: FilaActividad }) {
+  const datos = useDatos();
+  if (!f.detalle) return <>—</>;
+  const texto = f.detalle.replace(/\b[A-Z][A-Z_]{3,}\b/g, (c) => CODIGOS[c as keyof typeof CODIGOS] ?? c);
+  const pestana = pestanaDe(f.accion);
+  if (!pestana) return <>{texto}</>;
+  // Primero un trabajador (sus acciones empiezan por su nombre), luego la mina más larga que encabece el detalle.
+  const trabajador = pestana === "personal" ? datos.trabajadores.find((t) => texto.startsWith(t.nombre)) : undefined;
+  const mina = trabajador
+    ? datos.minas.find((m) => m.id === trabajador.minaId)
+    : [...datos.minas].sort((a, b) => b.nombre.length - a.nombre.length).find((m) => texto.startsWith(m.nombre));
+  if (!mina) return <>{texto}</>;
+  return (
+    <Link href={`/minas/${mina.id}?pestana=${pestana}`} className="hover:text-tinta hover:underline">
+      {texto} <span className="text-marca-fuerte">›</span>
+    </Link>
   );
 }

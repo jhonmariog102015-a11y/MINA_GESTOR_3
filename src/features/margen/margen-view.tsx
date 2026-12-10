@@ -2,7 +2,7 @@
 
 import { BarraFiltros } from "@/components/filtros";
 import Link from "next/link";
-import { Lock } from "lucide-react";
+import { ChevronRight, Lock } from "lucide-react";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
@@ -121,13 +121,16 @@ export function MargenView() {
               </Th>
               <Th num>% margen</Th>
               <Th num>Avance de la meta</Th>
+              <Th>
+                <span className="sr-only">Abrir</span>
+              </Th>
             </tr>
           </thead>
           <tbody>
             {ordenadas.map(({ mina, margen, avance }) => (
-              <tr key={mina.id} className="hover:bg-stone-50">
+              <tr key={mina.id} className="group hover:bg-stone-50">
                 <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
-                  <Link href={`/minas/${mina.id}?pestana=nomina&mes=${mesSel}`} className="hover:underline">
+                  <Link href={`/minas/${mina.id}?pestana=nomina&mes=${mesSel}`} className="text-marca-fuerte hover:underline">
                     <NombreMina nombre={mina.nombre} />
                   </Link>
                 </th>
@@ -153,6 +156,15 @@ export function MargenView() {
                 <Td num className={cn(avance && (avance.atrasada ? "text-aviso" : "text-bien"))}>
                   {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
                 </Td>
+                <Td className="w-8 pr-4 text-right">
+                  <Link
+                    href={`/minas/${mina.id}?pestana=nomina&mes=${mesSel}`}
+                    aria-label={`Abrir la nómina de ${mina.nombre}`}
+                    className="text-tinta-suave group-hover:text-marca-fuerte"
+                  >
+                    <ChevronRight className="ml-auto size-4" aria-hidden />
+                  </Link>
+                </Td>
               </tr>
             ))}
           </tbody>
@@ -168,6 +180,7 @@ export function MargenView() {
               <Td num className="border-0">{fmtMillones(margenTotal)}</Td>
               <Td className="border-0" />
               <Td num className="border-0">{fmtPct(total.margenPct)}</Td>
+              <Td className="border-0" />
               <Td className="border-0" />
             </tr>
           </tfoot>

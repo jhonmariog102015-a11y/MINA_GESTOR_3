@@ -38,7 +38,7 @@ export function TabDespachos({ mina }: { mina: Mina }) {
         <SelectorPeriodo valor={periodo} onChange={setPeriodo} />
       </BarraFiltros>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:hidden">
         <StatCard etiqueta="Viajes" valor={fmtEntero(tot.viajes)} />
         <StatCard etiqueta="Toneladas despachadas" valor={fmtTon(tot.toneladas)} />
         <StatCard

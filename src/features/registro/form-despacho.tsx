@@ -65,11 +65,13 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
         <div className="grid gap-5">
         <SelectMina minas={minas} valor={mina.id} onChange={setMinaId} />
         <CampoFecha valor={fecha} onChange={setFecha} />
-        <Contador etiqueta="Viajes de camión" valor={viajes} onChange={setViajes} minimo={1} />
         <div className="grid gap-5 sm:grid-cols-2">
+          <Contador etiqueta="Viajes de camión" valor={viajes} onChange={setViajes} minimo={1} />
           <div className="grid content-start gap-1.5">
             <Field etiqueta="Toneladas">
-              {(id) => <Input id={id} type="number" inputMode="decimal" step="0.1" min="0" value={ton} onChange={(e) => setTon(e.target.value)} required />}
+              {(id) => (
+                <Input id={id} type="number" inputMode="decimal" step="0.1" min="0" value={ton} onChange={(e) => setTon(e.target.value)} required className="h-14 text-lg font-semibold tabular-nums" />
+              )}
             </Field>
             {porViaje !== null && (
               <p className={raro ? "text-[13px] font-medium text-aviso" : "text-[13px] text-tinta-suave"} aria-live="polite">
@@ -84,8 +86,6 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
               <Input id={id} type="number" inputMode="decimal" step="0.1" min="0" max="100" value={cenizas} onChange={(e) => setCenizas(e.target.value)} required />
             )}
           </Field>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2">
           <Field etiqueta="Placa del carro" ayuda={viajes > 1 ? "Si fueron varios carros, separe las placas con comas." : undefined}>
             {(id) => (
               <Input
@@ -102,7 +102,7 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
               />
             )}
           </Field>
-          <Field etiqueta="Destino">
+          <Field etiqueta="Destino" className="sm:col-span-2">
             {(id) => (
               <Input id={id} placeholder="Ej. Termoeléctrica" list="destinos-usados" value={destino} onChange={(e) => setDestino(e.target.value)} required />
             )}

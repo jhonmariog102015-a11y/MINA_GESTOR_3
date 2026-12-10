@@ -8,10 +8,14 @@ import { Card } from "@/components/ui/card";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { NombreMina } from "@/components/nombre-mina";
 import { PageHeader, Restringido, SoloSi } from "@/components/layout/page-header";
-import { idsDeMinas, metricas } from "@/lib/datos/consultas";
+import { idsDeMinas, metaDelMes, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
-import { fechaConDia, rangoDePeriodo } from "@/lib/fechas";
-import { fmtTon } from "@/lib/formato";
+import { rangoDePeriodo } from "@/lib/fechas";
+import { usePendientesRegistro } from "@/components/layout/campana-registro";
+import { EstadoRegistro } from "@/components/estado-registro";
+import { permite } from "@/lib/estado-mina";
+import { cn } from "@/lib/cn";
+import { fmtDos, fmtEntero, fmtTon } from "@/lib/formato";
 import { puedeConsultar, puedeEditar } from "@/lib/permisos";
 import { EstadoMinaBadge } from "./estado-mina";
 import { TituloDialog } from "./formularios";
@@ -83,59 +87,88 @@ export function TitulosView() {
   );
 }
 
-/** En computador: un solo cuadro, cada título con sus minas debajo, para comparar de un vistazo. */
-function TablaTitulos({ rango }: { rango: ReturnType<typeof rangoDePeriodo> }) {
+/**
+ * En computador: un solo cuadro, cada título con sus minas debajo, para comparar de un vistazo.
+ * Con `tituloId` muestra solo ese título (en su página de detalle), sin la fila del título.
+ */
+export function TablaTitulos({ rango, tituloId }: { rango: ReturnType<typeof rangoDePeriodo>; tituloId?: string }) {
   const datos = useDatos();
-  const ultimo = new Map<string, string>();
-  for (const p of datos.produccion) if ((ultimo.get(p.minaId) ?? "") < p.fecha) ultimo.set(p.minaId, p.fecha);
+  const { faltas, anterior, hoyCuenta } = usePendientesRegistro();
+  const faltaDe = new Map(faltas.map((f) => [f.mina.id, f]));
+  const titulos = datos.titulos.filter((t) => !tituloId || t.id === tituloId);
+  const solo = Boolean(tituloId);
 
   return (
     <Card className="hidden lg:block">
-      <TableWrap titulo="Títulos y sus minas" className="lg:max-h-none">
+      <TableWrap titulo={solo ? "Minas del título" : "Títulos y sus minas"} className="lg:max-h-none">
         <thead>
           <tr>
-            <Th>Título y minas</Th>
+            <Th>{solo ? "Mina" : "Título y minas"}</Th>
             <Th>Estado</Th>
-            <Th num>Carbón, quincena actual</Th>
-            <Th num>Personas bajo tierra</Th>
-            <Th>Último registro</Th>
+            <Th>Registro de hoy</Th>
+            <Th num>Carbón, quincena</Th>
+            <Th num>Bajo tierra</Th>
+            <Th num>Rendimiento por hombre</Th>
+            <Th num>Meta del mes</Th>
+            <Th>
+              <span className="sr-only">Abrir</span>
+            </Th>
           </tr>
         </thead>
-        {datos.titulos.map((t) => {
+        {titulos.map((t) => {
           const minas = datos.minas.filter((m) => m.tituloId === t.id);
           const total = metricas(datos, idsDeMinas(datos.minas, t.id, "todas"), rango);
+          const metaTitulo = metaDelMes(datos, minas.map((m) => m.id));
           return (
             <tbody key={t.id}>
-              <tr className="bg-stone-50/60">
-                <th scope="rowgroup" className="border-b border-linea px-3 py-3 text-left font-normal">
-                  <Link href={`/titulos/${t.id}`} className="group inline-flex items-baseline gap-2 hover:underline">
+              {!solo && (
+                <tr className="bg-stone-50/60">
+                  <th scope="rowgroup" colSpan={3} className="border-b border-linea px-3 py-3 text-left font-normal">
                     <span className="font-mono text-base font-semibold">{t.codigo}</span>
-                    <span className="text-[13px] text-tinta-suave">{t.modalidad ?? "Modalidad por registrar"}</span>
-                  </Link>
-                </th>
-                <Td className="text-[13px] text-tinta-suave">
-                  {minas.length} {minas.length === 1 ? "mina" : "minas"}
-                </Td>
-                <Td num className="font-semibold">{fmtTon(total.produccion.tonCarbon)}</Td>
-                <Td num className="font-semibold">{total.efectivo}</Td>
-                <Td />
-              </tr>
+                    <span className="ml-2 text-[13px] text-tinta-suave">
+                      {minas.length} {minas.length === 1 ? "mina" : "minas"} · {t.modalidad ?? "Modalidad por registrar"}
+                    </span>
+                  </th>
+                  <Td num className="font-semibold">{fmtTon(total.produccion.tonCarbon)}</Td>
+                  <Td num className="font-semibold">
+                    {total.efectivo} / {total.nomina}
+                  </Td>
+                  <Td num className="font-semibold">{total.rendimiento === null ? "—" : `${fmtDos(total.rendimiento)} t`}</Td>
+                  <Td num className="font-semibold">{metaTitulo ? `${fmtEntero(metaTitulo.avance * 100)} %` : "—"}</Td>
+                  <Td className="text-right">
+                    <Link href={`/titulos/${t.id}`} className="text-sm font-medium text-marca-fuerte hover:underline">
+                      Ver título ›
+                    </Link>
+                  </Td>
+                </tr>
+              )}
               {minas.map((mina) => {
                 const m = metricas(datos, [mina.id], rango);
-                const u = ultimo.get(mina.id);
+                const meta = metaDelMes(datos, [mina.id]);
                 return (
-                  <tr key={mina.id} className="hover:bg-stone-50">
-                    <th scope="row" className="border-b border-linea py-2.5 pr-3 pl-8 text-left font-medium">
-                      <Link href={`/minas/${mina.id}`} className="hover:underline">
+                  <tr key={mina.id} className="group hover:bg-stone-50">
+                    <th scope="row" className={cn("border-b border-linea py-2.5 pr-3 text-left font-medium", solo ? "pl-3" : "pl-8")}>
+                      <Link href={`/minas/${mina.id}`} className="text-marca-fuerte hover:underline">
                         <NombreMina nombre={mina.nombre} />
                       </Link>
                     </th>
                     <Td>
                       <EstadoMinaBadge estado={mina.estado} />
                     </Td>
+                    <Td>
+                      <EstadoRegistro falta={faltaDe.get(mina.id)} anterior={anterior} hoyCuenta={hoyCuenta} activa={permite(mina.estado, "produce")} />
+                    </Td>
                     <Td num>{fmtTon(m.produccion.tonCarbon)}</Td>
-                    <Td num>{m.efectivo}</Td>
-                    <Td className="text-tinta-suave">{u ? (u === datos.hoy ? "hoy" : fechaConDia(u)) : "sin registros"}</Td>
+                    <Td num>
+                      {m.efectivo} / {m.nomina}
+                    </Td>
+                    <Td num>{m.rendimiento === null ? "—" : `${fmtDos(m.rendimiento)} t`}</Td>
+                    <Td num>{meta ? `${fmtEntero(meta.avance * 100)} %` : "—"}</Td>
+                    <Td className="text-right">
+                      <Link href={`/minas/${mina.id}`} aria-label={`Abrir ${mina.nombre}`} className="text-tinta-suave group-hover:text-marca-fuerte">
+                        <ChevronRight className="ml-auto size-4" aria-hidden />
+                      </Link>
+                    </Td>
                   </tr>
                 );
               })}

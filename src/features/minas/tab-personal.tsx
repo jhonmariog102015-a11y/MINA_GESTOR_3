@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Pencil, Plus, Search } from "lucide-react";
+import { useRef, useState } from "react";
+import { useCerrarDetalles } from "@/lib/use-cerrar-detalles";
+import { Check, ChevronDown, Pencil, Plus, Search, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -116,7 +117,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
             />
           </div>
         </div>
-        <TableWrap titulo="Trabajadores de la mina">
+        <TableWrap titulo="Trabajadores de la mina" className="lg:max-h-none lg:overflow-visible">
           <thead>
             <tr>
               <Th>Nombre</Th>
@@ -141,12 +142,13 @@ export function TabPersonal({ mina }: { mina: Mina }) {
                 </th>
                 <Td className="hidden font-mono text-xs sm:table-cell">{t.cedula}</Td>
                 <Td className="w-0">
+                  {editor && <MenuEstado trabajador={t} onCambiar={(e) => void cambiarEstado(t, e)} />}
                   {editor ? (
                     <Select
                       aria-label={`Estado de ${t.nombre}`}
                       value={t.estado}
                       onChange={(e) => void cambiarEstado(t, e.target.value as EstadoTrabajador)}
-                      className="h-9 w-40 min-w-40 pl-2.5"
+                      className="h-9 w-40 min-w-40 pl-2.5 lg:hidden"
                     >
                       {ORDEN_ESTADOS.map((e) => (
                         <option key={e} value={e}>
@@ -195,18 +197,63 @@ export function TabPersonal({ mina }: { mina: Mina }) {
 }
 
 function BotonObservaciones({ trabajador, onClick }: { trabajador: Trabajador; onClick: () => void }) {
+  const tiene = Boolean(trabajador.observaciones);
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Observaciones de ${trabajador.nombre}`}
-      className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-lg text-sm text-marca-fuerte hover:bg-stone-100 lg:px-2 lg:underline print:hidden"
+      aria-label={tiene ? `Ver o cambiar la nota de ${trabajador.nombre}` : `Agregar una nota a ${trabajador.nombre}`}
+      className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-lg text-sm whitespace-nowrap text-marca-fuerte hover:bg-stone-100 lg:px-2 lg:underline print:hidden"
     >
-      <Pencil className="size-3.5" aria-hidden />
+      {tiene ? <StickyNote className="size-3.5 fill-marca-suave" aria-hidden /> : <Pencil className="size-3.5" aria-hidden />}
       <span className="hidden lg:inline" aria-hidden>
-        Nota
+        {tiene ? "Ver nota" : "Agregar nota"}
       </span>
     </button>
+  );
+}
+
+/**
+ * En computador el estado se ve como ficha y se cambia desde un menú: una lista desplegable en cada fila
+ * pesa más que los nombres, y la rueda del ratón podía cambiarla sin querer.
+ */
+function MenuEstado({ trabajador: t, onCambiar }: { trabajador: Trabajador; onCambiar: (e: EstadoTrabajador) => void }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const [abierto, setAbierto] = useState(false);
+  useCerrarDetalles(ref);
+  return (
+    <details ref={ref} className="relative hidden lg:block" onToggle={(e) => setAbierto(e.currentTarget.open)}>
+      <summary
+        aria-label={`Estado de ${t.nombre}: ${ETIQUETA_ESTADO[t.estado]}. Cambiar`}
+        className="inline-flex h-8 cursor-pointer list-none items-center gap-2 rounded-full border border-linea bg-panel px-3 text-sm hover:border-borde-campo [&::-webkit-details-marker]:hidden"
+      >
+        <span className={cn("size-2 rounded-full", COLOR_ESTADO[t.estado])} aria-hidden />
+        {ETIQUETA_ESTADO[t.estado]}
+        <ChevronDown className="size-3.5 text-tinta-suave" aria-hidden />
+      </summary>
+      {abierto && (
+        <ul className="absolute left-0 z-30 mt-1 w-48 rounded-xl border border-linea bg-panel p-1 shadow-lg" role="menu">
+          {ORDEN_ESTADOS.map((e) => (
+            <li key={e} role="none">
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={e === t.estado}
+                onClick={() => {
+                  if (ref.current) ref.current.open = false;
+                  if (e !== t.estado) onCambiar(e);
+                }}
+                className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-stone-50", e === t.estado && "font-semibold")}
+              >
+                <span className={cn("size-2 rounded-full", COLOR_ESTADO[e])} aria-hidden />
+                {ETIQUETA_ESTADO[e]}
+                {e === t.estado && <Check className="ml-auto size-4 text-marca-fuerte" aria-hidden />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   );
 }
 

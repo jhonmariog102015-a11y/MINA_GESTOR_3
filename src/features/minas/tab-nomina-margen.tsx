@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FileSpreadsheet, Lock, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Field, Input, Segmented, Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
@@ -134,6 +135,10 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
   const avisar = useAviso();
   const precioActual = datos.minas.find((x) => x.id === mina.id)!.precioTonelada;
   const [precio, setPrecio] = useState(precioActual);
+  const [confirmando, setConfirmando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  // El margen del mes con el precio nuevo, para mostrar el efecto antes de guardar.
+  const margenNuevo = margen.margen === null ? null : margen.margen + margen.toneladasDespachadas * (precio - precioActual);
   const [concepto, setConcepto] = useState("");
   const [valor, setValor] = useState(0);
   const [tipo, setTipo] = useState<"costo" | "ingreso">("costo");
@@ -173,31 +178,76 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
               {(id) => (
                 <Input
                   id={id}
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  step={1000}
-                  min={0}
-                  value={precio}
+                  value={precio ? `$ ${precio.toLocaleString("es-CO")}` : ""}
+                  placeholder="$ 0"
                   disabled={!editable}
-                  onChange={(e) => setPrecio(Number(e.target.value))}
+                  onChange={(e) => setPrecio(Number(e.target.value.replace(/\D/g, "")) || 0)}
+                  className="tabular-nums"
                 />
               )}
             </Field>
             <p className="mt-1 text-xs text-tinta-suave tabular-nums">
-              {fmtPesos(precio)} por tonelada. Es un solo precio para la mina: si lo cambia, se recalculan también los márgenes de los meses anteriores.
+              Es un solo precio para la mina: si lo cambia, se recalculan también los márgenes de los meses anteriores.
             </p>
           </div>
           <SoloSi permitido={puedeGestionarNomina}>
             <Button
               variante="secundario"
               disabled={precio === precioActual || precio <= 0}
-              onClick={async () => {
-                if (await datos.cambiarPrecio(mina.id, precio)) avisar("Precio actualizado: el margen ya se recalculó.");
-              }}
+              onClick={() => setConfirmando(true)}
             >
               Guardar precio
             </Button>
           </SoloSi>
+          {confirmando && (
+            <Dialog
+              abierto
+              onClose={() => setConfirmando(false)}
+              titulo="Cambiar el precio por tonelada"
+              descripcion={mina.nombre}
+              pie={
+                <>
+                  <Button variante="secundario" onClick={() => setConfirmando(false)}>
+                    Cancelar
+                  </Button>
+                  <Button
+                    disabled={guardando}
+                    onClick={async () => {
+                      const antes = precioActual;
+                      setGuardando(true);
+                      const ok = await datos.cambiarPrecio(mina.id, precio);
+                      setGuardando(false);
+                      if (!ok) return;
+                      setConfirmando(false);
+                      avisar(`Precio cambiado a ${fmtPesos(precio)}/t: los márgenes ya se recalcularon.`, "info", {
+                        etiqueta: "Deshacer",
+                        alHacer: () => {
+                          setPrecio(antes);
+                          void datos.cambiarPrecio(mina.id, antes);
+                        },
+                      });
+                    }}
+                  >
+                    {guardando ? "Guardando…" : "Cambiar precio"}
+                  </Button>
+                </>
+              }
+            >
+              <p className="text-sm tabular-nums">
+                {fmtPesos(precioActual)}/t → <strong>{fmtPesos(precio)}/t</strong>
+              </p>
+              <p className="mt-2 text-sm text-tinta-suave">
+                Se recalculan los márgenes de todos los meses de la mina, también los anteriores: el precio no se guarda por mes.
+              </p>
+              {margenNuevo !== null && (
+                <p className="mt-2 text-sm tabular-nums">
+                  Margen de {nombreMes(mes)}: {fmtPesos(margen.margen!)} → <strong>{fmtPesos(margenNuevo)}</strong>
+                </p>
+              )}
+            </Dialog>
+          )}
         </div>
 
         <div>

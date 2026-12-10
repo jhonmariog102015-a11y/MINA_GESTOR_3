@@ -6,6 +6,7 @@ import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/fields";
 import { TableWrap, Td, Th, ThOrden, type Orden } from "@/components/ui/table";
 import { NombreMina } from "@/components/nombre-mina";
+import { EstadoRegistro } from "@/components/estado-registro";
 import { PorTituloChart, ProduccionDiariaChart, type Unidad } from "@/components/charts";
 import { ExportButtons } from "@/components/export-buttons";
 import { BarraFiltros, FiltrosTablero, useFiltroTituloMina, usePeriodo } from "@/components/filtros";
@@ -21,7 +22,7 @@ import { puedeConsultar, puedeVerFinanzas } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
 import { situacionPlazo } from "@/lib/calculos";
 import { PlazoBadge } from "@/features/requerimientos/requerimientos-card";
-import { textoFalta, usePendientesRegistro, type Falta } from "@/components/layout/campana-registro";
+import { usePendientesRegistro } from "@/components/layout/campana-registro";
 import { permite } from "@/lib/estado-mina";
 import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
 
@@ -277,27 +278,6 @@ export function TableroView() {
 }
 
 type ClaveOrden = "titulo" | "carbon" | "despachado" | "rendimiento" | "avance";
-
-/**
- * Estado del registro de la mina, con texto y color: "Falta lun 7" (rojo), "Sin registro de hoy" (ámbar, desde la hora de cierre),
- * "Sin registro aún" (gris, antes del cierre: los turnos siguen abiertos) o "Al día" (verde).
- */
-function EstadoRegistro({ falta, anterior, hoyCuenta, activa }: { falta?: Falta; anterior: string; hoyCuenta: boolean; activa: boolean }) {
-  // Mantenimiento, cierre o abandono: no se espera registro, y se dice (una línea vacía no deja saber si está al día).
-  if (!activa) return <span className="mt-0.5 block text-[13px] text-tinta-suave">No lleva registro diario</span>;
-  const tono = falta ? (falta.anterior ? "rojo" : hoyCuenta ? "ambar" : "neutro") : "ok";
-  return (
-    <span
-      className={cn(
-        "mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold",
-        tono === "rojo" ? "text-error" : tono === "ambar" ? "text-aviso" : tono === "neutro" ? "font-normal text-tinta-suave" : "text-bien",
-      )}
-    >
-      <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-error" : tono === "ambar" ? "bg-aviso-punto" : tono === "neutro" ? "bg-stone-400" : "bg-bien")} />
-      {falta ? textoFalta(falta, anterior, hoyCuenta) : "Al día"}
-    </span>
-  );
-}
 
 /** Período anterior al elegido, para ofrecerlo cuando el actual aún no tiene registros (comienzo de quincena o de mes). */
 const ANTERIOR: Partial<Record<Periodo, { valor: Periodo; texto: string }>> = {

@@ -62,6 +62,13 @@ function agrupar(filas: FilaActividad[]): Map<string, Grupo[]> {
   return dias;
 }
 
+/** "7:52 a. m." o "7:40 a. m. a 7:47 a. m.": la hora de una fila, sin repetirla si es la misma. */
+function rangoHoras(desde: string, hasta: string): string {
+  const a = hora.format(new Date(desde));
+  const b = hora.format(new Date(hasta));
+  return a === b ? b : `${a} a ${b}`;
+}
+
 export function ActividadView({ filas }: { filas: FilaActividad[] }) {
   const [usuario, setUsuario] = useState("todos");
   const [clase, setClase] = useState<Clase>("todas");
@@ -156,7 +163,7 @@ export function ActividadView({ filas }: { filas: FilaActividad[] }) {
                   return (
                     <tr key={f.id} className="align-top hover:bg-stone-50">
                       <Td className="text-tinta-suave">
-                        {veces > 1 ? `${hora.format(new Date(primera))} a ${hora.format(new Date(f.fecha))}` : hora.format(new Date(f.fecha))}
+                        {rangoHoras(primera, f.fecha)}
                       </Td>
                       <Td>{f.usuario === "—" ? <span className="text-tinta-suave">Sin usuario</span> : f.usuario}</Td>
                       <Td className={fallido ? "font-medium text-error" : "font-medium"}>

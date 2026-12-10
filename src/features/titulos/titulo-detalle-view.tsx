@@ -11,7 +11,8 @@ import { NoEncontrado } from "@/components/layout/no-encontrado";
 import { avanceDeMina, idsDeMinas, metricas } from "@/lib/datos/consultas";
 import { ETIQUETA_PERIODO_META } from "@/lib/calculos";
 import { useDatos } from "@/lib/datos/store";
-import { mesCorto, rangoDePeriodo } from "@/lib/fechas";
+import { mesCorto, nombreMes, rangoDePeriodo } from "@/lib/fechas";
+import { TablaTitulos } from "./titulos-view";
 import { fmtDos, fmtEntero, fmtPct, fmtTon, fmtUno } from "@/lib/formato";
 import { puedeConsultar, puedeEditar } from "@/lib/permisos";
 import { EstadoMinaBadge } from "./estado-mina";
@@ -46,9 +47,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
             <span aria-hidden className="hidden lg:inline">·</span>
             <span className="inline-flex flex-wrap items-center gap-2">
               Titular: {titulo.titular}
-              <Badge tono="neutro">
-                {titulo.relacion === "OPERADOR" ? "Carbotrans opera minas del título" : "Carbotrans es titular"}
-              </Badge>
+              {titulo.relacion === "OPERADOR" && <Badge tono="neutro">Carbotrans opera minas del título</Badge>}
             </span>
           </span>
         }
@@ -67,7 +66,8 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
       <ResumenTitulo tituloId={titulo.id} />
 
       <h2 className="mt-6 mb-3 hidden text-base font-semibold lg:block">Minas del título</h2>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <TablaTitulos rango={rango} tituloId={titulo.id} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:hidden xl:grid-cols-3">
         {minas.map((mina) => {
           const m = metricas(datos, [mina.id], rango);
           return (
@@ -133,22 +133,33 @@ function ResumenTitulo({ tituloId }: { tituloId: string }) {
   const m = metricas(datos, idsDeMinas(datos.minas, tituloId, "todas"), rangoDePeriodo("quincena", datos.hoy));
   const anio = Number(datos.hoy.slice(0, 4));
   const minas = new Set(datos.minas.filter((x) => x.tituloId === tituloId).map((x) => x.id));
+  // Solo los meses cerrados: el mes en curso todavía no se puede declarar.
+  const mesHoy = Number(datos.hoy.slice(5, 7));
   const pendientes = [
-    ...new Set(datos.regalias.filter((r) => minas.has(r.minaId) && r.anio === anio && r.estado === "PENDIENTE").map((r) => r.mes)),
+    ...new Set(
+      datos.regalias.filter((r) => minas.has(r.minaId) && r.anio === anio && r.mes < mesHoy && r.estado === "PENDIENTE").map((r) => r.mes),
+    ),
   ].sort((a, b) => a - b);
+  const anteriorMes = mesHoy === 1 ? null : mesHoy - 1;
   return (
     <div className="hidden gap-3 lg:grid lg:grid-cols-4">
       <StatCard etiqueta="Carbón, quincena" valor={fmtTon(m.produccion.tonCarbon)} detalle={`${fmtEntero(m.produccion.cochesCarbon)} coches`} />
       <StatCard etiqueta="Despachado, quincena" valor={fmtTon(m.despacho.toneladas)} detalle={`Cenizas ${fmtPct(m.despacho.cenizasPct)}`} />
       <StatCard etiqueta="Personal bajo tierra" valor={fmtEntero(m.efectivo)} detalle={`de ${m.nomina} en nómina activa`} />
-      <Link href={`/regalias?titulo=${tituloId}&anio=${anio}`} className="group">
-        <StatCard
-          etiqueta={`Regalías ${anio} por declarar`}
-          valor={pendientes.length === 0 ? "Ninguna" : `${pendientes.length} ${pendientes.length === 1 ? "mes" : "meses"}`}
-          detalle={pendientes.length === 0 ? "Ver el consolidado del título" : `${pendientes.map(mesCorto).join(", ")} · ver el consolidado`}
-          className="h-full group-hover:border-marca"
-        />
-      </Link>
+      <StatCard
+        etiqueta={`Regalías ${anio}`}
+        valor={pendientes.length === 0 ? "Al día" : `${pendientes.length} ${pendientes.length === 1 ? "mes" : "meses"} sin declarar`}
+        detalle={
+          <>
+            {pendientes.length === 0
+              ? anteriorMes && `${nombreMes(anteriorMes).replace(/^./, (c) => c.toUpperCase())} declarado · `
+              : `${pendientes.map(mesCorto).join(", ")} · `}
+            <Link href={`/regalias?titulo=${tituloId}&anio=${anio}`} className="font-medium text-marca-fuerte underline underline-offset-2">
+              ver el consolidado
+            </Link>
+          </>
+        }
+      />
     </div>
   );
 }

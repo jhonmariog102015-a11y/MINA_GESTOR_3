@@ -34,14 +34,24 @@ const CAMPOS: { clave: keyof Omit<Empresa, "logoUrl" | "portadaUrl">; etiqueta: 
 export function EmpresaView() {
   const datos = useDatos();
   const avisar = useAviso();
-  const [form, setForm] = useState(datos.empresa);
-  const cambio = CAMPOS.some((c) => form[c.clave] !== datos.empresa[c.clave]);
+  // "Por confirmar" es un dato faltante, no un valor: el campo se ve vacío, con el aviso debajo.
+  const faltante = (v: string) => /^\s*\(?por confirmar\)?\s*$/i.test(v);
+  const [form, setForm] = useState(() =>
+    Object.fromEntries(CAMPOS.map((c) => [c.clave, faltante(datos.empresa[c.clave]) ? "" : datos.empresa[c.clave]])) as Record<(typeof CAMPOS)[number]["clave"], string>,
+  );
+  const guardado = (clave: (typeof CAMPOS)[number]["clave"]) => (form[clave] === "" && faltante(datos.empresa[clave]) ? datos.empresa[clave] : form[clave]);
+  const cambio = CAMPOS.some((c) => guardado(c.clave) !== datos.empresa[c.clave]);
+  const porConfirmar = CAMPOS.filter((c) => faltante(datos.empresa[c.clave])).length;
 
   return (
     <Restringido permitido={puedeEditarEmpresa}>
       <PageHeader
         titulo="Empresa"
-        descripcion="Datos de la empresa, logo y títulos mineros. Lo marcado «por confirmar» debe completarlo el cliente."
+        descripcion={
+          porConfirmar > 0
+            ? `Datos de la empresa, logo y títulos mineros. Faltan ${porConfirmar} ${porConfirmar === 1 ? "dato" : "datos"} por confirmar con el cliente.`
+            : "Datos de la empresa, logo y títulos mineros."
+        }
       />
 
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
@@ -51,14 +61,24 @@ export function EmpresaView() {
             className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5"
             onSubmit={async (e) => {
               e.preventDefault();
-              const cambios = Object.fromEntries(CAMPOS.map((c) => [c.clave, form[c.clave]]));
+              const cambios = Object.fromEntries(CAMPOS.map((c) => [c.clave, guardado(c.clave)]));
               if (await datos.actualizarEmpresa(cambios)) avisar("Datos de la empresa actualizados.");
             }}
           >
             {CAMPOS.map((c) => (
-              <Field key={c.clave} etiqueta={c.etiqueta} className={c.clave === "domicilio" || c.clave === "actividad" ? "sm:col-span-2" : undefined}>
+              <Field
+                key={c.clave}
+                etiqueta={c.etiqueta}
+                ayuda={form[c.clave] === "" && faltante(datos.empresa[c.clave]) ? "Por confirmar con el cliente" : undefined}
+                className={c.clave === "domicilio" || c.clave === "actividad" ? "sm:col-span-2" : undefined}
+              >
                 {(id) => (
-                  <Input id={id} value={form[c.clave]} onChange={(e) => setForm((f) => ({ ...f, [c.clave]: e.target.value }))} />
+                  <Input
+                    id={id}
+                    value={form[c.clave]}
+                    placeholder="Sin dato todavía"
+                    onChange={(e) => setForm((f) => ({ ...f, [c.clave]: e.target.value }))}
+                  />
                 )}
               </Field>
             ))}

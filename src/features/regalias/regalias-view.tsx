@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
+
 import { BarraFiltros } from "@/components/filtros";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input, Segmented, Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { NombreMina } from "@/components/nombre-mina";
@@ -33,16 +36,24 @@ export function RegaliasView() {
   const anios = [...new Set([actual, ...datos.regalias.map((r) => String(r.anio))])].sort().reverse();
   const [anioSel, setAnio] = useParametro<string>("anio", actual, anios);
   const ANIO = Number(anioSel);
-  const conRegalias = (tid: string) => datos.minas.some((m) => m.tituloId === tid && datos.regalias.some((r) => r.minaId === m.id));
-  const porDefecto = datos.titulos.find((t) => conRegalias(t.id))?.id ?? datos.titulos[0]?.id ?? "";
-  const [tituloCrudo, setTituloId] = useParametro<string>("titulo", porDefecto);
-  const tituloId = datos.titulos.some((t) => t.id === tituloCrudo) ? tituloCrudo : porDefecto;
-  const titulo = datos.titulos.find((t) => t.id === tituloId);
-  const minas = datos.minas.filter((m) => m.tituloId === tituloId && datos.regalias.some((r) => r.minaId === m.id));
+  const [tituloCrudo, setTituloId] = useParametro<string>("titulo", "todos");
+  const tituloId = tituloCrudo === "todos" || datos.titulos.some((t) => t.id === tituloCrudo) ? tituloCrudo : "todos";
+  const titulos = datos.titulos.filter((t) => tituloId === "todos" || t.id === tituloId);
+  const conRegalias = (m: { id: string }) => datos.regalias.some((r) => r.minaId === m.id);
+  const grupos = titulos
+    .map((t) => ({ titulo: t, minas: datos.minas.filter((m) => m.tituloId === t.id && conRegalias(m)) }))
+    .filter((g) => g.minas.length > 0);
+  const minas = grupos.flatMap((g) => g.minas);
+
+  // El mes en curso todavía no se declara: se muestra en gris y no cuenta como pendiente.
+  const hoyAnio = Number(datos.hoy.slice(0, 4));
+  const hoyMes = Number(datos.hoy.slice(5, 7));
+  const enCurso = (mes: number) => ANIO === hoyAnio && mes === hoyMes;
+  const futuro = (mes: number) => ANIO > hoyAnio || (ANIO === hoyAnio && mes > hoyMes);
 
   const toneladas = (minaId: string, mes: number) =>
     datos.regalias.find((r) => r.minaId === minaId && r.anio === ANIO && r.mes === mes)?.toneladasDeclaradas ?? 0;
-  // Tipos de carbón de las minas del título, en el orden de la UPME.
+  // Tipos de carbón de las minas mostradas, en el orden de la UPME.
   const tipos = ORDEN_TIPOS_CARBON.filter((tipo) => minas.some((m) => m.tipoCarbon === tipo));
 
   const trimestres = ([1, 2, 3, 4] as const).map((t) => {
@@ -51,14 +62,22 @@ export function RegaliasView() {
     return {
       t,
       ton: tonDe(minas),
+      curso: meses.find(enCurso),
       porTipo: tipos.map((tipo) => ({ tipo, ton: tonDe(minas.filter((m) => m.tipoCarbon === tipo)), precio: precioBaseDe(datos.preciosBase, ANIO, t, tipo) })),
     };
   });
 
   const pendientes = (minaId: string) =>
-    datos.regalias.filter((r) => r.minaId === minaId && r.anio === ANIO && r.estado === "PENDIENTE").map((r) => r.mes).sort((a, b) => a - b);
+    datos.regalias
+      .filter((r) => r.minaId === minaId && r.anio === ANIO && r.estado === "PENDIENTE" && !enCurso(r.mes) && !futuro(r.mes))
+      .map((r) => r.mes)
+      .sort((a, b) => a - b);
+  const unicos = (lista: number[]) => [...new Set(lista)].sort((a, b) => a - b);
+  const sumaMes = (ms: typeof minas, mes: number) => ms.reduce((s, mi) => s + toneladas(mi.id, mes), 0);
+  const columnas = 3 + MESES.length + (tipos.length > 1 ? 1 : 0);
+  const que = tituloId === "todos" ? "todos los títulos" : `el título ${titulos[0]?.codigo}`;
 
-  if (!titulo) {
+  if (datos.titulos.length === 0) {
     return (
       <Restringido permitido={puedeConsultar}>
         <PageHeader titulo="Regalías" descripcion="Todavía no hay títulos mineros registrados." />
@@ -73,8 +92,9 @@ export function RegaliasView() {
         descripcion="Toneladas declaradas por mina y por mes, con su tipo de carbón y el precio base de liquidación de la UPME, consolidadas por título y por trimestre."
       />
 
-      <BarraFiltros className="mb-5" descargas={<ExportButtons que={`las regalías del título ${titulo.codigo}`} />}>
+      <BarraFiltros className="mb-5" descargas={<ExportButtons que={`las regalías de ${que}`} />}>
         <Select aria-label="Título minero" value={tituloId} onChange={(e) => setTituloId(e.target.value)} className="sm:w-56">
+          <option value="todos">Todos los títulos</option>
           {datos.titulos.map((t) => (
             <option key={t.id} value={t.id}>
               Título {t.codigo}
@@ -91,10 +111,13 @@ export function RegaliasView() {
       </BarraFiltros>
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {trimestres.map(({ t, ton, porTipo }) => (
+        {trimestres.map(({ t, ton, porTipo, curso }) => (
           <Card key={t} className="p-4">
             <p className="text-sm text-tinta-suave">{nombreTrimestre(t)}</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums">{fmtEntero(ton)} t</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums">
+              {fmtEntero(ton)} t
+              {curso && <span className="ml-1.5 text-[13px] font-normal text-tinta-suave">· incluye {mesCorto(curso)} en curso</span>}
+            </p>
             <ul className="mt-1 grid gap-0.5 text-xs text-tinta-suave tabular-nums">
               {porTipo.map((x) => (
                 <li key={x.tipo}>
@@ -110,10 +133,13 @@ export function RegaliasView() {
       <div className="grid gap-5">
         <Card>
           <CardHeader
-            titulo={`Título ${titulo.codigo} · ${ANIO}`}
-            descripcion={`Toneladas declaradas${tipos.length === 1 ? `, carbón ${TIPO_CARBON_EN_FRASE[tipos[0]]}` : ""}. En ocre: mes pendiente por declarar`}
+            titulo={`${tituloId === "todos" ? "Todos los títulos" : `Título ${titulos[0]?.codigo}`} · ${ANIO}`}
+            descripcion={`Toneladas declaradas${tipos.length === 1 ? `, carbón ${TIPO_CARBON_EN_FRASE[tipos[0]]}` : ""}. En ocre: mes cerrado sin declarar. Elija una mina para declarar en su pestaña de regalías.`}
           />
-          <TableWrap titulo={`Regalías del título ${titulo.codigo} en ${ANIO}`}>
+          {minas.length === 0 ? (
+            <p className="py-16 text-center text-sm text-tinta-suave">Este título todavía no tiene regalías registradas.</p>
+          ) : (
+          <TableWrap titulo={`Regalías de ${que} en ${ANIO}`} className="lg:max-h-none">
             <thead>
               <tr>
                 <Th className="sticky left-0 z-20">Mina</Th>
@@ -127,40 +153,77 @@ export function RegaliasView() {
                 <Th>Por declarar</Th>
               </tr>
             </thead>
-            <tbody>
-              {minas.map((mina) => {
-                const fila = MESES.map((m) => toneladas(mina.id, m));
-                return (
-                  <tr key={mina.id}>
-                    <th scope="row" className="sticky left-0 border-b border-linea bg-panel px-3 py-2.5 text-left font-medium whitespace-nowrap">
-                      <NombreMina nombre={mina.nombre} />
+            {grupos.map(({ titulo, minas: delTitulo }) => (
+              <tbody key={titulo.id}>
+                {grupos.length > 1 && (
+                  <tr>
+                    <th scope="rowgroup" colSpan={columnas} className="border-b border-linea bg-stone-50/60 px-3 pt-3 pb-2 text-left font-normal">
+                      <Link href={`/titulos/${titulo.id}`} className="hover:underline">
+                        <span className="font-mono font-semibold">{titulo.codigo}</span>
+                        <span className="ml-2 text-[13px] text-tinta-suave">
+                          {delTitulo.length} {delTitulo.length === 1 ? "mina" : "minas"}
+                        </span>
+                      </Link>
                     </th>
-                    {tipos.length > 1 && <Td className="whitespace-nowrap text-tinta-suave">{ETIQUETA_TIPO_CARBON[mina.tipoCarbon]}</Td>}
-                    {MESES.map((m, i) => {
-                      const r = datos.regalias.find((x) => x.minaId === mina.id && x.anio === ANIO && x.mes === m);
+                  </tr>
+                )}
+                {delTitulo.map((mina) => {
+                  const fila = MESES.map((m) => toneladas(mina.id, m));
+                  const href = `/minas/${mina.id}?pestana=regalias`;
+                  return (
+                    <tr key={mina.id} className="group hover:bg-stone-50">
+                      <th scope="row" className={cn("sticky left-0 border-b border-linea bg-panel py-2.5 pr-3 text-left font-medium whitespace-nowrap group-hover:bg-stone-50", grupos.length > 1 ? "pl-6" : "pl-3")}>
+                        <Link href={href} className="text-marca-fuerte hover:underline">
+                          <NombreMina nombre={mina.nombre} />
+                        </Link>
+                      </th>
+                      {tipos.length > 1 && <Td className="whitespace-nowrap text-tinta-suave">{ETIQUETA_TIPO_CARBON[mina.tipoCarbon]}</Td>}
+                      {MESES.map((m, i) => {
+                        const r = datos.regalias.find((x) => x.minaId === mina.id && x.anio === ANIO && x.mes === m);
+                        const pendiente = r?.estado === "PENDIENTE" && !enCurso(m) && !futuro(m);
+                        return (
+                          <Td key={m} num className={cn("px-2", pendiente && "bg-aviso-suave text-aviso", r && enCurso(m) && "text-tinta-suave")}>
+                            {r ? fmtEntero(fila[i]) : <span className="text-tinta-suave">—</span>}
+                            {pendiente && <span className="block text-xs font-medium">pendiente</span>}
+                            {r && enCurso(m) && <span className="block text-xs">en curso</span>}
+                          </Td>
+                        );
+                      })}
+                      <Td num className="font-semibold">{fmtEntero(fila.reduce((s, v) => s + v, 0))}</Td>
+                      <Td>
+                        <PorDeclarar meses={pendientes(mina.id)} href={href} />
+                      </Td>
+                    </tr>
+                  );
+                })}
+                {grupos.length > 1 && (
+                  <tr className="font-semibold">
+                    <th scope="row" className="sticky left-0 border-b border-linea bg-panel py-2 pr-3 pl-6 text-left text-[13px] text-tinta-suave">
+                      Total {titulo.codigo}
+                    </th>
+                    {tipos.length > 1 && <Td />}
+                    {MESES.map((m) => {
+                      const ton = sumaMes(delTitulo, m);
                       return (
-                        <Td key={m} num className={cn("px-2", r?.estado === "PENDIENTE" && "bg-aviso-suave text-aviso")}>
-                          {r ? fmtEntero(fila[i]) : <span className="text-tinta-suave">—</span>}
-                          {r?.estado === "PENDIENTE" && <span className="block text-xs font-medium">pendiente</span>}
+                        <Td key={m} num className="px-2 text-[13px]">
+                          {ton ? fmtEntero(ton) : "—"}
                         </Td>
                       );
                     })}
-                    <Td num className="font-semibold">{fmtEntero(fila.reduce((s, v) => s + v, 0))}</Td>
-                    <Td>
-                      <PorDeclarar meses={pendientes(mina.id)} />
-                    </Td>
+                    <Td num className="text-[13px]">{fmtEntero(MESES.reduce((s, m) => s + sumaMes(delTitulo, m), 0))}</Td>
+                    <Td />
                   </tr>
-                );
-              })}
-            </tbody>
+                )}
+              </tbody>
+            ))}
             <tfoot>
               <tr className="bg-stone-50 font-semibold">
                 <th scope="row" className="sticky left-0 bg-stone-50 px-3 py-2.5 text-left">
-                  Total título
+                  {grupos.length > 1 ? "Total de los títulos" : "Total título"}
                 </th>
                 {tipos.length > 1 && <Td />}
                 {MESES.map((m) => {
-                  const ton = minas.reduce((s, mi) => s + toneladas(mi.id, m), 0);
+                  const ton = sumaMes(minas, m);
                   return (
                     <Td key={m} num className="px-2">
                       {ton ? fmtEntero(ton) : "—"}
@@ -169,11 +232,12 @@ export function RegaliasView() {
                 })}
                 <Td num>{fmtEntero(trimestres.reduce((s, t) => s + t.ton, 0))}</Td>
                 <Td>
-                  <PorDeclarar meses={[...new Set(minas.flatMap((m) => pendientes(m.id)))].sort((a, b) => a - b)} total />
+                  <PorDeclarar meses={unicos(minas.flatMap((m) => pendientes(m.id)))} total />
                 </Td>
               </tr>
             </tfoot>
           </TableWrap>
+          )}
         </Card>
 
         {/* key: al cambiar de título (o de año) el panel vuelve a empezar en el tipo de carbón de ese título. */}
@@ -191,6 +255,24 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
   const editor = puedeEditarPrecioBase(rol);
   const [tipo, setTipo] = useState<TipoCarbon>(tipoInicial);
   const [editando, setEditando] = useState<{ t: 1 | 2 | 3 | 4; valor: number } | null>(null);
+  const [confirmando, setConfirmando] = useState<{ t: 1 | 2 | 3 | 4; antes: number | null; valor: number } | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const afectadas = datos.minas.filter((m) => m.tipoCarbon === tipo && datos.regalias.some((r) => r.minaId === m.id)).length;
+  const guardar = async () => {
+    if (!confirmando) return;
+    const { t, antes, valor } = confirmando;
+    setGuardando(true);
+    const ok = await datos.cambiarPrecioBase(ANIO, t, tipo, valor);
+    setGuardando(false);
+    if (!ok) return;
+    setConfirmando(null);
+    setEditando(null);
+    avisar(
+      `Precio base del ${nombreTrimestre(t)} (${TIPO_CARBON_EN_FRASE[tipo]}) cambiado a ${fmtPesos(valor)}/t.`,
+      "info",
+      antes === null ? undefined : { etiqueta: "Deshacer", alHacer: () => void datos.cambiarPrecioBase(ANIO, t, tipo, antes) },
+    );
+  };
   const filas = ([1, 2, 3, 4] as const).map(
     (t) =>
       datos.preciosBase.find((p) => p.anio === ANIO && p.trimestre === t && p.tipoCarbon === tipo) ?? {
@@ -235,20 +317,8 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
                   />
                   <Button
                     tamano="sm"
-                    disabled={editando.valor <= 0}
-                    onClick={async () => {
-                      const antes = p.precio;
-                      if (await datos.cambiarPrecioBase(ANIO, p.trimestre, tipo, editando.valor)) {
-                        setEditando(null);
-                        avisar(
-                          `Precio base del ${nombreTrimestre(p.trimestre)} (${TIPO_CARBON_EN_FRASE[tipo]}) cambiado a ${fmtPesos(editando.valor)}/t.`,
-                          "info",
-                          antes === null
-                            ? undefined
-                            : { etiqueta: "Deshacer", alHacer: () => void datos.cambiarPrecioBase(ANIO, p.trimestre, tipo, antes) },
-                        );
-                      }
-                    }}
+                    disabled={editando.valor <= 0 || editando.valor === p.precio}
+                    onClick={() => setConfirmando({ t: p.trimestre, antes: p.precio, valor: editando.valor })}
                   >
                     Guardar
                   </Button>
@@ -279,12 +349,45 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
         La UPME fija cada trimestre un precio base por tipo de carbón (térmico, metalúrgico y antracita de consumo interno). Cada
         mina se liquida con el precio de su tipo de carbón, que se elige en los datos de la mina.
       </p>
+      {confirmando && (
+        <Dialog
+          abierto
+          onClose={() => setConfirmando(null)}
+          titulo={`Cambiar el precio base del ${nombreTrimestre(confirmando.t)}`}
+          descripcion={`Carbón ${TIPO_CARBON_EN_FRASE[tipo]}, ${ANIO}`}
+          pie={
+            <>
+              <Button variante="secundario" onClick={() => setConfirmando(null)}>
+                Cancelar
+              </Button>
+              <Button onClick={guardar} disabled={guardando}>
+                {guardando ? "Guardando…" : "Cambiar precio"}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm tabular-nums">
+            {confirmando.antes === null ? "Sin precio" : `${fmtPesos(confirmando.antes)}/t`} →{" "}
+            <strong>{fmtPesos(confirmando.valor)}/t</strong>
+          </p>
+          <p className="mt-2 text-sm text-tinta-suave">
+            Cambia la liquidación de {afectadas} {afectadas === 1 ? "mina" : "minas"} de carbón {TIPO_CARBON_EN_FRASE[tipo]} en ese trimestre.
+            Después puede deshacerlo desde el aviso.
+          </p>
+        </Dialog>
+      )}
     </Card>
   );
 }
 
 /** Qué meses del año faltan por declarar: "Al día" o "oct, nov". */
-function PorDeclarar({ meses, total = false }: { meses: number[]; total?: boolean }) {
+function PorDeclarar({ meses, total = false, href }: { meses: number[]; total?: boolean; href?: string }) {
   if (meses.length === 0) return <span className="text-bien">{total ? "Todo declarado" : "Al día"}</span>;
-  return <span className="font-medium text-aviso">{meses.map(mesCorto).join(", ")}</span>;
+  const texto = meses.map(mesCorto).join(", ");
+  if (!href) return <span className="font-medium text-aviso">{texto}</span>;
+  return (
+    <Link href={href} className="font-medium text-aviso underline underline-offset-2 hover:text-tinta">
+      {texto} ›
+    </Link>
+  );
 }

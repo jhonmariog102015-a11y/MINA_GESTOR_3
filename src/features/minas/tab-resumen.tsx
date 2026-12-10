@@ -16,7 +16,7 @@ import { RequerimientosCard } from "@/features/requerimientos/requerimientos-car
 import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
 import { avanceDeMina, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
-import { fechaConDia, rangoDePeriodo } from "@/lib/fechas";
+import { fechaConDia, nombreMes, rangoDePeriodo } from "@/lib/fechas";
 import Link from "next/link";
 import { textoFalta, usePendientesRegistro } from "@/components/layout/campana-registro";
 import { permite } from "@/lib/estado-mina";
@@ -235,6 +235,13 @@ function EstadoDeHoy({ mina }: { mina: Mina }) {
   const cuando = (f: string) => (f === datos.hoy ? "hoy" : f === anterior ? "ayer" : fechaConDia(f));
   const despacho = datos.despachos.filter((d) => d.minaId === mina.id).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
   const novedad = datos.novedades.filter((n) => n.minaId === mina.id).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.turno - a.turno)[0];
+  // Regalías: meses ya cerrados que siguen sin declarar (el mes en curso todavía no se declara).
+  const hoyAnio = Number(datos.hoy.slice(0, 4));
+  const hoyMes = Number(datos.hoy.slice(5, 7));
+  const sinDeclarar = datos.regalias
+    .filter((r) => r.minaId === mina.id && r.estado === "PENDIENTE" && (r.anio < hoyAnio || (r.anio === hoyAnio && r.mes < hoyMes)))
+    .sort((a, b) => a.anio - b.anio || a.mes - b.mes);
+  const tieneRegalias = datos.regalias.some((r) => r.minaId === mina.id);
   const tono = !activa ? "neutro" : falta ? (falta.anterior ? "error" : hoyCuenta ? "aviso" : "neutro") : "bien";
 
   return (
@@ -271,6 +278,18 @@ function EstadoDeHoy({ mina }: { mina: Mina }) {
           <span className="text-tinta-suave">ninguno</span>
         )}
       </p>
+      {tieneRegalias && (
+        <p className="text-sm">
+          <span className="text-tinta-suave">Regalías: </span>
+          {sinDeclarar.length === 0 ? (
+            <span className="font-semibold text-bien">al día</span>
+          ) : (
+            <Link href={`/minas/${mina.id}?pestana=regalias`} className="font-semibold text-aviso underline underline-offset-2 hover:text-tinta">
+              {sinDeclarar.map((r) => nombreMes(r.mes)).join(", ")} por declarar ›
+            </Link>
+          )}
+        </p>
+      )}
       <p className="min-w-0 flex-1 truncate text-sm">
         <span className="text-tinta-suave">Última novedad: </span>
         {novedad ? (

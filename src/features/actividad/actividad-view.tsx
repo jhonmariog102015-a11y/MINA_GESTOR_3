@@ -210,7 +210,16 @@ const CODIGOS: Record<string, string> = { ...ETIQUETA_ESTADO, ...ETIQUETA_ROL };
 function DetalleActividad({ fila: f }: { fila: FilaActividad }) {
   const datos = useDatos();
   if (!f.detalle) return <>—</>;
-  const texto = f.detalle.replace(/\b[A-Z][A-Z_]{3,}\b/g, (c) => CODIGOS[c as keyof typeof CODIGOS] ?? c);
+  const texto = f.detalle
+    .replace(/\b[A-Z][A-Z_]{3,}\b/g, (c) => CODIGOS[c as keyof typeof CODIGOS] ?? c)
+    .replace(/\$ (-?)(\d{4,})(\.\d+)?/g, (_, signo: string, n: string) => `${signo ? "−" : ""}$ ${Number(n).toLocaleString("es-CO")}`);
+  if (/usuario/i.test(f.accion)) {
+    return (
+      <Link href="/usuarios" className="hover:text-tinta hover:underline">
+        {texto} <span className="text-marca-fuerte">›</span>
+      </Link>
+    );
+  }
   const pestana = pestanaDe(f.accion);
   if (!pestana) return <>{texto}</>;
   // Primero un trabajador (sus acciones empiezan por su nombre), luego la mina más larga que encabece el detalle.

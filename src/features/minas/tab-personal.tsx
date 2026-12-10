@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
-import { ExportButtons } from "@/components/export-buttons";
+import { ExportButtons, ExportarCelular } from "@/components/export-buttons";
 import { SoloSi } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
@@ -176,6 +176,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
 
       {nuevo && <NuevoTrabajadorDialog mina={mina} onClose={() => setNuevo(false)} />}
       {anotando && <ObservacionesDialog key={anotando.id} trabajador={anotando} onClose={() => setAnotando(null)} />}
+      <ExportarCelular que="la lista de personal" className="mt-0" />
     </div>
   );
 }

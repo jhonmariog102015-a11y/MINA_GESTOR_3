@@ -72,6 +72,8 @@ export function MinaView({ minaId }: { minaId: string }) {
       <AvisoEstado estado={mina.estado} />
 
       <Tabs
+        // En el celular, sin aviso de estado, las pestañas quedan pegadas a la barra superior.
+        className={ESTADOS_MINA[mina.estado].aviso ? undefined : "max-sm:-mt-5"}
         etiqueta="Secciones de la mina"
         activa={pestana}
         onChange={setPestana}

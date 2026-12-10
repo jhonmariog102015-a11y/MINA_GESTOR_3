@@ -1,0 +1,586 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Info, Loader2, Upload, X } from "lucide-react";
+import { useAviso } from "@/components/ui/toast";
+import { ExportButtons } from "@/components/export-buttons";
+import { FOCO } from "@/components/ui/fields";
+import { useDatos } from "@/lib/datos/store";
+import { useSesion } from "@/lib/datos/sesion";
+import { nombreMes } from "@/lib/fechas";
+import { fmtEntero, fmtPesos } from "@/lib/formato";
+import { TIPO_CARBON_EN_FRASE, precioBaseDe } from "@/lib/regalias";
+import { puedeEditar } from "@/lib/permisos";
+import { cn } from "@/lib/cn";
+import type { Mina, Regalia } from "@/lib/types";
+
+const MAX_PDF_MB = 5;
+const ORDINAL = ["1.er", "2.º", "3.er", "4.º"];
+const may = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const Mes = (m: number) => may(nombreMes(m));
+
+type Estado = "declarado" | "listo" | "sinPdf" | "enCurso";
+
+/** Lista de meses en texto: "septiembre y octubre", "julio, agosto y septiembre". */
+function listaMeses(meses: number[]) {
+  const n = meses.map((m) => nombreMes(m));
+  return n.length <= 1 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")} y ${n.at(-1)}`;
+}
+
+/**
+ * Regalías de la mina en el celular: resumen del año, qué falta para declarar, la tabla por trimestre
+ * y el flujo de declarar (uno o varios meses a la vez), con deshacer.
+ * La tabla ancha de siempre sigue en la página (oculta en el celular) para el Excel y el PDF.
+ */
+export function RegaliasCelular({ mina, anios, anio, onAnio }: { mina: Mina; anios: number[]; anio: number; onAnio: (a: number) => void }) {
+  const datos = useDatos();
+  const { rol } = useSesion();
+  const editor = puedeEditar(rol);
+  const avisar = useAviso();
+  const [hoyAnio, hoyMes] = [Number(datos.hoy.slice(0, 4)), Number(datos.hoy.slice(5, 7))];
+  const titulo = datos.titulos.find((t) => t.id === mina.tituloId);
+
+  const filas = datos.regalias.filter((r) => r.minaId === mina.id && r.anio === anio).sort((a, b) => a.mes - b.mes);
+  const terminado = (r: Regalia) => r.anio < hoyAnio || (r.anio === hoyAnio && r.mes < hoyMes);
+  const estadoDe = (r: Regalia): Estado =>
+    r.estado === "DECLARADO" ? "declarado" : !terminado(r) ? "enCurso" : r.soporte ? "listo" : "sinPdf";
+  // El mes en curso aparece aunque aún no tenga fila: así se ve que falta y por qué no se puede declarar.
+  const mesesVistos = new Set(filas.map((r) => r.mes));
+  const enCursoSinFila = anio === hoyAnio && !mesesVistos.has(hoyMes) ? hoyMes : null;
+
+  const declaradas = filas.filter((r) => r.estado === "DECLARADO");
+  const porDeclarar = filas.filter((r) => r.estado !== "DECLARADO" && terminado(r));
+  const listos = porDeclarar.filter((r) => r.soporte);
+  const sinPdf = porDeclarar.filter((r) => !r.soporte);
+  const tDecl = declaradas.reduce((s, r) => s + r.toneladasDeclaradas, 0);
+  const tPor = porDeclarar.reduce((s, r) => s + r.toneladasDeclaradas, 0);
+  const tTotal = filas.reduce((s, r) => s + r.toneladasDeclaradas, 0);
+  const precio = (t: number) => precioBaseDe(datos.preciosBase, anio, t, mina.tipoCarbon);
+  // El último trimestre con precio publicado: el que sirve de referencia arriba.
+  const ultimoConPrecio = [4, 3, 2, 1].find((t) => precio(t) !== null);
+  const rango = (rs: Regalia[]) => (rs.length === 0 ? "" : rs.length === 1 ? nombreMes(rs[0].mes) : `${nombreMes(rs[0].mes).slice(0, 3)}. a ${nombreMes(rs.at(-1)!.mes).slice(0, 3)}.`);
+
+  const [confirmar, setConfirmar] = useState<Regalia[] | null>(null);
+  const [hecho, setHecho] = useState<Regalia[] | null>(null);
+  const [ayuda, setAyuda] = useState(false);
+  const [certificado, setCertificado] = useState(false);
+  const [abiertos, setAbiertos] = useState<Set<number>>(() => {
+    // Abiertos: los trimestres con algo por declarar o en curso.
+    const s = new Set<number>();
+    for (const r of filas) if (r.estado !== "DECLARADO") s.add(Math.ceil(r.mes / 3));
+    if (enCursoSinFila) s.add(Math.ceil(enCursoSinFila / 3));
+    if (s.size === 0 && filas.length) s.add(Math.ceil(filas.at(-1)!.mes / 3));
+    return s;
+  });
+
+  // El aviso de "declarado" con Deshacer dura 12 segundos, o hasta que la persona lo cierre.
+  useEffect(() => {
+    if (!hecho) return;
+    const t = window.setTimeout(() => setHecho(null), 12_000);
+    return () => window.clearTimeout(t);
+  }, [hecho]);
+
+  const entrada = useRef<HTMLInputElement>(null);
+  const [subiendo, setSubiendo] = useState<Regalia | null>(null);
+  const [pdfPara, setPdfPara] = useState<Regalia | null>(null);
+  async function subir(archivo: File | undefined) {
+    const r = pdfPara;
+    if (!archivo || !r) return;
+    if (archivo.size > MAX_PDF_MB * 1024 * 1024) return avisar(`El PDF pesa demasiado (máximo ${MAX_PDF_MB} MB).`, "error");
+    const f = new FormData();
+    f.set("archivo", archivo);
+    setSubiendo(r);
+    const ok = await datos.subirSoporteRegalia(r.id, f);
+    setSubiendo(null);
+    if (entrada.current) entrada.current.value = "";
+    if (ok) avisar(`PDF de ${nombreMes(r.mes)} guardado.`);
+  }
+  const pedirPdf = (r: Regalia) => {
+    setPdfPara(r);
+    entrada.current?.click();
+  };
+
+  async function deshacer() {
+    if (!hecho) return;
+    const ok = await datos.cambiarEstadoRegalias(hecho.map((r) => r.id), "PENDIENTE");
+    if (ok) {
+      avisar(`${Mes(hecho[0].mes)}${hecho.length > 1 ? " y los demás" : ""} volvió a "por declarar".`);
+      setHecho(null);
+    }
+  }
+
+  const textoDeclarar = (rs: Regalia[]) =>
+    rs.length === 1 ? `Declarar ${nombreMes(rs[0].mes)} · ${fmtEntero(rs[0].toneladasDeclaradas)} t` : `Declarar ${rs.length} meses listos · ${fmtEntero(rs.reduce((s, r) => s + r.toneladasDeclaradas, 0))} t`;
+
+  return (
+    <div className="-mx-4 sm:hidden">
+      <input ref={entrada} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => subir(e.target.files?.[0])} />
+
+      <div className="flex items-center gap-2 px-4 pb-2.5">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-[22px] leading-7 font-bold">Regalías</h2>
+          <p className="text-[13px] text-tinta-suave">
+            Título {titulo?.codigo} · carbón {TIPO_CARBON_EN_FRASE[mina.tipoCarbon]}
+          </p>
+        </div>
+        <div role="group" aria-label="Año" className="flex items-center rounded border border-linea bg-panel">
+          <button
+            type="button"
+            aria-label={`Año anterior${anios.includes(anio - 1) ? `, ${anio - 1}` : ", sin datos"}`}
+            disabled={!anios.includes(anio - 1)}
+            onClick={() => onAnio(anio - 1)}
+            className={cn("grid h-11 w-10 place-items-center disabled:text-stone-300", FOCO)}
+          >
+            <ChevronLeft className="size-[18px]" aria-hidden />
+          </button>
+          <span className="px-0.5 font-bold tabular-nums">{anio}</span>
+          <button
+            type="button"
+            aria-label={`Año siguiente${anios.includes(anio + 1) ? `, ${anio + 1}` : ", sin datos"}`}
+            disabled={!anios.includes(anio + 1)}
+            onClick={() => onAnio(anio + 1)}
+            className={cn("grid h-11 w-10 place-items-center disabled:text-stone-300", FOCO)}
+          >
+            <ChevronRight className="size-[18px]" aria-hidden />
+          </button>
+        </div>
+      </div>
+
+      {/* Resumen del año */}
+      <dl className="grid grid-cols-3 border-y border-linea bg-panel">
+        <div className="px-3 py-2.5">
+          <dt className="text-[13px] text-tinta-suave">Declarado</dt>
+          <dd className="text-[17px] font-bold tabular-nums">{fmtEntero(tDecl)} t</dd>
+          <dd className="text-xs text-tinta-suave">{rango(declaradas) || "nada aún"}</dd>
+        </div>
+        <div className="border-l border-linea px-3 py-2.5">
+          <dt className="text-[13px] text-tinta-suave">Por declarar</dt>
+          <dd className={cn("text-[17px] font-bold tabular-nums", tPor > 0 && "text-amber-800")}>{fmtEntero(tPor)} t</dd>
+          <dd className="text-xs text-tinta-suave">{rango(porDeclarar) || "nada por declarar"}</dd>
+        </div>
+        <div className="border-l border-linea px-3 py-2.5">
+          <dt className="flex items-center gap-0.5 text-[13px] whitespace-nowrap text-tinta-suave">
+            Precio base
+            <button type="button" onClick={() => setAyuda(true)} aria-label="Qué es el precio base" className={cn("-my-2 grid size-8 place-items-center", FOCO)}>
+              <Info className="size-4" aria-hidden />
+            </button>
+          </dt>
+          <dd className="text-[17px] font-bold tabular-nums">{ultimoConPrecio ? fmtPesos(precio(ultimoConPrecio)) : "—"}</dd>
+          <dd className="text-xs text-tinta-suave">{ultimoConPrecio ? `por t · ${ORDINAL[ultimoConPrecio - 1]} trim.` : "pendiente UPME"}</dd>
+        </div>
+      </dl>
+
+      {/* Qué falta para declarar */}
+      {hecho ? (
+        <div role="status" aria-live="polite" className="flex items-center gap-2 bg-riel py-1 pr-1 pl-4 text-stone-100">
+          <Check className="size-[18px] shrink-0 text-emerald-400" aria-hidden />
+          <p className="flex-1 py-2 text-sm leading-5">
+            {hecho.length === 1 ? `${Mes(hecho[0].mes)} quedó declarado` : `${may(listaMeses(hecho.map((r) => r.mes)))} quedaron declarados`}:{" "}
+            {fmtEntero(hecho.reduce((s, r) => s + r.toneladasDeclaradas, 0))} t.
+          </p>
+          <button type="button" onClick={deshacer} className="h-11 px-3 font-bold text-marca-claro">
+            Deshacer
+          </button>
+          <button type="button" onClick={() => setHecho(null)} aria-label="Cerrar el aviso" className="grid size-11 place-items-center text-stone-400">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      ) : (
+        editor &&
+        porDeclarar.length > 0 && (
+          <div className="border-b border-linea bg-panel px-4 py-3">
+            {sinPdf.length > 0 && (
+              <p id="regalias-falta" className="mb-2.5 flex gap-2 text-sm leading-5 text-amber-800">
+                <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />
+                {listos.length > 0
+                  ? `${may(listaMeses(listos.map((r) => r.mes)))} ${listos.length === 1 ? "tiene" : "tienen"} su PDF. A ${listaMeses(sinPdf.map((r) => r.mes))} le falta el PDF.`
+                  : `Para declarar ${listaMeses(sinPdf.map((r) => r.mes))} falta subir el soporte en PDF.`}
+              </p>
+            )}
+            {listos.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setConfirmar(listos)}
+                className={cn("h-12 w-full rounded bg-marca font-bold text-riel hover:bg-marca-hover", FOCO)}
+              >
+                {textoDeclarar(listos)}
+              </button>
+            ) : (
+              <button type="button" disabled aria-describedby="regalias-falta" className="h-12 w-full rounded bg-stone-200 font-semibold text-stone-600">
+                {textoDeclarar(sinPdf.slice(0, 1))}
+              </button>
+            )}
+            {sinPdf.length > 0 && (
+              <button
+                type="button"
+                onClick={() => pedirPdf(sinPdf[0])}
+                disabled={subiendo !== null}
+                className={cn("mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded border border-borde-campo bg-panel font-semibold", FOCO)}
+              >
+                {subiendo ? <Loader2 className="size-[18px] animate-spin" aria-hidden /> : <Upload className="size-[18px]" aria-hidden />}
+                {subiendo ? "Subiendo…" : `Subir PDF de ${nombreMes(sinPdf[0].mes)}`}
+              </button>
+            )}
+          </div>
+        )
+      )}
+
+      {/* Meses por trimestre */}
+      <div className="mt-0 bg-panel">
+        <div className="grid grid-cols-[1fr_1.15fr_5rem] border-b border-linea bg-stone-100 py-2 pr-2.5 pl-9 text-[13px] font-semibold text-tinta-suave">
+          <span>Mes</span>
+          <span>Estado</span>
+          <span className="text-right">Toneladas</span>
+        </div>
+        {[1, 2, 3, 4].map((t) => {
+          const meses = filas.filter((r) => Math.ceil(r.mes / 3) === t);
+          const curso = enCursoSinFila && Math.ceil(enCursoSinFila / 3) === t ? enCursoSinFila : null;
+          if (meses.length === 0 && !curso) return null;
+          const abierto = abiertos.has(t);
+          const p = precio(t);
+          return (
+            <section key={t} aria-label={`${ORDINAL[t - 1]} trimestre`}>
+              <button
+                type="button"
+                aria-expanded={abierto}
+                onClick={() =>
+                  setAbiertos((s) => {
+                    const n = new Set(s);
+                    if (n.has(t)) n.delete(t);
+                    else n.add(t);
+                    return n;
+                  })
+                }
+                className={cn("grid min-h-12 w-full grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-linea bg-stone-100 py-1.5 pr-2.5 pl-2.5 text-left", FOCO)}
+              >
+                {abierto ? <ChevronDown className="size-[18px] text-marca-fuerte" aria-hidden /> : <ChevronRight className="size-[18px] text-marca-fuerte" aria-hidden />}
+                <span className="leading-[18px]">
+                  <span className="block font-bold">{ORDINAL[t - 1]} trimestre</span>
+                  <span className={cn("text-[13px]", p === null ? "font-semibold text-amber-800" : "text-tinta-suave")}>
+                    Precio base {p === null ? "pendiente de la UPME" : `${fmtPesos(p)}/t`}
+                  </span>
+                </span>
+                <span className="font-bold tabular-nums">{fmtEntero(meses.reduce((s, r) => s + r.toneladasDeclaradas, 0))}</span>
+              </button>
+              {abierto && (
+                <ul>
+                  {meses.map((r) => (
+                    <FilaMes key={r.id} r={r} estado={estadoDe(r)} editor={editor} subiendo={subiendo?.id === r.id} onSubir={() => pedirPdf(r)} />
+                  ))}
+                  {curso && (
+                    <li className="grid grid-cols-[1fr_1.15fr_5rem] border-b border-linea py-2.5 pr-2.5 pl-9 text-[15px]">
+                      <span className="font-medium">{Mes(curso)}</span>
+                      <span className="text-sm leading-[18px]">
+                        <span className="font-semibold text-tinta-suave">En curso</span>
+                        <br />
+                        <span className="text-[13px] text-tinta-suave">mes sin terminar</span>
+                      </span>
+                      <span className="text-right font-semibold">—</span>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+        <div className="flex items-baseline justify-between pt-3 pr-2.5 pb-1 pl-9 font-bold">
+          <span>Total {anio}</span>
+          <span className="border-b-[3px] border-double border-tinta pb-0.5 tabular-nums">{fmtEntero(tTotal)}</span>
+        </div>
+        <p className="pr-2.5 pb-3 pl-9 text-[13px] text-tinta-suave tabular-nums">
+          {fmtEntero(tDecl)} declaradas{tPor > 0 && ` + ${fmtEntero(tPor)} por declarar`}
+        </p>
+      </div>
+
+      <div className="flex items-center gap-3 px-4 pt-3 pb-2">
+        <button type="button" onClick={() => setAyuda(true)} className={cn("inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-marca-fuerte underline", FOCO)}>
+          <Info className="size-4" aria-hidden /> ¿Cómo se calcula?
+        </button>
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setCertificado(true)}
+          className={cn("inline-flex h-11 items-center gap-1.5 rounded border border-borde-campo bg-panel px-3 text-sm font-semibold", FOCO)}
+        >
+          <Download className="size-4" aria-hidden /> Certificado {anio}
+        </button>
+      </div>
+
+      {confirmar && (
+        <ConfirmarDeclaracion
+          meses={confirmar}
+          mina={mina}
+          tituloCodigo={titulo?.codigo ?? ""}
+          precio={precio}
+          onClose={() => setConfirmar(null)}
+          onHecho={(rs) => {
+            setConfirmar(null);
+            setHecho(rs);
+          }}
+        />
+      )}
+      <Hoja abierta={ayuda} onClose={() => setAyuda(false)} titulo="Cómo se calcula la regalía" sub={`Carbón ${TIPO_CARBON_EN_FRASE[mina.tipoCarbon]} · título ${titulo?.codigo ?? ""}`}>
+        <Ayuda filas={filas} precio={precio} tituloCodigo={titulo?.codigo ?? ""} />
+      </Hoja>
+      <Hoja abierta={certificado} onClose={() => setCertificado(false)} titulo={`Certificado de regalías ${anio}`} sub={`${mina.nombre} · ${rango(declaradas) ? `${rango(declaradas)} declarados` : "sin meses declarados"}`}>
+        <div className="grid gap-3 px-4 pt-3 pb-5">
+          <p className="text-sm text-tinta-suave">Se descarga la tabla de regalías de la mina, mes por mes, con su estado y el precio base.</p>
+          <ExportButtons que={`las regalías de ${mina.nombre} ${anio}`} />
+        </div>
+      </Hoja>
+    </div>
+  );
+}
+
+function FilaMes({ r, estado, editor, subiendo, onSubir }: { r: Regalia; estado: Estado; editor: boolean; subiendo: boolean; onSubir: () => void }) {
+  const pdf = (
+    <a href={`/soportes/regalias/${r.id}`} download title={r.soporte} className="inline-flex min-h-7 items-center gap-1 text-[13px] text-marca-fuerte underline">
+      <FileText className="size-3.5" aria-hidden /> Ver PDF
+    </a>
+  );
+  return (
+    <li className="grid grid-cols-[1fr_1.15fr_5rem] border-b border-linea py-2.5 pr-2.5 pl-9 text-[15px]">
+      <span className="font-medium">
+        {Mes(r.mes)}
+        {r.revision > 1 && (
+          <span className="mt-1 block w-fit rounded-sm bg-amber-400 px-1.5 text-xs leading-5 font-semibold whitespace-nowrap text-riel">Revisión {r.revision}</span>
+        )}
+      </span>
+      <span className="text-sm leading-[18px]">
+        {estado === "declarado" ? (
+          <>
+            <span className="font-semibold text-emerald-800">Declarado</span>
+            <br />
+            {r.soporte && pdf}
+          </>
+        ) : estado === "enCurso" ? (
+          <>
+            <span className="font-semibold text-tinta-suave">En curso</span>
+            <br />
+            <span className="text-[13px] text-tinta-suave">mes sin terminar</span>
+          </>
+        ) : (
+          <>
+            <span className="font-semibold text-amber-800">Por declarar</span>
+            <br />
+            {estado === "listo" ? (
+              <span className="text-[13px] text-tinta-suave">PDF listo</span>
+            ) : editor ? (
+              <button type="button" onClick={onSubir} disabled={subiendo} className="inline-flex min-h-7 items-center gap-1 text-[13px] text-amber-800 underline">
+                <Upload className="size-3.5" aria-hidden /> {subiendo ? "Subiendo…" : "Subir PDF"}
+              </button>
+            ) : (
+              <span className="text-[13px] text-tinta-suave">falta el PDF</span>
+            )}
+          </>
+        )}
+      </span>
+      <span className="text-right font-semibold tabular-nums">{fmtEntero(r.toneladasDeclaradas)}</span>
+    </li>
+  );
+}
+
+/** Hoja que sube desde abajo, del alto de su contenido. */
+function Hoja({ abierta, onClose, titulo, sub, children }: { abierta: boolean; onClose: () => void; titulo: string; sub: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (abierta && !d.open) d.showModal();
+    if (!abierta && d.open) d.close();
+  }, [abierta]);
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      aria-label={titulo}
+      className="mx-0 mt-auto mb-0 max-h-[88dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-xl bg-panel p-0 pb-[env(safe-area-inset-bottom)] text-tinta shadow-xl backdrop:bg-black/50"
+    >
+      <div className="flex items-start gap-2 border-b border-linea py-3 pr-2 pl-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-lg font-bold">{titulo}</h2>
+          <p className="text-[13px] text-tinta-suave">{sub}</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Cerrar" className={cn("grid size-11 place-items-center rounded-lg text-tinta-suave", FOCO)}>
+          <X className="size-5" aria-hidden />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+
+function ConfirmarDeclaracion({
+  meses,
+  mina,
+  tituloCodigo,
+  precio,
+  onClose,
+  onHecho,
+}: {
+  meses: Regalia[];
+  mina: Mina;
+  tituloCodigo: string;
+  precio: (t: number) => number | null;
+  onClose: () => void;
+  onHecho: (rs: Regalia[]) => void;
+}) {
+  const datos = useDatos();
+  const [marcados, setMarcados] = useState<Set<string>>(() => new Set(meses.map((r) => r.id)));
+  const [enviando, setEnviando] = useState(false);
+  const elegidos = meses.filter((r) => marcados.has(r.id));
+  const toneladas = elegidos.reduce((s, r) => s + r.toneladasDeclaradas, 0);
+  const uno = meses.length === 1 ? meses[0] : null;
+  const sinPrecio = elegidos.some((r) => precio(Math.ceil(r.mes / 3)) === null);
+  const etiqueta = uno ? `Declarar ${nombreMes(uno.mes)} · ${fmtEntero(uno.toneladasDeclaradas)} t` : `Declarar ${elegidos.length} ${elegidos.length === 1 ? "mes" : "meses"}`;
+
+  async function declarar() {
+    setEnviando(true);
+    const ok = await datos.cambiarEstadoRegalias(elegidos.map((r) => r.id), "DECLARADO");
+    setEnviando(false);
+    if (ok) onHecho(elegidos);
+  }
+
+  const fila = (k: string, v: React.ReactNode, sub?: string) => (
+    <div className="flex items-start gap-3 border-b border-stone-100 py-2.5">
+      <span className="flex-1 text-[15px] text-tinta-suave">{k}</span>
+      <span className="text-right font-semibold tabular-nums">
+        {v}
+        {sub && <span className="block text-[13px] font-normal text-tinta-suave">{sub}</span>}
+      </span>
+    </div>
+  );
+
+  return (
+    <Hoja
+      abierta
+      onClose={enviando ? () => undefined : onClose}
+      titulo={uno ? `¿Declarar ${nombreMes(uno.mes)}?` : "Declarar varios meses"}
+      sub={uno ? "Revise antes de enviar. Si después hay un error, se corrige con una revisión nueva." : `${mina.nombre} · título ${tituloCodigo}. Marque los que va a declarar.`}
+    >
+      <div className="px-4 pt-1">
+        {uno ? (
+          <>
+            {fila("Mina", `${mina.nombre} · ${tituloCodigo}`)}
+            {fila("Toneladas", `${fmtEntero(uno.toneladasDeclaradas)} t`, `revisión ${uno.revision}`)}
+            {fila(
+              "Soporte",
+              <a href={`/soportes/regalias/${uno.id}`} download className="inline-flex items-center gap-1 text-marca-fuerte underline">
+                <FileText className="size-3.5" aria-hidden />
+                {uno.soporte}
+              </a>,
+            )}
+            {(() => {
+              const p = precio(Math.ceil(uno.mes / 3));
+              return p === null
+                ? fila("Valor en pesos", "se calcula después", `espera el precio base del ${ORDINAL[Math.ceil(uno.mes / 3) - 1]} trim.`)
+                : fila("Base de liquidación", fmtPesos(uno.toneladasDeclaradas * p), `${fmtEntero(uno.toneladasDeclaradas)} t × ${fmtPesos(p)}`);
+            })()}
+          </>
+        ) : (
+          <>
+            {meses.map((r) => (
+              <label key={r.id} className="flex min-h-14 cursor-pointer items-center gap-3.5 border-b border-stone-100 py-1.5">
+                <input
+                  type="checkbox"
+                  checked={marcados.has(r.id)}
+                  disabled={enviando}
+                  onChange={(e) =>
+                    setMarcados((s) => {
+                      const n = new Set(s);
+                      if (e.target.checked) n.add(r.id);
+                      else n.delete(r.id);
+                      return n;
+                    })
+                  }
+                  className="size-[22px] accent-[#c9a24a]"
+                />
+                <span className="flex-1 leading-5">
+                  <span className="block font-semibold">{Mes(r.mes)}</span>
+                  <span className="text-[13px] text-tinta-suave">PDF listo · revisión {r.revision}</span>
+                </span>
+                <span className="font-semibold tabular-nums">{fmtEntero(r.toneladasDeclaradas)} t</span>
+              </label>
+            ))}
+            <div className="flex justify-between pt-3 font-bold">
+              <span>
+                Se {elegidos.length === 1 ? "declara 1 mes" : `declaran ${elegidos.length} meses`}
+              </span>
+              <span className="tabular-nums">{fmtEntero(toneladas)} t</span>
+            </div>
+          </>
+        )}
+        <p className="mt-3 flex gap-2 rounded bg-stone-100 px-3 py-2.5 text-sm leading-5">
+          <Info className="mt-0.5 size-[18px] shrink-0 text-marca-fuerte" aria-hidden />
+          <span>
+            {sinPrecio
+              ? "Queda declarado hoy. Cuando la UPME publique el precio base, el valor aparece solo; no hay que volver a declarar."
+              : "Queda declarado hoy con el soporte en PDF. Si después hay un error, se corrige con una revisión nueva."}
+          </span>
+        </p>
+      </div>
+      <div className="grid grid-cols-[1fr_2fr] gap-2.5 px-4 pt-4 pb-5">
+        <button type="button" onClick={onClose} disabled={enviando} className={cn("h-12 rounded border border-borde-campo font-semibold disabled:opacity-50", FOCO)}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          onClick={declarar}
+          disabled={enviando || elegidos.length === 0}
+          aria-busy={enviando || undefined}
+          className={cn("flex h-12 items-center justify-center gap-2 rounded bg-marca px-2 font-bold text-riel disabled:opacity-70", FOCO)}
+        >
+          {enviando && <Loader2 className="size-[18px] animate-spin" aria-hidden />}
+          {enviando ? `Enviando ${uno ? nombreMes(uno.mes) : "meses"}…` : etiqueta}
+        </button>
+      </div>
+    </Hoja>
+  );
+}
+
+function Ayuda({ filas, precio, tituloCodigo }: { filas: Regalia[]; precio: (t: number) => number | null; tituloCodigo: string }) {
+  // Ejemplo con el último mes declarado que tenga precio base publicado.
+  const ejemplo = [...filas].reverse().find((r) => r.estado === "DECLARADO" && precio(Math.ceil(r.mes / 3)) !== null);
+  const p = ejemplo ? precio(Math.ceil(ejemplo.mes / 3)) : null;
+  return (
+    <div className="px-4 pt-1 pb-6 text-[15px] leading-[22px]">
+      <p className="mt-2.5 mb-1.5">La regalía de cada mes es:</p>
+      <p className="rounded bg-stone-100 px-3 py-2.5 text-center font-semibold">toneladas × precio base × % del título</p>
+      {ejemplo && p !== null && (
+        <>
+          <p className="mt-3.5 mb-1.5 font-semibold">Ejemplo con {nombreMes(ejemplo.mes)}</p>
+          <dl className="text-[15px] tabular-nums">
+            <div className="flex justify-between border-b border-stone-100 py-1.5">
+              <dt>Toneladas declaradas</dt>
+              <dd>{fmtEntero(ejemplo.toneladasDeclaradas)} t</dd>
+            </div>
+            <div className="flex justify-between border-b border-stone-100 py-1.5">
+              <dt>× precio base {ORDINAL[Math.ceil(ejemplo.mes / 3) - 1]} trim.</dt>
+              <dd>{fmtPesos(p)}</dd>
+            </div>
+            <div className="flex justify-between border-b border-stone-100 py-1.5 font-semibold">
+              <dt>= base de liquidación</dt>
+              <dd className="font-bold">{fmtPesos(ejemplo.toneladasDeclaradas * p)}</dd>
+            </div>
+            <div className="flex justify-between py-1.5">
+              <dt>× porcentaje del título {tituloCodigo}</dt>
+              <dd className="text-tinta-suave">lo fija el contrato</dd>
+            </div>
+          </dl>
+        </>
+      )}
+      <p className="mt-2 text-[13px] text-tinta-suave">Se declara mes a mes; el pago se liquida por trimestre, con el precio base de ese trimestre.</p>
+      <p className="mt-3.5 mb-1 font-semibold">Qué significa cada estado</p>
+      <p>
+        <strong className="text-emerald-800">Declarado</strong>: enviado con su PDF. <strong className="text-amber-800">Por declarar</strong>: el mes
+        terminó y falta declararlo. <strong className="text-tinta-suave">En curso</strong>: el mes no ha terminado.
+      </p>
+      <p className="mt-2.5">
+        <strong>Precio base</strong>: lo publica la UPME cada trimestre, en pesos por tonelada, según el tipo de carbón.
+      </p>
+    </div>
+  );
+}

@@ -255,6 +255,22 @@ export function RegaliasCelular({
                   : `Para declarar ${listaMeses(sinPdf.map((r) => r.mes))} falta subir el soporte en PDF.`}
               </p>
             )}
+            {sinPdf.length === 0 && listos.length > 0 && !errorPdf && (
+              <p className="hidden items-center gap-2 text-[15px] leading-5 text-tinta lg:flex lg:flex-1">
+                <FileText className="size-[18px] shrink-0 text-marca-fuerte" aria-hidden />
+                <span>
+                  {listos.length === 1 ? (
+                    <>
+                      <strong>{Mes(listos[0].mes)}</strong> ya tiene su PDF ({listos[0].soporte}). Revise las cifras y declárelo.
+                    </>
+                  ) : (
+                    <>
+                      <strong>{may(listaMeses(listos.map((r) => r.mes)))}</strong> ya tienen su PDF. Revise las cifras y declárelos juntos.
+                    </>
+                  )}
+                </span>
+              </p>
+            )}
             {errorPdf && (
               <p role="alert" className="mb-2.5 flex gap-2 rounded-md bg-rose-50 px-3 py-2 text-sm leading-5 text-rose-900 lg:order-first lg:mb-0 lg:flex-1">
                 <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />

@@ -310,7 +310,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium whitespace-nowrap">{nombreTrimestre(p.trimestre)}</span>
               {editando?.t === p.trimestre ? (
-                <span className="flex w-full items-center gap-2">
+                <span className="grid w-full gap-2">
                   <Input
                     type="text"
                     inputMode="decimal"
@@ -318,8 +318,9 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
                     value={editando.valor ? `$ ${editando.valor.toLocaleString("es-CO")}` : ""}
                     placeholder="$ 0"
                     onChange={(e) => setEditando({ t: p.trimestre, valor: Number(e.target.value.replace(/[^\d,]/g, "").replace(",", ".")) || 0 })}
-                    className="h-8 min-w-0 flex-1 tabular-nums"
+                    className="h-9 w-full tabular-nums"
                   />
+                  <span className="flex gap-2">
                   <Button
                     tamano="sm"
                     disabled={editando.valor <= 0 || editando.valor === p.precio}
@@ -330,6 +331,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
                   <Button tamano="sm" variante="secundario" onClick={() => setEditando(null)}>
                     Cancelar
                   </Button>
+                  </span>
                 </span>
               ) : (
                 <span className="flex items-center gap-2 tabular-nums">

@@ -12,6 +12,7 @@ import { useAviso } from "@/components/ui/toast";
 import { LogoEmpresa } from "@/components/layout/logo-empresa";
 import { Logotipo } from "@/components/layout/logotipo";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
+import { NombreMina } from "@/components/nombre-mina";
 import { useDatos } from "@/lib/datos/store";
 import { puedeEditarEmpresa } from "@/lib/permisos";
 import type { Empresa } from "@/lib/types";
@@ -182,8 +183,10 @@ export function EmpresaView() {
                     {t.codigo}
                   </Link>
                 </th>
-                <Td>{t.municipio}</Td>
-                <Td className="whitespace-normal">{t.titular}</Td>
+                <Td>{faltante(t.municipio) ? <span className="text-[13px] text-tinta-suave">por confirmar</span> : t.municipio}</Td>
+                <Td className="whitespace-normal">
+                  <NombreMina nombre={t.titular} />
+                </Td>
                 <Td>
                   <Badge tono="neutro">{t.relacion === "OPERADOR" ? "Operador" : "Titular"}</Badge>
                 </Td>

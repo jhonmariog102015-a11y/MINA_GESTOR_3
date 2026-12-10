@@ -13,6 +13,7 @@ import { RendimientoChart } from "@/components/charts";
 import { MetaProgreso } from "@/components/meta-progreso";
 import { SoloSi } from "@/components/layout/page-header";
 import { RequerimientosCard } from "@/features/requerimientos/requerimientos-card";
+import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
 import { avanceDeMina, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
 import { rangoDePeriodo } from "@/lib/fechas";
@@ -99,9 +100,11 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
         </Card>
       </div>
 
-      <div className="min-w-0 lg:col-span-2">
-        <RequerimientosCard tituloId={mina.tituloId} minaId={mina.id} />
-      </div>
+      {MOSTRAR_REQUERIMIENTOS && (
+        <div className="min-w-0 lg:col-span-2">
+          <RequerimientosCard tituloId={mina.tituloId} minaId={mina.id} />
+        </div>
+      )}
 
       {editar && (
         <MinaDialog

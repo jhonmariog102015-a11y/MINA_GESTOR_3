@@ -1,0 +1,300 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Bell, ChevronDown, Info, X } from "lucide-react";
+import { useDatos } from "@/lib/datos/store";
+import { diaHabilAnterior, minasSinRegistro } from "@/lib/calculos";
+import { diaSemana, fechaLarga } from "@/lib/fechas";
+import { FOCO } from "@/components/ui/fields";
+import { cn } from "@/lib/cn";
+import type { Mina } from "@/lib/types";
+
+/** Cuántas filas se ven antes de "Ver más" en el grupo de hoy. */
+const VISIBLES = 4;
+
+type Falta = { mina: Mina; anterior: boolean; hoy: boolean };
+
+/**
+ * Minas que no han registrado producción: el último día hábil (ya debió quedar) y hoy (aún pueden).
+ * Los domingos no se espera registro. Es lo que antes ocupaba una tarjeta grande en el tablero.
+ */
+export function usePendientesRegistro() {
+  const datos = useDatos();
+  const anterior = diaHabilAnterior(datos.hoy);
+  const sinAnterior = new Set(minasSinRegistro(datos.minas, datos.produccion, anterior).map((m) => m.id));
+  const sinHoy = new Set(diaSemana(datos.hoy) === 0 ? [] : minasSinRegistro(datos.minas, datos.produccion, datos.hoy).map((m) => m.id));
+  const faltas: Falta[] = datos.minas
+    .filter((m) => sinAnterior.has(m.id) || sinHoy.has(m.id))
+    .map((m) => ({ mina: m, anterior: sinAnterior.has(m.id), hoy: sinHoy.has(m.id) }));
+  return { faltas, anterior, hoy: datos.hoy, atrasadas: faltas.filter((f) => f.anterior).length };
+}
+
+/** "lun 7": el día anterior en corto, para las filas. */
+function diaCorto(fecha: string) {
+  const dias = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  return `${dias[diaSemana(fecha)]} ${Number(fecha.slice(8, 10))}`;
+}
+
+function textoFalta(f: Falta, anterior: string) {
+  if (f.anterior && f.hoy) return `Falta ${diaCorto(anterior)} y hoy`;
+  if (f.anterior) return `Falta ${diaCorto(anterior)}`;
+  return "Falta hoy";
+}
+
+/** Dirección del registro de producción para una mina, en una fecha, dentro de la cola del aviso. */
+function hrefRegistro(minaId: string, fecha: string, cola: string[], sinProduccion = false) {
+  const q = new URLSearchParams({ tipo: "produccion", mina: minaId, fecha });
+  if (cola.length > 1) q.set("cola", cola.join(","));
+  if (sinProduccion) q.set("sin", "1");
+  return `/registro?${q.toString()}`;
+}
+
+/** Campana de la barra superior: cuántas minas no han registrado producción, con la lista al tocarla. */
+export function CampanaRegistro() {
+  const { faltas, anterior, hoy, atrasadas } = usePendientesRegistro();
+  const [abierta, setAbierta] = useState(false);
+  const n = faltas.length;
+  const etiqueta =
+    n === 0
+      ? "Avisos: todas las minas tienen su registro"
+      : `Avisos: ${n === 1 ? "1 mina" : `${n} minas`} sin registro${atrasadas ? `, ${atrasadas === 1 ? "1 lleva" : `${atrasadas} llevan`} desde el ${fechaLarga(anterior)}` : ""}`;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAbierta(true)}
+        aria-haspopup="dialog"
+        aria-label={etiqueta}
+        title={etiqueta}
+        className={cn("relative grid size-11 place-items-center rounded-lg text-stone-100 hover:bg-white/10", FOCO)}
+      >
+        <Bell className="size-[21px]" aria-hidden />
+        {n > 0 && (
+          <span
+            aria-hidden
+            className={cn(
+              "absolute top-1 right-0.5 min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-bold tabular-nums",
+              atrasadas ? "bg-rose-700 text-white" : "bg-amber-500 text-riel",
+            )}
+          >
+            {n}
+          </span>
+        )}
+      </button>
+      <HojaAvisos abierta={abierta} onClose={() => setAbierta(false)} faltas={faltas} anterior={anterior} hoy={hoy} />
+    </>
+  );
+}
+
+function HojaAvisos({
+  abierta,
+  onClose,
+  faltas,
+  anterior,
+  hoy,
+}: {
+  abierta: boolean;
+  onClose: () => void;
+  faltas: Falta[];
+  anterior: string;
+  hoy: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [todas, setTodas] = useState(false);
+  const [porQue, setPorQue] = useState(false);
+  const { actualizadoEn } = useDatos();
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (abierta && !d.open) d.showModal();
+    if (!abierta && d.open) d.close();
+  }, [abierta]);
+
+  const dosDias = faltas.filter((f) => f.anterior && f.hoy);
+  const soloAnterior = faltas.filter((f) => f.anterior && !f.hoy);
+  const soloHoy = faltas.filter((f) => !f.anterior && f.hoy);
+  // Cola: primero las más atrasadas. Cada mina abre en su día más viejo sin registro.
+  const cola = [...dosDias, ...soloAnterior, ...soloHoy];
+  const colaIds = cola.map((f) => f.mina.id);
+  const fechaDe = (f: Falta) => (f.anterior ? anterior : hoy);
+  const hora = new Date(actualizadoEn).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" });
+
+  const grupo = (titulo: string, tono: "rojo" | "ambar", lista: Falta[], limitar = false) => {
+    if (lista.length === 0) return null;
+    const vista = limitar && !todas ? lista.slice(0, VISIBLES) : lista;
+    return (
+      <section aria-label={`${titulo}: ${lista.length}`}>
+        <h3 className={cn("bg-stone-100 px-4 py-2 text-[13px] font-bold", tono === "rojo" ? "text-rose-800" : "text-amber-800")}>
+          {titulo} · {lista.length}
+        </h3>
+        <ul>
+          {vista.map((f) => (
+            <FilaMina key={f.mina.id} f={f} tono={tono} texto={textoFalta(f, anterior)} anterior={anterior} hoy={hoy} cola={colaIds} onIr={onClose} fecha={fechaDe(f)} />
+          ))}
+        </ul>
+        {limitar && !todas && lista.length > VISIBLES && (
+          <button
+            type="button"
+            onClick={() => setTodas(true)}
+            className={cn("flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-marca-fuerte", FOCO)}
+          >
+            Ver {lista.length - VISIBLES} más <ChevronDown className="size-4" aria-hidden />
+          </button>
+        )}
+      </section>
+    );
+  };
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      aria-labelledby="avisos-titulo"
+      className="mx-0 mt-auto mb-0 flex max-h-[88dvh] w-full max-w-none flex-col overflow-hidden rounded-t-xl bg-panel p-0 pb-[env(safe-area-inset-bottom)] text-tinta shadow-xl backdrop:bg-black/50 open:flex sm:m-auto sm:max-w-lg sm:rounded-xl [&:not([open])]:hidden"
+    >
+      <div className="flex items-start gap-2 border-b border-linea py-3 pr-2 pl-4">
+        <div className="min-w-0 flex-1">
+          <h2 id="avisos-titulo" className="font-display text-lg font-bold">
+            {porQue ? "¿Por qué aparece este aviso?" : "Minas sin registro"}
+          </h2>
+          <p className="text-[13px] text-tinta-suave">{porQue ? "Registro de producción por turno" : `Conteo de las ${hora} · hoy y el día hábil anterior`}</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Cerrar" className={cn("grid size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100", FOCO)}>
+          <X className="size-5" aria-hidden />
+        </button>
+      </div>
+
+      {porQue ? (
+        <div className="grid gap-3 px-4 pt-3 pb-6 text-[15px] leading-relaxed">
+          <p>
+            Cada mina debe registrar su producción <strong>por turno, todos los días</strong>. El aviso cuenta las minas a las que les falta el
+            registro de hoy o del día hábil anterior.
+          </p>
+          <p>
+            <strong className="text-rose-800">Rojo</strong>: le falta el día anterior. <strong className="text-amber-800">Ámbar</strong>: solo
+            hoy, que aún puede registrar.
+          </p>
+          <p>
+            Los domingos no se espera registro. Si una mina no trabajó, toque <strong>Sin producción</strong> en su fila y escriba el motivo:
+            cuenta como registrada y sale del aviso.
+          </p>
+          <button
+            type="button"
+            onClick={() => setPorQue(false)}
+            className={cn("mt-1 h-11 rounded-lg border border-borde-campo text-[15px] font-semibold", FOCO)}
+          >
+            Volver a la lista
+          </button>
+        </div>
+      ) : faltas.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 px-6 pt-6 pb-8 text-center">
+          <p className="font-semibold">Ninguna. Todas las minas activas tienen el registro de hoy y del {fechaLarga(anterior)}.</p>
+          <p className="text-[13px] text-tinta-suave">Cuando a una mina le falte el registro, la campana mostrará cuántas son.</p>
+        </div>
+      ) : (
+        <>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {grupo(`Faltan ${fechaCortaLarga(anterior)} y hoy`, "rojo", dosDias)}
+            {grupo(`Falta ${fechaCortaLarga(anterior)}`, "rojo", soloAnterior)}
+            {grupo("Solo hoy", "ambar", soloHoy, true)}
+          </div>
+          <div className="border-t border-linea bg-panel px-4 pt-3 pb-4">
+            <Link
+              href={hrefRegistro(cola[0].mina.id, fechaDe(cola[0]), colaIds)}
+              onClick={onClose}
+              className={cn("flex h-12 items-center justify-center rounded-lg bg-marca font-bold text-riel hover:bg-marca-hover", FOCO)}
+            >
+              {cola.length === 1 ? "Registrar esta mina" : `Registrar las ${cola.length}, una tras otra`}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setPorQue(true)}
+              className={cn("mt-1 flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-marca-fuerte underline", FOCO)}
+            >
+              <Info className="size-4" aria-hidden /> ¿Por qué aparece este aviso?
+            </button>
+          </div>
+        </>
+      )}
+    </dialog>
+  );
+}
+
+/** "el lunes 7" para los encabezados de grupo. */
+function fechaCortaLarga(fecha: string) {
+  const dias = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+  return `el ${dias[diaSemana(fecha)]} ${Number(fecha.slice(8, 10))}`;
+}
+
+function FilaMina({
+  f,
+  tono,
+  texto,
+  anterior,
+  hoy,
+  cola,
+  fecha,
+  onIr,
+}: {
+  f: Falta;
+  tono: "rojo" | "ambar";
+  texto: string;
+  anterior: string;
+  hoy: string;
+  cola: string[];
+  fecha: string;
+  onIr: () => void;
+}) {
+  const [eligiendoDia, setEligiendoDia] = useState(false);
+  const dosDias = f.anterior && f.hoy;
+  const enlace = cn("inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold", FOCO);
+  return (
+    <li className="border-b border-stone-100">
+      <div className="flex items-center gap-1 py-1.5 pr-2 pl-4">
+        <span className="min-w-0 flex-1 leading-5">
+          <span className="block truncate font-semibold">{f.mina.nombre}</span>
+          <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-semibold", tono === "rojo" ? "text-rose-800" : "text-amber-800")}>
+            <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-rose-700" : "bg-amber-600")} />
+            {texto}
+          </span>
+        </span>
+        {dosDias ? (
+          <button
+            type="button"
+            aria-expanded={eligiendoDia}
+            onClick={() => setEligiendoDia((v) => !v)}
+            className={cn(enlace, "text-marca-fuerte hover:bg-stone-100", eligiendoDia && "bg-stone-100")}
+          >
+            Sin producción
+          </button>
+        ) : (
+          <Link href={hrefRegistro(f.mina.id, fecha, cola, true)} onClick={onIr} className={cn(enlace, "text-marca-fuerte hover:bg-stone-100")}>
+            Sin producción
+          </Link>
+        )}
+        <Link href={hrefRegistro(f.mina.id, fecha, cola)} onClick={onIr} className={cn(enlace, "border border-borde-campo hover:bg-stone-50")}>
+          Registrar
+        </Link>
+      </div>
+      {dosDias && eligiendoDia && (
+        <div role="group" aria-label={`${f.mina.nombre}: ¿qué día no hubo producción?`} className="mx-4 mb-3 rounded-lg bg-stone-100 p-2">
+          <p className="px-2 pt-1 pb-2 text-[13px] font-semibold text-tinta-suave">¿Qué día no hubo producción? Después escribe el motivo.</p>
+          <div className="grid gap-1">
+            <Link href={hrefRegistro(f.mina.id, anterior, cola, true)} onClick={onIr} className={cn("flex min-h-11 items-center rounded-md bg-panel px-3", FOCO)}>
+              {fechaCortaLarga(anterior).replace(/^el /, "El ")} (empiece por este)
+            </Link>
+            <Link href={hrefRegistro(f.mina.id, hoy, cola, true)} onClick={onIr} className={cn("flex min-h-11 items-center rounded-md bg-panel px-3", FOCO)}>
+              Hoy
+            </Link>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}

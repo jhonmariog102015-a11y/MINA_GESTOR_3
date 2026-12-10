@@ -10,6 +10,7 @@ import { useSesion } from "@/lib/datos/sesion";
 import { etiquetaRolDe, puedeConsultar } from "@/lib/permisos";
 import { cerrarSesion } from "@/server/acciones-sesion";
 import { Actualizado } from "./actualizado";
+import { CampanaRegistro } from "./campana-registro";
 import { LogoEmpresa } from "./logo-empresa";
 import { Logotipo } from "./logotipo";
 import { MenuMas } from "./menu-mas";
@@ -71,17 +72,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Barra superior */}
-      <header className="sticky top-0 z-20 border-b border-linea bg-panel/90 backdrop-blur pt-[env(safe-area-inset-top)] print:hidden">
+      {/* Marco en carbón y oro: la barra superior es oscura, como el riel lateral. */}
+      <header className="sticky top-0 z-20 bg-riel pt-[env(safe-area-inset-top)] text-stone-100 print:hidden">
         <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
           <div className="lg:hidden">
             <Marca compacta />
           </div>
-          <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+            {puedeConsultar(rol) && <CampanaRegistro />}
             {puedeConsultar(rol) && <Actualizado />}
             {/* Con barra inferior, en el celular el nombre, la contraseña y la salida están en "Más". */}
             <div className={cn("min-w-0 text-right leading-tight", conBarra && "hidden lg:block")}>
               <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
-              <p className="truncate text-xs text-tinta-suave">{etiquetaRolDe(rol, usuario.minaId)}</p>
+              <p className="truncate text-xs text-marca-claro">{etiquetaRolDe(rol, usuario.minaId)}</p>
             </div>
             <button
               type="button"
@@ -89,7 +92,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-label="Entrar con huella"
               title="Entrar con huella"
               className={cn(
-                "size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta",
+                "size-11 place-items-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white",
                 FOCO,
                 conBarra ? "hidden lg:grid" : "grid",
               )}
@@ -102,7 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-label="Cambiar contraseña"
               title="Cambiar contraseña"
               className={cn(
-                "size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta",
+                "size-11 place-items-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white",
                 FOCO,
                 conBarra ? "hidden lg:grid" : "grid",
               )}
@@ -122,7 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {conBarra && (
         <nav
           aria-label="Principal"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 bg-riel pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
         >
           <ul className="flex">
             {enBarra.map((n) => {
@@ -133,10 +136,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     href={n.href}
                     aria-current={activa ? "page" : undefined}
                     className={cn(
-                      "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium",
-                      activa ? "text-marca-fuerte" : "text-tinta-suave",
+                      "relative flex h-16 flex-col items-center justify-center gap-1 text-xs",
+                      activa ? "font-semibold text-marca-claro" : "font-medium text-stone-300",
                     )}
                   >
+                    {activa && <span aria-hidden className="absolute top-0 left-1/2 h-[3px] w-7 -translate-x-1/2 bg-marca-claro" />}
                     <n.icono className="size-5" aria-hidden />
                     {n.corta}
                   </Link>
@@ -149,10 +153,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setMas(true)}
                 aria-haspopup="dialog"
                 className={cn(
-                  "flex h-16 w-full flex-col items-center justify-center gap-1 text-xs font-medium",
-                  masActivo ? "text-marca-fuerte" : "text-tinta-suave",
+                  "relative flex h-16 w-full flex-col items-center justify-center gap-1 text-xs",
+                  masActivo ? "font-semibold text-marca-claro" : "font-medium text-stone-300",
                 )}
               >
+                {masActivo && <span aria-hidden className="absolute top-0 left-1/2 h-[3px] w-7 -translate-x-1/2 bg-marca-claro" />}
                 <Menu className="size-5" aria-hidden />
                 Más
               </button>
@@ -205,7 +210,7 @@ function BotonSalir({ usuarioId, className, enMenu }: { usuarioId: string; class
         <button
           type="submit"
           aria-label="Cerrar sesión"
-          className={cn("h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-tinta-suave hover:bg-stone-100 hover:text-tinta", FOCO, className)}
+          className={cn("h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-stone-300 hover:bg-white/10 hover:text-white", FOCO, className)}
         >
           <LogOut className="size-4" aria-hidden />
           <span className="hidden sm:inline" aria-hidden>
@@ -224,7 +229,7 @@ function Marca({ compacta }: { compacta?: boolean }) {
       <LogoEmpresa className={compacta ? "size-9" : "size-11 rounded-xl"} />
       {compacta ? (
         <span className="hidden sm:block">
-          <Logotipo conSubtitulo={false} className="text-[17px]" />
+          <Logotipo sobreOscuro conSubtitulo={false} className="text-[17px]" />
         </span>
       ) : (
         <Logotipo sobreOscuro className="text-[19px]" />

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,7 +41,20 @@ export function RegistroView() {
   const alEnviar = (texto: string, pendiente: boolean) => setEnviado({ texto, pendiente });
   const nombreConTitulo = useNombreConTitulo();
   // ?mina=… : la pestaña Novedades de una mina abre el formulario con esa mina elegida.
-  const minaPedida = useSearchParams().get("mina");
+  const params = useSearchParams();
+  const minaPedida = params.get("mina");
+  // Desde la campana: ?fecha=… (el día sin registro), ?sin=1 (marcar sin producción) y ?cola=a,b,c (las minas del aviso, una tras otra).
+  const fechaPedida = params.get("fecha");
+  const sinPedido = params.get("sin") === "1";
+  const cola = (params.get("cola") ?? "").split(",").filter((id) => datos.minas.some((m) => m.id === id));
+  const enCola = tipo === "produccion" && cola.length > 1 && minaPedida !== null && cola.includes(minaPedida);
+  const posicion = enCola ? cola.indexOf(minaPedida) : -1;
+  const siguiente = enCola ? cola[posicion + 1] : undefined;
+  const router = useRouter();
+  const irA = (minaId: string) => {
+    setEnviado(null);
+    router.push(`/registro?${new URLSearchParams({ tipo: "produccion", mina: minaId, cola: cola.join(",") }).toString()}`);
+  };
 
   // Qué minas admite cada formulario lo decide el estado de la mina (src/lib/estado-mina.ts).
   const propias = (m: Mina) => usuario.rol !== "OPERADOR" || !usuario.minaId || m.id === usuario.minaId;
@@ -61,7 +75,10 @@ export function RegistroView() {
               : "Formulario rápido para los encargados de mina y de acopio."
           }
         />
-        {tipos.length > 1 && (
+        {enCola && (
+          <ColaAviso posicion={posicion} total={cola.length} siguiente={siguiente ? datos.minas.find((m) => m.id === siguiente)?.nombre : undefined} onSaltar={siguiente ? () => irA(siguiente) : undefined} />
+        )}
+        {!enCola && tipos.length > 1 && (
           <Tabs
             etiqueta="Tipo de registro"
             activa={tipo}
@@ -94,13 +111,30 @@ export function RegistroView() {
                     ? "Ya aparece en la pestaña Novedades de la mina."
                     : "Ya aparece en el tablero y en la página de la mina."}
               </p>
-              <Button className="mt-5" onClick={() => setEnviado(null)}>
-                Hacer otro registro
-              </Button>
+              {enCola && siguiente ? (
+                <Button className="mt-5" onClick={() => irA(siguiente)}>
+                  Seguir con {datos.minas.find((m) => m.id === siguiente)?.nombre}
+                </Button>
+              ) : enCola ? (
+                <Link href="/tablero" className="mt-5 inline-flex h-11 items-center rounded-lg bg-marca px-4 font-semibold text-riel hover:bg-marca-hover">
+                  Listo: volver al tablero
+                </Link>
+              ) : (
+                <Button className="mt-5" onClick={() => setEnviado(null)}>
+                  Hacer otro registro
+                </Button>
+              )}
             </Card>
           ) : tipo === "produccion" ? (
             minasProduccion.length ? (
-              <FormProduccion minas={minasProduccion} inicial={minaPedida} onEnviado={alEnviar} />
+              <FormProduccion
+                key={`${minaPedida}-${fechaPedida}-${sinPedido}`}
+                minas={minasProduccion}
+                inicial={minaPedida}
+                fechaInicial={fechaPedida}
+                sinProduccionInicial={sinPedido}
+                onEnviado={alEnviar}
+              />
             ) : (
               <SinMinas texto="Su mina no tiene producción habilitada (está en mantenimiento, en cierre o abandonada)." />
             )
@@ -128,4 +162,41 @@ function useNombreConTitulo() {
     const titulo = titulos.find((t) => t.id === mina.tituloId);
     return titulo ? `${mina.nombre} (título ${titulo.codigo})` : mina.nombre;
   };
+}
+
+/** Registro abierto desde la campana: en qué mina de la lista va, con la salida y la opción de saltar. */
+function ColaAviso({ posicion, total, siguiente, onSaltar }: { posicion: number; total: number; siguiente?: string; onSaltar?: () => void }) {
+  return (
+    <div className="mb-4 rounded-xl bg-riel px-4 py-3 text-stone-100">
+      <div className="flex items-center gap-3">
+        <p className="flex-1 text-sm">
+          <span className="font-semibold text-marca-claro">
+            Mina {posicion + 1} de {total}
+          </span>{" "}
+          del aviso{siguiente && <span className="text-stone-300"> · sigue {siguiente}</span>}
+        </p>
+        {onSaltar && (
+          <button type="button" onClick={onSaltar} className="h-11 rounded-lg px-3 text-sm font-semibold text-marca-claro hover:bg-white/10">
+            Saltar
+          </button>
+        )}
+        <Link href="/tablero" className="inline-flex h-11 items-center rounded-lg border border-stone-500 px-3 text-sm font-semibold hover:bg-white/10">
+          Salir
+        </Link>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Avance del aviso"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={posicion + 1}
+        className="mt-2 grid gap-[3px]"
+        style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
+      >
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={i <= posicion ? "h-1 rounded-full bg-marca-claro" : "h-1 rounded-full bg-stone-600"} />
+        ))}
+      </div>
+    </div>
+  );
 }

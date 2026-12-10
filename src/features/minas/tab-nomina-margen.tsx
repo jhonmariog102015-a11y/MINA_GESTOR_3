@@ -149,7 +149,7 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
       <CardHeader titulo="Cómo se calcula el margen" descripcion="Ingresos − nómina (mano de obra) + ajustes" />
       <div className="grid gap-5 p-4 sm:p-5">
         <div>
-          <p className="text-sm font-medium capitalize">Mano de obra de {nombreMes(mes)}</p>
+          <p className="text-sm font-medium">Mano de obra de {nombreMes(mes)}</p>
           <dl className="mt-2 divide-y divide-linea rounded-lg border border-linea text-sm">
             <div className="flex items-center justify-between gap-3 px-3 py-2">
               <dt>Nómina mensual</dt>
@@ -201,7 +201,7 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
         </div>
 
         <div>
-          <p className="text-sm font-medium capitalize">Ajustes de {nombreMes(mes)}</p>
+          <p className="text-sm font-medium">Ajustes de {nombreMes(mes)}</p>
           {ajustes.length === 0 ? (
             <p className="mt-1 text-sm text-tinta-suave">Sin ajustes este mes.</p>
           ) : (

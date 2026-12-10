@@ -16,6 +16,7 @@ import { puedeConsultar, puedeEditar } from "@/lib/permisos";
 import { EstadoMinaBadge } from "./estado-mina";
 import { Badge } from "@/components/ui/badge";
 import { RequerimientosCard } from "@/features/requerimientos/requerimientos-card";
+import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
 import { NuevaMinaDialog, TituloDialog } from "./formularios";
 import { useTituloDePestana } from "@/lib/use-titulo-pestana";
 
@@ -106,9 +107,11 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
         })}
       </div>
 
-      <div className="mt-5">
-        <RequerimientosCard tituloId={tituloId} />
-      </div>
+      {MOSTRAR_REQUERIMIENTOS && (
+        <div className="mt-5">
+          <RequerimientosCard tituloId={tituloId} />
+        </div>
+      )}
 
       {editando && <TituloDialog titulo={titulo} onClose={() => setEditando(false)} />}
       {nueva && <NuevaMinaDialog onClose={() => setNueva(false)} tituloId={titulo.id} tituloCodigo={titulo.codigo} />}

@@ -15,6 +15,7 @@ import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
 import { puedeEditarEmpresa } from "@/lib/permisos";
 import type { Empresa } from "@/lib/types";
+import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
 
 const PORTADAS = [
   { url: "/marca/carbotrans-portada-dorada.jpg", nombre: "Versión dorada", alt: "Logo de Carbotrans Colombia en dorado sobre carbón" },
@@ -150,7 +151,7 @@ export function EmpresaView() {
               <Th>Titular</Th>
               <Th>Relación</Th>
               <Th num>Minas</Th>
-              <Th num>Requerimientos abiertos</Th>
+              {MOSTRAR_REQUERIMIENTOS && <Th num>Requerimientos abiertos</Th>}
             </tr>
           </thead>
           <tbody>
@@ -167,7 +168,7 @@ export function EmpresaView() {
                   <Badge tono={t.relacion === "OPERADOR" ? "info" : "marca"}>{t.relacion === "OPERADOR" ? "Operador" : "Titular"}</Badge>
                 </Td>
                 <Td num>{datos.minas.filter((m) => m.tituloId === t.id).length}</Td>
-                <Td num>{datos.requerimientos.filter((r) => r.tituloId === t.id && r.estado !== "CUMPLIDO").length}</Td>
+                {MOSTRAR_REQUERIMIENTOS && <Td num>{datos.requerimientos.filter((r) => r.tituloId === t.id && r.estado !== "CUMPLIDO").length}</Td>}
               </tr>
             ))}
           </tbody>

@@ -475,6 +475,41 @@ export async function corregirRegalia(registroId: string, cambios: { toneladasDe
   }, { accion: "Corrigió regalía", detalle: async (r) => `${await nombreMina(r.minaId)}, ${r.mes}/${r.anio} (revisión ${r.revision}): ${r.historial.at(-1)?.descripcion ?? ""}` });
 }
 
+/**
+ * Declara varios meses de regalías de una mina a la vez, o deshace la declaración (vuelve a pendiente).
+ * Para declarar, cada mes debe haber terminado y tener su soporte en PDF. Las toneladas no cambian:
+ * se declara lo que está en su revisión actual, y el valor en pesos sale del precio base de la UPME.
+ */
+export async function cambiarEstadoRegalias(
+  idsCrudos: string[],
+  estadoCrudo: "DECLARADO" | "PENDIENTE",
+): Promise<Resultado<{ minaId: string; cambios: { id: string; estado: "DECLARADO" | "PENDIENTE"; mes: number; anio: number }[] }>> {
+  return conPermiso(
+    puedeEditar,
+    async () => {
+      const ids = z.array(z.string().min(1)).min(1, "Elija al menos un mes.").max(24).parse(idsCrudos);
+      const estado = z.enum(["DECLARADO", "PENDIENTE"]).parse(estadoCrudo);
+      const filas = await db.regalia.findMany({ where: { id: { in: ids } }, include: { archivoSoporte: { select: { regaliaId: true } } } });
+      if (filas.length !== ids.length) throw new ErrorDeAccion("Alguno de los meses ya no existe. Actualice la página.");
+      const minaId = filas[0].minaId;
+      if (filas.some((f) => f.minaId !== minaId)) throw new ErrorDeAccion("Los meses deben ser de la misma mina.");
+      if (estado === "DECLARADO") {
+        const hoy = hoyEnColombia();
+        const [anioHoy, mesHoy] = [Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7))];
+        const enCurso = filas.find((f) => f.anio > anioHoy || (f.anio === anioHoy && f.mes >= mesHoy));
+        if (enCurso) throw new ErrorDeAccion("Un mes se declara cuando ya terminó.");
+        if (filas.some((f) => !f.archivoSoporte)) throw new ErrorDeAccion("Cada mes necesita su soporte en PDF antes de declararlo.");
+      }
+      await db.regalia.updateMany({ where: { id: { in: ids } }, data: { estado } });
+      return { minaId, cambios: filas.map((f) => ({ id: f.id, estado, mes: f.mes, anio: f.anio })) };
+    },
+    {
+      accion: estadoCrudo === "DECLARADO" ? "Declaró regalías" : "Deshizo una declaración de regalías",
+      detalle: async (r) => `${await nombreMina(r.minaId)}: ${r.cambios.map((c) => `${c.mes}/${c.anio}`).join(", ")}`,
+    },
+  );
+}
+
 // Soportes de regalías
 
 // (Un archivo "use server" solo puede exportar funciones: el límite queda privado; la interfaz repite 5 MB.)

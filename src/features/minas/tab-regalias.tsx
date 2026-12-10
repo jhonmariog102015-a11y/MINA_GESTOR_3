@@ -18,6 +18,7 @@ import { trimestreDeMes } from "@/lib/calculos";
 import { ETIQUETA_TIPO_CARBON, TIPO_CARBON_EN_FRASE, precioBaseDe } from "@/lib/regalias";
 import { puedeCorregir, puedeEditar } from "@/lib/permisos";
 import type { Mina, Regalia } from "@/lib/types";
+import { RegaliasCelular } from "./regalias-celular";
 
 const MAX_PDF_MB = 5;
 
@@ -79,7 +80,9 @@ function SoporteCelda({ regalia, puedeSubir }: { regalia: Regalia; puedeSubir: b
 
 export function TabRegalias({ mina }: { mina: Mina }) {
   const datos = useDatos();
-  const anio = Number(datos.hoy.slice(0, 4));
+  // Años con regalías de la mina, más el actual. El año elegido vale para el celular y para la tabla ancha.
+  const anios = [...new Set([Number(datos.hoy.slice(0, 4)), ...datos.regalias.filter((r) => r.minaId === mina.id).map((r) => r.anio)])].sort();
+  const [anio, setAnio] = useState(Number(datos.hoy.slice(0, 4)));
   const { rol } = useSesion();
   const avisar = useAviso();
   const [corrigiendo, setCorrigiendo] = useState<Regalia | null>(null);
@@ -99,94 +102,98 @@ export function TabRegalias({ mina }: { mina: Mina }) {
   }
 
   return (
-    <Card>
-      <CardHeader
-        titulo={`Regalías ${anio}`}
-        descripcion={`Toneladas declaradas y precio base de liquidación de la UPME para carbón ${TIPO_CARBON_EN_FRASE[mina.tipoCarbon]} de consumo interno, por mes y trimestre`}
-        accion={
-          <div className="flex gap-2">
-            <ExportButtons que="las regalías" />
-          </div>
-        }
-      />
-      <TableWrap titulo="Regalías de la mina por mes">
-        <thead>
-          <tr>
-            <Th>Mes</Th>
-            <Th num>Toneladas declaradas</Th>
-            <Th num>Precio base de liquidación</Th>
-            <Th>Tipo de carbón</Th>
-            <Th>Estado</Th>
-            <Th>Rev.</Th>
-            <Th>Soporte</Th>
-            {editor && <Th><span className="sr-only">Acciones</span></Th>}
-          </tr>
-        </thead>
-        <tbody>
-          {trimestres.map(({ t, meses }) =>
-            meses.length === 0 ? null : (
-              <Fragment key={t}>
-                {meses.map((r) => (
-                  <tr key={r.id} className="hover:bg-stone-50">
-                    <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium capitalize">
-                      {nombreMes(r.mes)}
-                    </th>
-                    <Td num>{fmtEntero(r.toneladasDeclaradas)}</Td>
-                    <Td num className="whitespace-nowrap">{fmtPrecio(precioBase(r.mes))}</Td>
-                    <Td className="whitespace-nowrap text-tinta-suave">{tipo}</Td>
-                    <Td>
-                      <Badge tono={r.estado === "DECLARADO" ? "exito" : "acopio"}>
-                        {r.estado === "DECLARADO" ? "Declarado" : "Pendiente"}
-                      </Badge>
-                    </Td>
-                    <Td>
-                      <RevisionBadge registro={r} titulo={`Regalías de ${nombreMes(r.mes)}`} />
-                    </Td>
-                    <Td>
-                      <SoporteCelda regalia={r} puedeSubir={puedeEditar(rol)} />
-                    </Td>
-                    {editor && (
-                      <Td>
-                        <button
-                          type="button"
-                          onClick={() => setCorrigiendo(r)}
-                          className="inline-flex items-center gap-1 text-sm text-marca-fuerte hover:underline"
-                        >
-                          <Pencil className="size-3.5" aria-hidden /> Corregir
-                        </button>
-                      </Td>
-                    )}
-                  </tr>
-                ))}
-                <tr className="bg-stone-50 font-semibold">
-                  <th scope="row" className="border-b border-linea px-3 py-2.5 text-left">
-                    Trimestre {t}
-                  </th>
-                  <Td num>{fmtEntero(meses.reduce((s, r) => s + r.toneladasDeclaradas, 0))}</Td>
-                  <Td num className="whitespace-nowrap">{fmtPrecio(precioBase(meses[0].mes))}</Td>
-                  <Td colSpan={editor ? 5 : 4} />
-                </tr>
-              </Fragment>
-            ),
-          )}
-        </tbody>
-      </TableWrap>
-
-      {corrigiendo && (
-        <CorregirDialog
-          key={corrigiendo.id}
-          abierto
-          onClose={() => setCorrigiendo(null)}
-          titulo={`Corregir regalías de ${nombreMes(corrigiendo.mes)}`}
-          revisionActual={corrigiendo.revision}
-          campos={[{ clave: "toneladasDeclaradas", etiqueta: "Toneladas declaradas", valor: corrigiendo.toneladasDeclaradas }]}
-          onGuardar={async (v, motivo) => {
-            const ok = await datos.corregirRegalia(corrigiendo.id, { toneladasDeclaradas: v.toneladasDeclaradas }, motivo);
-            if (ok) avisar(`Regalía corregida: ahora está en la revisión ${corrigiendo.revision + 1}.`);
-            return ok;
-          }}
+    <>
+      <RegaliasCelular mina={mina} anios={anios} anio={anio} onAnio={setAnio} />
+      {/* En el celular esta tabla queda oculta, pero sigue en la página: el Excel y el PDF la leen. */}
+      <Card className="hidden sm:block">
+        <CardHeader
+          titulo={`Regalías ${anio}`}
+          descripcion={`Toneladas declaradas y precio base de liquidación de la UPME para carbón ${TIPO_CARBON_EN_FRASE[mina.tipoCarbon]} de consumo interno, por mes y trimestre`}
+          accion={
+            <div className="flex gap-2">
+              <ExportButtons que="las regalías" />
+            </div>
+          }
         />
-      )}
-    </Card>
+        <TableWrap titulo="Regalías de la mina por mes">
+          <thead>
+            <tr>
+              <Th>Mes</Th>
+              <Th num>Toneladas declaradas</Th>
+              <Th num>Precio base de liquidación</Th>
+              <Th>Tipo de carbón</Th>
+              <Th>Estado</Th>
+              <Th>Rev.</Th>
+              <Th>Soporte</Th>
+              {editor && <Th><span className="sr-only">Acciones</span></Th>}
+            </tr>
+          </thead>
+          <tbody>
+            {trimestres.map(({ t, meses }) =>
+              meses.length === 0 ? null : (
+                <Fragment key={t}>
+                  {meses.map((r) => (
+                    <tr key={r.id} className="hover:bg-stone-50">
+                      <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium capitalize">
+                        {nombreMes(r.mes)}
+                      </th>
+                      <Td num>{fmtEntero(r.toneladasDeclaradas)}</Td>
+                      <Td num className="whitespace-nowrap">{fmtPrecio(precioBase(r.mes))}</Td>
+                      <Td className="whitespace-nowrap text-tinta-suave">{tipo}</Td>
+                      <Td>
+                        <Badge tono={r.estado === "DECLARADO" ? "exito" : "acopio"}>
+                          {r.estado === "DECLARADO" ? "Declarado" : "Pendiente"}
+                        </Badge>
+                      </Td>
+                      <Td>
+                        <RevisionBadge registro={r} titulo={`Regalías de ${nombreMes(r.mes)}`} />
+                      </Td>
+                      <Td>
+                        <SoporteCelda regalia={r} puedeSubir={puedeEditar(rol)} />
+                      </Td>
+                      {editor && (
+                        <Td>
+                          <button
+                            type="button"
+                            onClick={() => setCorrigiendo(r)}
+                            className="inline-flex items-center gap-1 text-sm text-marca-fuerte hover:underline"
+                          >
+                            <Pencil className="size-3.5" aria-hidden /> Corregir
+                          </button>
+                        </Td>
+                      )}
+                    </tr>
+                  ))}
+                  <tr className="bg-stone-50 font-semibold">
+                    <th scope="row" className="border-b border-linea px-3 py-2.5 text-left">
+                      Trimestre {t}
+                    </th>
+                    <Td num>{fmtEntero(meses.reduce((s, r) => s + r.toneladasDeclaradas, 0))}</Td>
+                    <Td num className="whitespace-nowrap">{fmtPrecio(precioBase(meses[0].mes))}</Td>
+                    <Td colSpan={editor ? 5 : 4} />
+                  </tr>
+                </Fragment>
+              ),
+            )}
+          </tbody>
+        </TableWrap>
+
+        {corrigiendo && (
+          <CorregirDialog
+            key={corrigiendo.id}
+            abierto
+            onClose={() => setCorrigiendo(null)}
+            titulo={`Corregir regalías de ${nombreMes(corrigiendo.mes)}`}
+            revisionActual={corrigiendo.revision}
+            campos={[{ clave: "toneladasDeclaradas", etiqueta: "Toneladas declaradas", valor: corrigiendo.toneladasDeclaradas }]}
+            onGuardar={async (v, motivo) => {
+              const ok = await datos.corregirRegalia(corrigiendo.id, { toneladasDeclaradas: v.toneladasDeclaradas }, motivo);
+              if (ok) avisar(`Regalía corregida: ahora está en la revisión ${corrigiendo.revision + 1}.`);
+              return ok;
+            }}
+          />
+        )}
+      </Card>
+    </>
   );
 }

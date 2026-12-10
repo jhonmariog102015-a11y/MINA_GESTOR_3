@@ -111,6 +111,14 @@ function crearAcciones(
       ejecutar(() => acciones.borrarNovedad(id, motivo), (borrada, d) => ({ ...d, novedades: d.novedades.filter((n) => n.id !== borrada) })),
     corregirRegalia: (id: string, cambios: { toneladasDeclaradas: number }, motivo: string) =>
       ejecutar(() => acciones.corregirRegalia(id, cambios, motivo), (r, d) => ({ ...d, regalias: reemplazar(d.regalias, r, porId) })),
+    cambiarEstadoRegalias: (ids: string[], estado: "DECLARADO" | "PENDIENTE") =>
+      ejecutar(() => acciones.cambiarEstadoRegalias(ids, estado), (r, d) => ({
+        ...d,
+        regalias: d.regalias.map((x) => {
+          const c = r.cambios.find((y) => y.id === x.id);
+          return c ? { ...x, estado: c.estado } : x;
+        }),
+      })),
     subirSoporteRegalia: (regaliaId: string, formulario: FormData) =>
       ejecutar(() => acciones.subirSoporteRegalia(regaliaId, formulario), (s, d) => ({
         ...d,

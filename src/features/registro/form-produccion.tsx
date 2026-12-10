@@ -98,7 +98,8 @@ export function FormProduccion({
   return (
     <Card className="p-4 sm:p-6">
       <form
-        className="grid gap-5"
+        // Computador: datos del turno a la izquierda; equivalencia, observaciones y Enviar a la derecha, visibles sin bajar.
+        className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start lg:gap-x-8"
         onSubmit={async (e) => {
           e.preventDefault();
           setGuardando(true);
@@ -124,6 +125,7 @@ export function FormProduccion({
           }
         }}
       >
+        <div className="grid gap-5">
         {compacto && !cambiandoLugar ? (
           <div className="-mb-1 flex items-center gap-2 rounded-lg border border-linea bg-stone-50 py-1 pr-1 pl-3">
             <p className="min-w-0 flex-1 text-sm leading-snug">
@@ -172,16 +174,8 @@ export function FormProduccion({
         {!sinProduccion && (
           <>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Contador etiqueta="Coches de carbón" valor={carbon} onChange={setCarbon} ayuda={ayudaUltimo((p) => p.cochesCarbon)} />
-          <Contador etiqueta="Coches de peña" valor={pena} onChange={setPena} ayuda={ayudaUltimo((p) => p.cochesPena)} />
-        </div>
-        <div className="rounded-xl bg-stone-50 p-4 text-sm">
-          <p className="text-tinta-suave">
-            Con coche de <strong className="text-tinta">{fmtUno(mina.capacidadCocheTon)} t</strong> esto equivale a:
-          </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums">
-            {fmtUno(toneladas(carbon, mina.capacidadCocheTon))} t de carbón · {fmtUno(toneladas(pena, mina.capacidadCocheTon))} t de peña
-          </p>
+          <Contador etiqueta="Coches de carbón" valor={carbon} onChange={setCarbon} ayuda={ayudaUltimo((p) => p.cochesCarbon)} referencia={ultimo?.cochesCarbon} />
+          <Contador etiqueta="Coches de peña" valor={pena} onChange={setPena} ayuda={ayudaUltimo((p) => p.cochesPena)} referencia={ultimo?.cochesPena} />
         </div>
           </>
         )}
@@ -203,6 +197,20 @@ export function FormProduccion({
               ))}
             </div>
           </fieldset>
+        )}
+        </div>
+        <div className="grid gap-5 lg:sticky lg:top-[5rem]">
+        {!sinProduccion && (
+          <>
+        <div className="rounded-xl bg-stone-50 p-4 text-sm">
+          <p className="text-tinta-suave">
+            Con coche de <strong className="text-tinta">{fmtUno(mina.capacidadCocheTon)} t</strong> esto equivale a:
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">
+            {fmtUno(toneladas(carbon, mina.capacidadCocheTon))} t de carbón · {fmtUno(toneladas(pena, mina.capacidadCocheTon))} t de peña
+          </p>
+        </div>
+          </>
         )}
         {(!sinProduccion || motivo !== "") && (
           <Field etiqueta={!sinProduccion ? "Observaciones (opcional)" : motivo === "Otro" ? "¿Qué pasó?" : "Detalle (opcional)"}>
@@ -236,6 +244,7 @@ export function FormProduccion({
             {guardando ? "Guardando…" : "Enviar registro"}
           </Button>
         </BarraEnviar>
+        </div>
       </form>
     </Card>
   );

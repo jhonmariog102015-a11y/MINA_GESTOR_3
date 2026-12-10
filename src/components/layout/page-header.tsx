@@ -21,12 +21,12 @@ export function PageHeader({
       <div className="min-w-0">
         {migas && (
           <nav aria-label="Ruta" className="mb-1.5 flex flex-wrap items-center gap-1 text-sm text-tinta-suave">
-            {migas.map((m) => (
+            {migas.map((m, i) => (
               <span key={m.href} className="flex items-center gap-1">
+                {i > 0 && <ChevronRight className="size-3.5" aria-hidden />}
                 <Link href={m.href} className="hover:text-tinta hover:underline">
                   {m.etiqueta}
                 </Link>
-                <ChevronRight className="size-3.5" aria-hidden />
               </span>
             ))}
           </nav>

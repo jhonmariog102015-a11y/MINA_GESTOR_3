@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Fingerprint } from "lucide-react";
 import { WebAuthnAbortService, startAuthentication } from "@simplewebauthn/browser";
 import { mensajeErrorHuella } from "@/lib/huella";
@@ -20,10 +20,22 @@ export function BotonHuella({ principal = false, separador = true }: { principal
   const soportada = useHuellaDisponible();
   const [estado, setEstado] = useState<Estado>("listo");
   const [error, setError] = useState<string | null>(null);
+  // Si el lector no responde en 15 s, se ofrece la contraseña (el botón de la pantalla se resalta solo).
+  const [lento, setLento] = useState(false);
+  useEffect(() => {
+    if (estado !== "esperando") return;
+    const t = window.setTimeout(() => setLento(true), 15_000);
+    return () => {
+      window.clearTimeout(t);
+      setLento(false);
+    };
+  }, [estado]);
 
   if (!soportada) return null;
 
   async function entrar() {
+    // Mientras el formulario está entrando con la contraseña, la huella espera.
+    if (document.querySelector("form[data-entrando]")) return;
     setEstado("esperando");
     setError(null);
     try {
@@ -63,12 +75,14 @@ export function BotonHuella({ principal = false, separador = true }: { principal
 
   if (estado === "esperando") {
     return (
-      <div className="flex flex-col items-center gap-3 pt-2" role="status" aria-live="polite">
+      <div className="flex flex-col items-center gap-3 pt-2" role="status" aria-live="polite" data-huella-lenta={lento || undefined}>
         <span className="grid size-24 place-items-center rounded-full border-[3px] border-marca-claro text-marca-claro shadow-[0_0_0_8px_rgb(226_194_122/0.15)]">
           <Fingerprint className="size-12" strokeWidth={1.6} aria-hidden />
         </span>
         <p className="text-[17px] font-semibold text-white">Ponga el dedo en el lector</p>
-        <p className="-mt-2 text-sm text-stone-400">Esperando la huella…</p>
+        <p className={cn("-mt-2 text-center text-sm", lento ? "text-marca-claro" : "text-stone-400")}>
+          {lento ? "¿El lector no responde? Puede entrar con la contraseña." : "Esperando la huella…"}
+        </p>
         <button
           type="button"
           onClick={() => WebAuthnAbortService.cancelCeremony()}
@@ -95,6 +109,8 @@ export function BotonHuella({ principal = false, separador = true }: { principal
         className={cn(
           "flex items-center justify-center gap-2.5 rounded-md text-base",
           principal ? "h-14 bg-marca font-bold text-riel hover:bg-marca-hover" : "h-[50px] border border-[#8c7a66] font-semibold text-marca-claro hover:bg-white/5",
+          // Apagado mientras se entra con la contraseña.
+          "[body:has(form[data-entrando])_&]:pointer-events-none [body:has(form[data-entrando])_&]:opacity-45",
           FOCO_OSCURO,
         )}
       >

@@ -53,7 +53,12 @@ export function PantallaIngreso({ aviso }: { aviso?: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setConClave(true)}
-          className={cn("flex h-[50px] items-center justify-center gap-2.5 rounded-md border border-[#8c7a66] text-base font-semibold text-marca-claro hover:bg-white/5", FOCO_OSCURO)}
+          className={cn(
+            "flex h-[50px] items-center justify-center gap-2.5 rounded-md border border-[#8c7a66] text-base font-semibold text-marca-claro hover:bg-white/5",
+            // Si el lector tarda, la contraseña pasa a ser el camino principal.
+            "[body:has([data-huella-lenta])_&]:border-marca [body:has([data-huella-lenta])_&]:bg-marca [body:has([data-huella-lenta])_&]:font-bold [body:has([data-huella-lenta])_&]:text-riel",
+            FOCO_OSCURO,
+          )}
         >
           <Lock className="size-5" aria-hidden /> Entrar con la contraseña
         </button>

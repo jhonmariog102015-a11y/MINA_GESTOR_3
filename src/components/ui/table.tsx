@@ -25,7 +25,7 @@ export function Th({ className, num, ...props }: React.ThHTMLAttributes<HTMLTabl
     <th
       scope="col"
       className={cn(
-        "sticky top-0 z-10 border-b border-linea bg-stone-50 px-3 py-2.5 text-xs font-semibold tracking-wide text-tinta-suave uppercase whitespace-nowrap",
+        "sticky top-0 z-10 border-b border-linea bg-stone-50 px-3 py-2.5 text-[13px] font-semibold text-tinta-suave whitespace-nowrap",
         num ? "text-right" : "text-left",
         className,
       )}

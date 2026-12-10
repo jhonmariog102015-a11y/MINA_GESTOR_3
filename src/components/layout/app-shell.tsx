@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useCerrarDetalles } from "@/lib/use-cerrar-detalles";
 import { usePathname } from "next/navigation";
-import { Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
+import { ChevronDown, Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
 import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
 import { HuellaDialog } from "@/components/huella-dialog";
 import { useSesion } from "@/lib/datos/sesion";
@@ -85,7 +86,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {puedeConsultar(rol) && <CampanaRegistro />}
             {puedeConsultar(rol) && <Actualizado />}
             {/* Con barra inferior, en el celular el nombre, la contraseña y la salida están en "Más". */}
-            <div className={cn("min-w-0 text-right leading-tight", conBarra && "hidden lg:block")}>
+            {/* Computador: nombre, huella, contraseña y salida van juntos en el menú del usuario. */}
+            <MenuUsuario
+              nombre={usuario.nombre}
+              rol={etiquetaRolDe(rol, usuario.minaId)}
+              onHuella={() => setHuella(true)}
+              onClave={() => setCambiarClave(true)}
+              salir={<BotonSalir usuarioId={usuario.id} enMenu />}
+            />
+            <div className={cn("min-w-0 text-right leading-tight lg:hidden", conBarra && "hidden")}>
               <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
               <p className="truncate text-xs text-marca-claro">{etiquetaRolDe(rol, usuario.minaId)}</p>
             </div>
@@ -97,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={cn(
                 "size-11 place-items-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white",
                 FOCO,
-                conBarra ? "hidden lg:grid" : "grid",
+                conBarra ? "hidden" : "grid lg:hidden",
               )}
             >
               <Fingerprint className="size-[18px]" aria-hidden />
@@ -110,12 +119,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={cn(
                 "size-11 place-items-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white",
                 FOCO,
-                conBarra ? "hidden lg:grid" : "grid",
+                conBarra ? "hidden" : "grid lg:hidden",
               )}
             >
               <KeyRound className="size-[18px]" aria-hidden />
             </button>
-            <BotonSalir usuarioId={usuario.id} className={cn("ml-2", conBarra ? "hidden lg:flex" : "flex")} />
+            <BotonSalir usuarioId={usuario.id} className={cn("ml-2", conBarra ? "hidden" : "flex lg:hidden")} />
           </div>
         </div>
       </header>
@@ -185,6 +194,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       )}
     </div>
+  );
+}
+
+/** Menú del usuario en el computador: un clic en el nombre muestra las acciones con su nombre escrito (no solo iconos). */
+function MenuUsuario({ nombre, rol, onHuella, onClave, salir }: { nombre: string; rol: string; onHuella: () => void; onClave: () => void; salir: React.ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useCerrarDetalles(ref);
+  const item = "flex h-11 w-full items-center gap-3 rounded-lg px-3 text-[15px] text-tinta hover:bg-stone-50";
+  const cerrarY = (f: () => void) => () => {
+    if (ref.current) ref.current.open = false;
+    f();
+  };
+  return (
+    <details ref={ref} className="group relative hidden lg:block">
+      <summary
+        className={cn(
+          "flex h-11 cursor-pointer list-none items-center gap-2 rounded-lg pr-2 pl-3 text-right leading-tight hover:bg-white/10 group-open:bg-white/10 [&::-webkit-details-marker]:hidden",
+          FOCO,
+        )}
+      >
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{nombre}</span>
+          <span className="block truncate text-xs text-marca-claro">{rol}</span>
+        </span>
+        <ChevronDown className="size-4 text-stone-400 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="absolute top-full right-0 z-30 mt-2 w-72 rounded-xl bg-panel p-1.5 text-tinta shadow-[0_18px_48px_rgb(0_0_0/0.28),0_0_0_1px_rgb(0_0_0/0.06)]">
+        <button type="button" onClick={cerrarY(onHuella)} className={item}>
+          <Fingerprint className="size-5 text-tinta-suave" aria-hidden /> Usar huella en este equipo
+        </button>
+        <button type="button" onClick={cerrarY(onClave)} className={item}>
+          <KeyRound className="size-5 text-tinta-suave" aria-hidden /> Cambiar contraseña
+        </button>
+        <div className="my-1 border-t border-linea" />
+        {salir}
+      </div>
+    </details>
   );
 }
 

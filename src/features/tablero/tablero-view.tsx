@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Gauge, HardHat, Pickaxe, Truck } from "lucide-react";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
@@ -82,26 +81,22 @@ export function TableroView() {
           valor={fmtTon(m.produccion.tonCarbon)}
           detalle={`${fmtEntero(m.produccion.cochesCarbon)} coches · peña ${fmtTon(m.produccion.tonPena)}`}
           acento="carbon"
-          icono={<Pickaxe className="size-4" aria-hidden />}
         />
         <StatCard
           etiqueta="Despachado en acopio"
           valor={fmtTon(m.despacho.toneladas)}
           detalle={`${fmtEntero(m.despacho.viajes)} viajes · cenizas ${fmtPct(m.despacho.cenizasPct)}`}
           acento="acopio"
-          icono={<Truck className="size-4" aria-hidden />}
         />
         <StatCard
           etiqueta="Personal bajo tierra"
           valor={fmtEntero(m.efectivo)}
           detalle={`de ${fmtEntero(m.nomina)} en nómina activa`}
-          icono={<HardHat className="size-4" aria-hidden />}
         />
         <StatCard
           etiqueta="Rendimiento por hombre"
           valor={m.rendimiento === null ? "—" : `${fmtDos(m.rendimiento)} t`}
           detalle="por persona bajo tierra al día"
-          icono={<Gauge className="size-4" aria-hidden />}
         />
       </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/cn";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -64,7 +65,8 @@ export function RegistroView() {
 
   return (
     <Restringido permitido={puedeRegistrar}>
-      <div className="mx-auto max-w-xl">
+      {/* El registro de producción usa dos columnas en el computador; los demás formularios siguen angostos. */}
+      <div className={cn("mx-auto max-w-xl", tipo === "produccion" && !enviado && "lg:max-w-4xl")}>
         <PageHeader
           titulo="Registro diario"
           descripcion={

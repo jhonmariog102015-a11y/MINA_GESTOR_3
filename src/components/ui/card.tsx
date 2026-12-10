@@ -30,14 +30,12 @@ export function StatCard({
   valor,
   detalle,
   acento,
-  icono,
   className,
 }: {
   etiqueta: string;
   valor: string;
   detalle?: React.ReactNode;
   acento?: "carbon" | "acopio" | "marca";
-  icono?: React.ReactNode;
   className?: string;
 }) {
   // El color de la serie va en un punto junto a la etiqueta (no en una franja al borde de la tarjeta).
@@ -51,7 +49,6 @@ export function StatCard({
           {punto && <span className={cn("size-2 shrink-0 translate-y-[-1px] rounded-full", punto)} aria-hidden />}
           {etiqueta}
         </span>
-        {icono}
       </div>
       <p className="mt-1.5 font-display text-lg font-bold whitespace-nowrap tabular-nums tracking-tight @[12.5rem]:text-2xl">
         {valor}

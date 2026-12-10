@@ -23,7 +23,7 @@ const EJE = { fontSize: 12, fill: "#78716c" };
 const textoLeyenda = (valor: string) => <span style={{ color: "#44403c" }}>{valor}</span>;
 const CARBON = "#292524";
 const PENA = "#a8a29e";
-const ACOPIO = "#3b6a8c";
+const ACOPIO = "#a07a2c";
 const MARCA = "#a8822f";
 
 export type Unidad = "toneladas" | "coches";

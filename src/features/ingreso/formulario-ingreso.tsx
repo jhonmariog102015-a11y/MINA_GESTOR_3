@@ -53,6 +53,7 @@ export function FormularioIngreso() {
         if (email) recordarCorreo(email, recordar);
       }}
       className="mt-5 flex flex-col gap-3.5"
+      data-entrando={enviando || undefined}
       noValidate
     >
       <div className="flex flex-col gap-1.5">
@@ -161,7 +162,7 @@ export function FormularioIngreso() {
         className={cn(
           "flex h-[50px] items-center justify-center gap-2.5 rounded-md text-base",
           enPausa
-            ? "border border-[#5a4a32] bg-[#241f19] font-semibold text-[#eadfc8]"
+            ? "bg-[#241f19] font-semibold text-[#eadfc8]/60"
             : "bg-marca font-bold text-riel hover:bg-marca-hover disabled:bg-[#6b5a32] disabled:text-[#efe5cf]",
           FOCO_OSCURO,
         )}

@@ -94,7 +94,7 @@ function conLimite<T>(promesa: Promise<T>): Promise<T | typeof SIN_RESPUESTA> {
 }
 
 function crearAcciones(
-  ejecutar: <T>(llamada: () => Promise<Resultado<T>>, aplicar: (dato: T, d: DatosApp) => DatosApp) => Promise<boolean>,
+  ejecutar: <T>(llamada: () => Promise<Resultado<T>>, aplicar: (dato: T, d: DatosApp) => DatosApp, sinAviso?: boolean) => Promise<boolean>,
 ) {
   return {
     registrarProduccion: (entrada: EntradaProduccion) =>
@@ -111,19 +111,28 @@ function crearAcciones(
       ejecutar(() => acciones.borrarNovedad(id, motivo), (borrada, d) => ({ ...d, novedades: d.novedades.filter((n) => n.id !== borrada) })),
     corregirRegalia: (id: string, cambios: { toneladasDeclaradas: number }, motivo: string) =>
       ejecutar(() => acciones.corregirRegalia(id, cambios, motivo), (r, d) => ({ ...d, regalias: reemplazar(d.regalias, r, porId) })),
-    cambiarEstadoRegalias: (ids: string[], estado: "DECLARADO" | "PENDIENTE") =>
-      ejecutar(() => acciones.cambiarEstadoRegalias(ids, estado), (r, d) => ({
-        ...d,
-        regalias: d.regalias.map((x) => {
-          const c = r.cambios.find((y) => y.id === x.id);
-          return c ? { ...x, estado: c.estado } : x;
+    /** `sinAviso`: la pantalla muestra el error en su sitio (no se repite en el aviso general). */
+    cambiarEstadoRegalias: (ids: string[], estado: "DECLARADO" | "PENDIENTE", sinAviso = false) =>
+      ejecutar(
+        () => acciones.cambiarEstadoRegalias(ids, estado),
+        (r, d) => ({
+          ...d,
+          regalias: d.regalias.map((x) => {
+            const c = r.cambios.find((y) => y.id === x.id);
+            return c ? { ...x, estado: c.estado } : x;
+          }),
         }),
-      })),
-    subirSoporteRegalia: (regaliaId: string, formulario: FormData) =>
-      ejecutar(() => acciones.subirSoporteRegalia(regaliaId, formulario), (s, d) => ({
-        ...d,
-        regalias: d.regalias.map((r) => (r.id === s.regaliaId ? { ...r, soporte: s.nombre } : r)),
-      })),
+        sinAviso,
+      ),
+    subirSoporteRegalia: (regaliaId: string, formulario: FormData, sinAviso = false) =>
+      ejecutar(
+        () => acciones.subirSoporteRegalia(regaliaId, formulario),
+        (s, d) => ({
+          ...d,
+          regalias: d.regalias.map((r) => (r.id === s.regaliaId ? { ...r, soporte: s.nombre } : r)),
+        }),
+        sinAviso,
+      ),
     guardarMeta: (meta: MetaProduccion) =>
       ejecutar(() => acciones.guardarMeta(meta), (m, d) => ({ ...d, metas: reemplazar(d.metas, m, (x) => x.minaId) })),
     subirNomina: (entrada: EntradaNomina) =>
@@ -225,17 +234,18 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
   const router = useRouter();
 
   const ejecutar = useCallback(
-    async <T,>(llamada: () => Promise<Resultado<T>>, aplicar: (dato: T, d: DatosApp) => DatosApp) => {
+    async <T,>(llamada: () => Promise<Resultado<T>>, aplicar: (dato: T, d: DatosApp) => DatosApp, sinAviso = false) => {
       let resultado: Resultado<T>;
       try {
         resultado = await llamada();
       } catch {
-        avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.", "error");
+        if (!sinAviso) avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.", "error");
         return false;
       }
       if (!resultado.ok) {
-        avisar(resultado.error, "error");
-        if (resultado.error.startsWith("Su sesión terminó")) router.push("/?sesion=expirada");
+        const expirada = resultado.error.startsWith("Su sesión terminó");
+        if (!sinAviso || expirada) avisar(resultado.error, "error");
+        if (expirada) router.push("/?sesion=expirada");
         return false;
       }
       const dato = resultado.dato;

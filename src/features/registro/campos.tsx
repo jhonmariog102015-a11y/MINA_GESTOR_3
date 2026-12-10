@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
 import { fechaLarga, sumarDias } from "@/lib/fechas";
+import { cn } from "@/lib/cn";
 import type { Mina } from "@/lib/types";
 
 /** Dice qué falta para poder enviar, en vez de dejar el botón apagado sin explicación. */
@@ -78,6 +79,7 @@ export function Contador({
   onChange,
   minimo = 0,
   ayuda,
+  referencia,
 }: {
   etiqueta: string;
   valor: number;
@@ -85,9 +87,12 @@ export function Contador({
   minimo?: number;
   /** Línea gris bajo el contador, por ejemplo el último turno para cotejar. */
   ayuda?: string;
+  /** Coches del último turno: si lo contado pasa del doble, se pide revisar (no bloquea). */
+  referencia?: number;
 }) {
   const idEtiqueta = useId();
   const idAyuda = useId();
+  const muchos = referencia !== undefined && referencia > 0 && valor > referencia * 2;
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-medium" id={idEtiqueta}>
@@ -109,7 +114,9 @@ export function Contador({
           min={minimo}
           aria-label={etiqueta}
           aria-describedby={ayuda ? idAyuda : undefined}
-          value={valor}
+          // Vacío hasta que se cuente algo: un "0" de entrada parece un dato ya escrito.
+          value={valor === 0 ? "" : valor}
+          placeholder="0"
           onChange={(e) => onChange(Math.max(minimo, Number(e.target.value) || 0))}
           className="h-14 min-w-0 text-center text-lg font-semibold tabular-nums"
         />
@@ -117,9 +124,9 @@ export function Contador({
           <Plus className="size-5" aria-hidden />
         </Button>
       </div>
-      {ayuda && (
-        <p id={idAyuda} className="text-[13px] text-tinta-suave tabular-nums">
-          {ayuda}
+      {(ayuda || muchos) && (
+        <p id={idAyuda} className={cn("text-[13px] tabular-nums", muchos ? "font-medium text-amber-800" : "text-tinta-suave")} aria-live="polite">
+          {muchos ? `Es mucho más que el último turno (${referencia}). Revise antes de enviar.` : ayuda}
         </p>
       )}
     </div>

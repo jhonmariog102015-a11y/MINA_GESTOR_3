@@ -47,11 +47,11 @@ export function AvisoProvider({ children }: { children: React.ReactNode }) {
   return (
     <AvisoContext.Provider value={avisar}>
       {children}
-      {/* En el celular van arriba, para no tapar el botón Enviar fijo abajo. */}
+      {/* Arriba: en el celular no tapan el botón Enviar fijo abajo; en el computador van a la derecha, bajo la barra, sin tapar la tabla. */}
       <div
         ref={capa}
         popover="manual"
-        className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-auto z-50 m-0 h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 px-4 open:flex lg:top-auto lg:bottom-6"
+        className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-auto z-50 m-0 h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 px-4 open:flex lg:top-[calc(env(safe-area-inset-top)+4.25rem)] lg:right-6 lg:left-auto lg:items-end lg:px-0"
       >
         <div aria-live="polite" className="contents">
           {avisos.filter((a) => a.tipo === "info").map((a) => (
@@ -63,14 +63,14 @@ export function AvisoProvider({ children }: { children: React.ReactNode }) {
         </div>
         <div role="alert" className="contents">
           {avisos.filter((a) => a.tipo === "error").map((a) => (
-            <div key={a.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl bg-rose-700 py-3 pr-2 pl-4 text-sm text-white shadow-lg">
+            <div key={a.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 py-3 pr-2 pl-4 text-sm text-rose-900 shadow-lg">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span className="flex-1">{a.texto}</span>
               <button
                 type="button"
                 onClick={() => quitar(a.id)}
                 aria-label="Cerrar el aviso"
-                className="-my-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-rose-800 focus-visible:outline-2 focus-visible:outline-white"
+                className="-my-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-900"
               >
                 <X className="size-4" aria-hidden />
               </button>

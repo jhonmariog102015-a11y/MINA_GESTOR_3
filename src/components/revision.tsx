@@ -19,8 +19,9 @@ export function RevisionBadge({ registro, titulo }: { registro: Revisable; titul
         onClick={() => setAbierto(true)}
         aria-label={`Revisión ${registro.revision} de ${titulo}. Ver historial`}
         className={cn(
-          "inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium tabular-nums transition-colors",
-          corregido ? "bg-sky-50 text-sky-700 hover:bg-sky-100" : "bg-stone-100 text-stone-600 hover:bg-stone-200",
+          "inline-flex h-6 items-center gap-1 rounded-full text-xs font-medium tabular-nums transition-colors",
+          // Solo la corregida se destaca (dorado oscuro sobre crema); la primera es texto simple.
+          corregido ? "bg-[#f3ead3] px-2 font-semibold text-[#7a5a12] hover:bg-[#ebdfbf]" : "text-[13px] text-tinta-suave hover:text-tinta hover:underline",
         )}
       >
         {corregido && <History className="size-3" aria-hidden />}

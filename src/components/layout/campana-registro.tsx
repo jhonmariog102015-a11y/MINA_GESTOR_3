@@ -79,9 +79,24 @@ export function CampanaRegistro() {
         onClick={() => setAbierta(true)}
         aria-haspopup="dialog"
         aria-label={etiqueta}
-        title={etiqueta}
-        className={cn("relative grid size-11 place-items-center rounded-lg text-stone-100 hover:bg-white/10 lg:order-last", abierta && "bg-white/10", FOCO)}
+        className={cn("group relative grid size-11 place-items-center rounded-lg text-stone-100 hover:bg-white/10 lg:order-last", abierta && "bg-white/10", FOCO)}
       >
+        {/* Computador: al pasar el ratón o con el foco del teclado, qué cuenta el número (sin abrir el panel). */}
+        {!abierta && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-full right-0 z-30 mt-2 hidden rounded-lg bg-panel px-3 py-2 text-left text-[13px] leading-5 whitespace-nowrap text-tinta shadow-lg ring-1 ring-black/10 lg:group-hover:block lg:group-focus-visible:block"
+          >
+            {n === 0 ? (
+              faltas.length ? `Ninguna mina atrasada · ${faltas.length} aún sin registro de hoy` : "Todas las minas tienen su registro"
+            ) : (
+              <>
+                <strong>{n === 1 ? "1 mina" : `${n} minas`} sin registro</strong>
+                {atrasadas > 0 && <span className="text-rose-800"> · {atrasadas === 1 ? "1 lleva" : `${atrasadas} llevan`} desde el {diaCorto(anterior)}</span>}
+              </>
+            )}
+          </span>
+        )}
         <Bell className="size-[21px]" aria-hidden />
         {n > 0 && (
           <span
@@ -248,6 +263,17 @@ function HojaAvisos({
   );
 }
 
+/** El nombre con su nota entre paréntesis aparte, en gris: "Mina B" y "(por confirmar)" no se leen como un estado. */
+export function NombreMina({ nombre, className }: { nombre: string; className?: string }) {
+  const m = /^(.*\S)\s*(\([^()]+\))$/.exec(nombre);
+  if (!m) return <span className={className}>{nombre}</span>;
+  return (
+    <span className={className}>
+      {m[1]} <span className="text-[13px] font-normal text-tinta-suave">{m[2]}</span>
+    </span>
+  );
+}
+
 const COLOR_TEXTO: Record<Tono, string> = { rojo: "text-rose-800", ambar: "text-amber-800", neutro: "text-tinta-suave" };
 
 /** "el lunes 7" para los encabezados de grupo. */
@@ -283,8 +309,8 @@ function FilaMina({
   return (
     <li className={cn("border-b border-stone-100", className)}>
       <div className="flex items-center gap-1 py-1.5 pr-2 pl-4 lg:py-1 lg:pr-4">
-        <span className="min-w-0 flex-1 leading-5">
-          <span className="line-clamp-2 font-semibold break-words">{f.mina.nombre}</span>
+        <span className="min-w-0 flex-1 leading-5 lg:leading-[18px]">
+          <NombreMina nombre={f.mina.nombre} className="line-clamp-2 font-semibold break-words" />
           <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-semibold", COLOR_TEXTO[tono])}>
             <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-rose-700" : tono === "ambar" ? "bg-amber-600" : "bg-stone-400")} />
             {texto}
@@ -318,6 +344,13 @@ function FilaMina({
             <Link href={hrefRegistro(f.mina.id, hoy, cola, true)} onClick={onIr} className={cn("flex min-h-11 items-center rounded-md bg-panel px-3", FOCO)}>
               Hoy
             </Link>
+            <button
+              type="button"
+              onClick={() => setEligiendoDia(false)}
+              className={cn("min-h-11 justify-self-end rounded-md px-3 text-sm font-semibold text-marca-fuerte underline", FOCO)}
+            >
+              Cancelar
+            </button>
           </div>
         </div>
       )}

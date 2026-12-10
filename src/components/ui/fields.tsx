@@ -74,7 +74,7 @@ export function Segmented<T extends string>({
     (e.currentTarget.parentElement?.children[sig] as HTMLElement | undefined)?.focus();
   }
   return (
-    <div role="radiogroup" aria-label={etiqueta} className="inline-flex rounded-lg border border-borde-campo bg-stone-100 p-0.5">
+    <div role="radiogroup" aria-label={etiqueta} className={cn("inline-flex rounded-lg border border-borde-campo bg-stone-100 p-0.5", grande && "lg:flex lg:w-full")}>
       {opciones.map((o, i) => (
         <button
           key={o.valor}
@@ -85,7 +85,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.valor)}
           onKeyDown={(e) => alTeclado(e, i)}
           className={cn(
-            "rounded-md px-3 text-sm font-medium transition-colors",
+            "rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors",
             FOCO,
             grande ? "h-12 min-w-12 flex-1 px-4 text-base" : "h-9",
             valor === o.valor ? "bg-tinta text-white shadow-sm" : "text-tinta-suave hover:text-tinta",

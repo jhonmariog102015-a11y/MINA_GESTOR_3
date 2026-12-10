@@ -14,12 +14,15 @@ import { toneladas as toneladasDeCoches } from "@/lib/calculos";
 import { TIPO_CARBON_EN_FRASE, precioBaseDe } from "@/lib/regalias";
 import { puedeEditar } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
+import { useCerrarDetalles } from "@/lib/use-cerrar-detalles";
 import type { Mina, Regalia } from "@/lib/types";
 
 const MAX_PDF_MB = 5;
 const ORDINAL = ["1.er", "2.º", "3.er", "4.º"];
 const may = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const Mes = (m: number) => may(nombreMes(m));
+/** Toneladas con los decimales con que se calcula (para que la multiplicación cuadre a la vista). */
+const tExactas = (t: number) => t.toLocaleString("es-CO", { maximumFractionDigits: 3 });
 
 type Estado = "declarado" | "listo" | "sinPdf" | "enCurso";
 
@@ -80,6 +83,8 @@ export function RegaliasCelular({
   const [hecho, setHecho] = useState<Regalia[] | null>(null);
   const [ayuda, setAyuda] = useState(false);
   const [certificado, setCertificado] = useState(false);
+  const menuCertificado = useRef<HTMLDetailsElement>(null);
+  useCerrarDetalles(menuCertificado);
   const [abiertos, setAbiertos] = useState<Set<number>>(() => {
     // Abiertos: los trimestres con algo por declarar o en curso.
     const s = new Set<number>();
@@ -101,8 +106,7 @@ export function RegaliasCelular({
   const [pdfPara, setPdfPara] = useState<Regalia | null>(null);
   // Error del archivo elegido, junto al botón (no en un aviso que se va): qué pasó y cómo seguir.
   const [errorPdf, setErrorPdf] = useState<string | null>(null);
-  async function subir(archivo: File | undefined) {
-    const r = pdfPara;
+  async function subir(archivo: File | undefined, r = pdfPara) {
     if (!archivo || !r) return;
     setErrorPdf(null);
     const esPdf = archivo.type === "application/pdf" || archivo.name.toLowerCase().endsWith(".pdf");
@@ -120,7 +124,7 @@ export function RegaliasCelular({
     const f = new FormData();
     f.set("archivo", archivo);
     setSubiendo(r);
-    const ok = await datos.subirSoporteRegalia(r.id, f);
+    const ok = await datos.subirSoporteRegalia(r.id, f, true);
     setSubiendo(null);
     if (entrada.current) entrada.current.value = "";
     if (ok) avisar(`PDF de ${nombreMes(r.mes)} guardado.`);
@@ -130,6 +134,9 @@ export function RegaliasCelular({
     setPdfPara(r);
     entrada.current?.click();
   };
+  // Computador: el PDF también se puede soltar sobre la barra de acción.
+  const [arrastrando, setArrastrando] = useState(false);
+  const destinoArrastre = sinPdf[0] ?? (listos.length === 1 ? listos[0] : undefined);
 
   async function deshacer() {
     if (!hecho) return;
@@ -184,13 +191,24 @@ export function RegaliasCelular({
           <button type="button" onClick={() => setAyuda(true)} className={cn("inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-marca-fuerte underline", FOCO)}>
             <Info className="size-4" aria-hidden /> ¿Cómo se calcula?
           </button>
-          <button
-            type="button"
-            onClick={() => setCertificado(true)}
-            className={cn("inline-flex h-10 items-center gap-1.5 rounded-lg border border-borde-campo bg-panel px-3 text-sm font-semibold hover:bg-stone-50", FOCO)}
-          >
-            <Download className="size-4" aria-hidden /> Certificado {anio}
-          </button>
+          {/* Menú corto: Excel o PDF de una vez, sin pasar por la ventana del celular. */}
+          <details ref={menuCertificado} className="group relative">
+            <summary
+              className={cn(
+                "inline-flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-borde-campo bg-panel px-3 text-sm font-semibold hover:bg-stone-50 [&::-webkit-details-marker]:hidden",
+                FOCO,
+              )}
+            >
+              <Download className="size-4" aria-hidden /> Certificado {anio}
+              <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className="absolute top-full right-0 z-20 mt-1.5 grid w-64 gap-2 rounded-lg border border-linea bg-panel p-3 shadow-lg">
+              <p className="text-[13px] leading-5 text-tinta-suave">La tabla de regalías {anio}, mes por mes, con su estado y el precio base.</p>
+              <div className="flex gap-2">
+                <ExportButtons que={`las regalías de ${mina.nombre} ${anio}`} />
+              </div>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -229,6 +247,7 @@ export function RegaliasCelular({
           <dd className="text-2xl font-bold tabular-nums">{fmtEntero(tTotal)} t</dd>
           <dd className="text-[13px] text-tinta-suave tabular-nums">
             {fmtEntero(tDecl)} declaradas{tPor > 0 && ` + ${fmtEntero(tPor)} por declarar`}
+            {tTotal - tDecl - tPor > 0 && ` + ${fmtEntero(tTotal - tDecl - tPor)} en curso`}
           </dd>
         </div>
       </dl>
@@ -251,13 +270,38 @@ export function RegaliasCelular({
       ) : (
         editor &&
         porDeclarar.length > 0 && (
-          <div className="border-b border-linea bg-panel px-4 py-3 lg:mt-3.5 lg:flex lg:items-center lg:gap-3 lg:rounded-[10px] lg:border lg:px-4">
+          <div
+            onDragOver={(e) => {
+              if (!destinoArrastre || subiendo || !e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              setArrastrando(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setArrastrando(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setArrastrando(false);
+              if (!destinoArrastre || subiendo) return;
+              setPdfPara(destinoArrastre);
+              subir(e.dataTransfer.files[0], destinoArrastre);
+            }}
+            className={cn(
+              "border-b border-linea bg-panel px-4 py-3 lg:mt-3.5 lg:flex lg:items-center lg:gap-3 lg:rounded-[10px] lg:border lg:px-4",
+              arrastrando && "lg:border-2 lg:border-dashed lg:border-marca lg:bg-[#fbf6ea]",
+            )}
+          >
             {sinPdf.length > 0 && (
               <p id="regalias-falta" className={cn("mb-2.5 flex gap-2 text-sm leading-5 text-amber-800 lg:mb-0 lg:flex-1 lg:text-[15px]", errorPdf && "lg:hidden")}>
                 <AlertTriangle className="mt-0.5 size-[18px] shrink-0" aria-hidden />
-                {listos.length > 0
-                  ? `${may(listaMeses(listos.map((r) => r.mes)))} ${listos.length === 1 ? "tiene" : "tienen"} su PDF. A ${listaMeses(sinPdf.map((r) => r.mes))} le falta el PDF.`
-                  : `Para declarar ${listaMeses(sinPdf.map((r) => r.mes))} falta subir el soporte en PDF.`}
+                <span>
+                  {arrastrando
+                    ? `Suelte el PDF de ${nombreMes(sinPdf[0].mes)} aquí.`
+                    : listos.length > 0
+                      ? `${may(listaMeses(listos.map((r) => r.mes)))} ${listos.length === 1 ? "tiene" : "tienen"} su PDF. A ${listaMeses(sinPdf.map((r) => r.mes))} le falta el PDF.`
+                      : `Para declarar ${listaMeses(sinPdf.map((r) => r.mes))} falta subir el soporte en PDF.`}
+                  {!arrastrando && <span className="hidden text-[13px] text-tinta-suave lg:block">Puede arrastrar el archivo hasta esta franja.</span>}
+                </span>
               </p>
             )}
             {sinPdf.length === 0 && listos.length > 0 && !errorPdf && (
@@ -282,11 +326,22 @@ export function RegaliasCelular({
                 <span className="flex-1">{errorPdf}</span>
               </p>
             )}
+            {sinPdf.length === 0 && listos.length === 1 && (
+              <button
+                type="button"
+                onClick={() => pedirPdf(listos[0])}
+                disabled={subiendo !== null}
+                className={cn("hidden min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-marca-fuerte underline lg:inline-flex", FOCO)}
+              >
+                {subiendo ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
+                {subiendo ? "Subiendo…" : "Cambiar PDF"}
+              </button>
+            )}
             {listos.length > 0 ? (
               <button
                 type="button"
                 onClick={() => setConfirmar(listos)}
-                className={cn("h-12 w-full rounded bg-marca font-bold text-riel hover:bg-marca-hover lg:order-last lg:h-11 lg:w-auto lg:rounded-lg lg:px-5", sinPdf.length === 0 && "lg:ml-auto", FOCO)}
+                className={cn("h-12 w-full rounded bg-marca font-bold text-riel hover:bg-marca-hover lg:order-last lg:h-11 lg:w-auto lg:rounded-lg lg:px-5", FOCO)}
               >
                 {textoDeclarar(listos)}
               </button>
@@ -514,7 +569,9 @@ function FilaMes({
     <a href={`/soportes/regalias/${r.id}`} download title={`Descargar ${r.soporte}`} className={cn("inline-flex max-w-full items-center gap-1.5 text-sm text-marca-fuerte underline", FOCO)}>
       <FileText className="size-4 shrink-0" aria-hidden /> <span className="truncate">{r.soporte}</span>
     </a>
-  ) : estado === "enCurso" || estado === "declarado" ? (
+  ) : estado === "declarado" ? (
+    <span className="text-[13px] text-tinta-suave">sin PDF en el sistema</span>
+  ) : estado === "enCurso" ? (
     <span className="text-tinta-suave">—</span>
   ) : editor ? (
     <button type="button" onClick={onSubir} disabled={subiendo} className={cn("inline-flex items-center gap-1.5 text-sm font-semibold text-amber-800 underline", FOCO)}>
@@ -565,11 +622,11 @@ function FilaMes({
       </span>
       <span className="hidden min-w-0 lg:block">{soporte}</span>
       <span className="hidden text-sm lg:block">
-        <RevisionBadge registro={r} titulo={`Regalías de ${nombreMes(r.mes)}`} />
+        {estado === "enCurso" ? <span className="text-tinta-suave">—</span> : <RevisionBadge registro={r} titulo={`Regalías de ${nombreMes(r.mes)}`} />}
       </span>
       <span className="text-right font-semibold tabular-nums">{fmtEntero(r.toneladasDeclaradas)}</span>
       <span className="hidden text-right lg:block">
-        {onCorregir && (
+        {onCorregir && estado !== "enCurso" && (
           <button type="button" onClick={onCorregir} className={cn("inline-flex min-h-9 items-center gap-1 text-sm text-marca-fuerte underline", FOCO)}>
             <Pencil className="size-3.5" aria-hidden /> Corregir
           </button>
@@ -635,12 +692,20 @@ function ConfirmarDeclaracion({
   const toneladas = elegidos.reduce((s, r) => s + r.toneladasDeclaradas, 0);
   const uno = meses.length === 1 ? meses[0] : null;
   const sinPrecio = elegidos.some((r) => precio(Math.ceil(r.mes / 3)) === null);
+  // Qué precio usa cada mes elegido: "Septiembre usa el precio del 3.er trimestre; octubre espera el del 4.º".
+  const notaPrecio = elegidos
+    .map((r, i) => {
+      const t = Math.ceil(r.mes / 3);
+      const mes = i === 0 ? Mes(r.mes) : nombreMes(r.mes);
+      return `${mes} ${precio(t) === null ? "espera" : "usa"} el precio del ${ORDINAL[t - 1]} trimestre`;
+    })
+    .join("; ");
   const etiqueta = uno ? `Declarar ${nombreMes(uno.mes)} · ${fmtEntero(uno.toneladasDeclaradas)} t` : `Declarar ${elegidos.length} ${elegidos.length === 1 ? "mes" : "meses"}`;
 
   async function declarar() {
     setEnviando(true);
     setFallo(false);
-    const ok = await datos.cambiarEstadoRegalias(elegidos.map((r) => r.id), "DECLARADO");
+    const ok = await datos.cambiarEstadoRegalias(elegidos.map((r) => r.id), "DECLARADO", true);
     setEnviando(false);
     if (ok) onHecho(elegidos);
     else setFallo(true);
@@ -712,7 +777,7 @@ function ConfirmarDeclaracion({
               const p = precio(Math.ceil(uno.mes / 3));
               return p === null
                 ? fila("Valor en pesos", "se calcula después", `espera el precio base del ${ORDINAL[Math.ceil(uno.mes / 3) - 1]} trim.`)
-                : fila("Base de liquidación", fmtPesos(uno.toneladasDeclaradas * p), `${fmtEntero(uno.toneladasDeclaradas)} t × ${fmtPesos(p)}`);
+                : fila("Base de liquidación", fmtPesos(uno.toneladasDeclaradas * p), `${tExactas(uno.toneladasDeclaradas)} t × ${fmtPesos(p)}`);
             })()}
           </>
         ) : (
@@ -752,7 +817,7 @@ function ConfirmarDeclaracion({
           <Info className="mt-0.5 size-[18px] shrink-0 text-marca-fuerte" aria-hidden />
           <span>
             {sinPrecio
-              ? "Queda declarado hoy. Cuando la UPME publique el precio base, el valor aparece solo; no hay que volver a declarar."
+              ? `Queda declarado hoy. ${notaPrecio}: cuando la UPME lo publique, el valor aparece solo y no hay que volver a declarar.`
               : "Queda declarado hoy con el soporte en PDF. Si después hay un error, se corrige con una revisión nueva."}
           </span>
         </p>
@@ -799,7 +864,7 @@ function Ayuda({ filas, precio, tituloCodigo }: { filas: Regalia[]; precio: (t: 
           <dl className="text-[15px] tabular-nums">
             <div className="flex justify-between border-b border-stone-100 py-1.5">
               <dt>Toneladas declaradas</dt>
-              <dd>{fmtEntero(ejemplo.toneladasDeclaradas)} t</dd>
+              <dd>{tExactas(ejemplo.toneladasDeclaradas)} t</dd>
             </div>
             <div className="flex justify-between border-b border-stone-100 py-1.5">
               <dt>× precio base {ORDINAL[Math.ceil(ejemplo.mes / 3) - 1]} trim.</dt>

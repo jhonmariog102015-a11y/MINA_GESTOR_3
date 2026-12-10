@@ -7,7 +7,7 @@ import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { NombreMina } from "@/components/nombre-mina";
-import { ExportButtons } from "@/components/export-buttons";
+import { ExportButtons, ExportarCelular } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { avanceDeMina, idsDeMinas, margenDeMina } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
@@ -77,7 +77,7 @@ export function MargenView() {
         )}
       </BarraFiltros>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="cifras-movil grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard etiqueta="Ingresos" valor={fmtMillones(ingresos)} detalle={`${fmtTon(toneladas)} despachadas`} />
         <StatCard
           etiqueta="Nómina"
@@ -173,6 +173,7 @@ export function MargenView() {
           </tfoot>
         </TableWrap>
       </Card>
+      <ExportarCelular que={`el resumen de ${nombreMes(mes)}`} />
     </Restringido>
   );
 }

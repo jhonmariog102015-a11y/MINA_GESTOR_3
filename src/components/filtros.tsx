@@ -31,7 +31,7 @@ export function BarraFiltros({ children, descargas, className }: { children?: Re
   return (
     <div
       className={cn(
-        "flex flex-wrap items-start gap-3 rounded-xl border border-linea bg-panel p-4 lg:items-center lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0",
+        "flex flex-wrap items-start gap-3 rounded-xl border border-linea bg-panel p-4 max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 lg:items-center lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0",
         className,
       )}
     >

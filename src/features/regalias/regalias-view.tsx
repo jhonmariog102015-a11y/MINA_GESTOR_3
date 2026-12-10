@@ -9,7 +9,7 @@ import { Input, Segmented, Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { NombreMina } from "@/components/nombre-mina";
 import { useAviso } from "@/components/ui/toast";
-import { ExportButtons } from "@/components/export-buttons";
+import { ExportButtons, ExportarCelular } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { ETIQUETA_CORTA_TIPO_CARBON, ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON, TIPO_CARBON_EN_FRASE, nombreTrimestre, precioBaseDe } from "@/lib/regalias";
 import { useDatos } from "@/lib/datos/store";
@@ -90,7 +90,7 @@ export function RegaliasView() {
         </Select>
       </BarraFiltros>
 
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="cifras-movil mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {trimestres.map(({ t, ton, porTipo }) => (
           <Card key={t} className="p-4">
             <p className="text-sm text-tinta-suave">{nombreTrimestre(t)}</p>
@@ -179,6 +179,7 @@ export function RegaliasView() {
         {/* key: al cambiar de título (o de año) el panel vuelve a empezar en el tipo de carbón de ese título. */}
         <PreciosBase key={`${tipos[0] ?? "TERMICO"}-${ANIO}`} anio={ANIO} tipoInicial={tipos[0] ?? "TERMICO"} />
       </div>
+      <ExportarCelular que={`las regalías del título ${titulo.codigo}`} />
     </Restringido>
   );
 }

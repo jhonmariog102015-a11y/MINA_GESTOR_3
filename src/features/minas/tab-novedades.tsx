@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
-import { ExportButtons } from "@/components/export-buttons";
+import { ExportButtons, ExportarCelular } from "@/components/export-buttons";
 import { BarraFiltros, SelectorPeriodo, usePeriodo } from "@/components/filtros";
 import { SoloSi } from "@/components/layout/page-header";
 import { useDatos } from "@/lib/datos/store";
@@ -143,6 +143,7 @@ export function TabNovedades({ mina }: { mina: Mina }) {
         )}
       </Card>
       {corrigiendo && <CorregirNovedadDialog key={corrigiendo.id} novedad={corrigiendo} onClose={() => setCorrigiendo(null)} />}
+      <ExportarCelular que="las novedades de turno" className="mt-0" />
     </div>
   );
 }

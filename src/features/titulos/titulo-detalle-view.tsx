@@ -36,6 +36,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
       <PageHeader
         migas={[{ href: "/titulos", etiqueta: "Títulos y minas" }]}
         titulo={`Título ${titulo.codigo}`}
+        subtitulo={`${titulo.municipio} · ${minas.length} ${minas.length === 1 ? "mina" : "minas"}`}
         descripcion={
           <span className="flex flex-col gap-1 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-2">
             <span>

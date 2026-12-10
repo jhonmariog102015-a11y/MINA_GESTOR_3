@@ -4,21 +4,29 @@ import Link from "next/link";
 import { ChevronRight, Lock } from "lucide-react";
 import { useSesion } from "@/lib/datos/sesion";
 import type { Rol } from "@/lib/types";
+import { usePonerBarra } from "./barra-titulo";
+import { cn } from "@/lib/cn";
 
 export function PageHeader({
   titulo,
   descripcion,
   migas,
   acciones,
+  subtitulo,
 }: {
   titulo: string;
   descripcion?: React.ReactNode;
   migas?: { href: string; etiqueta: string }[];
   acciones?: React.ReactNode;
+  /** Texto corto bajo el título en la barra del celular. Sin él, la barra dice de qué hora son los datos. */
+  subtitulo?: string;
 }) {
+  // En el celular el título va en la barra oscura de arriba (con la flecha a la página anterior, si hay migas);
+  // aquí queda para lectores de pantalla y para pantallas medianas y grandes.
+  usePonerBarra(titulo, subtitulo, migas?.at(-1));
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
+    <div className={cn("flex flex-wrap items-end justify-between gap-4 sm:mb-5", acciones && "mb-4 max-sm:has-[.exportar-escritorio]:mb-0")}>
+      <div className="min-w-0 max-sm:sr-only">
         {migas && (
           <nav aria-label="Ruta" className="mb-1.5 flex flex-wrap items-center gap-1 text-sm text-tinta-suave">
             {migas.map((m, i) => (
@@ -34,7 +42,7 @@ export function PageHeader({
         <h1 className="font-display text-2xl font-bold tracking-tight">{titulo}</h1>
         {descripcion && <p className="mt-1 text-sm text-tinta-suave">{descripcion}</p>}
       </div>
-      {acciones && <div className="flex flex-wrap gap-2">{acciones}</div>}
+      {acciones && <div className="flex flex-wrap gap-2 max-sm:has-[.exportar-escritorio]:hidden">{acciones}</div>}
     </div>
   );
 }

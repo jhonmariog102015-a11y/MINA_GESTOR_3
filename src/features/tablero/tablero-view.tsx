@@ -13,13 +13,14 @@ import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { avanceDeMina, idsDeMinas, metaDelMes, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
-import { diaSemana, fechaLarga, nombreMes, rangoDePeriodo, type Periodo } from "@/lib/fechas";
+import { nombreMes, rangoDePeriodo, type Periodo } from "@/lib/fechas";
 import { Button } from "@/components/ui/button";
 import { fmtDos, fmtEntero, fmtPct, fmtTon } from "@/lib/formato";
 import { puedeConsultar, puedeVerFinanzas } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
-import { diaHabilAnterior, minasSinRegistro, situacionPlazo } from "@/lib/calculos";
+import { situacionPlazo } from "@/lib/calculos";
 import { PlazoBadge } from "@/features/requerimientos/requerimientos-card";
+import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
 
 export function TableroView() {
   const datos = useDatos();
@@ -66,9 +67,8 @@ export function TableroView() {
         />
       </Card>
 
-      {/* Lo que pide acción va primero (antes iba debajo de las cifras y, en el celular, bajo el pliegue). */}
-      <RegistroPendiente minaIds={ids} />
-      <AlertasRequerimientos minaIds={ids} />
+      {/* El registro pendiente ya no ocupa una tarjeta aquí: lo avisa la campana de la barra superior. */}
+      {MOSTRAR_REQUERIMIENTOS && <AlertasRequerimientos minaIds={ids} />}
 
       <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
@@ -257,48 +257,6 @@ function SinDatos({ periodo, onPeriodo }: { periodo: Periodo; onPeriodo: (p: Per
         </Button>
       )}
     </div>
-  );
-}
-
-/**
- * Minas del filtro que no han registrado producción: hoy (aún pueden hacerlo) y el último día hábil
- * (ya debió quedar registrado). Los domingos no se espera registro.
- */
-function RegistroPendiente({ minaIds }: { minaIds: string[] }) {
-  const datos = useDatos();
-  const minas = datos.minas.filter((m) => minaIds.includes(m.id));
-  const anterior = diaHabilAnterior(datos.hoy);
-  const faltaAnterior = minasSinRegistro(minas, datos.produccion, anterior);
-  const faltaHoy = diaSemana(datos.hoy) === 0 ? [] : minasSinRegistro(minas, datos.produccion, datos.hoy);
-  if (faltaAnterior.length === 0 && faltaHoy.length === 0) return null;
-
-  const lista = (ms: typeof minas) =>
-    ms.map((m, i) => (
-      <span key={m.id}>
-        {i > 0 && ", "}
-        <Link href={`/minas/${m.id}`} className="font-medium text-marca-fuerte hover:underline">
-          {m.nombre}
-        </Link>
-      </span>
-    ));
-
-  return (
-    <Card className="mt-3 p-4 text-sm">
-      <h2 className="font-semibold">Registro de producción pendiente</h2>
-      {faltaAnterior.length > 0 && (
-        <p className="mt-1.5">
-          <span className="font-medium text-rose-700">
-            Sin registro el {fechaLarga(anterior)} ({faltaAnterior.length}):
-          </span>{" "}
-          {lista(faltaAnterior)}
-        </p>
-      )}
-      {faltaHoy.length > 0 && (
-        <p className="mt-1.5 text-tinta-suave">
-          <span className="font-medium text-amber-700">Aún sin registro hoy ({faltaHoy.length}):</span> {lista(faltaHoy)}
-        </p>
-      )}
-    </Card>
   );
 }
 

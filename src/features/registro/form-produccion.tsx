@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Field, Segmented, Textarea } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
 import { toneladas } from "@/lib/calculos";
-import { fechaLarga } from "@/lib/fechas";
+import { fechaLarga, sumarDias } from "@/lib/fechas";
 import { fmtUno } from "@/lib/formato";
 import type { ProduccionTurno } from "@/lib/types";
 import { BarraEnviar, CampoFecha, Contador, Falta, SelectMina, TURNOS, minaInicial, type PropsFormulario, type Turno } from "./campos";
@@ -27,7 +27,13 @@ function siguienteTurno(registrados: TurnoHecho[]): Turno {
   return TURNOS.find((t) => !registrados.some((p) => String(p.turno) === t)) ?? "1";
 }
 
-export function FormProduccion({ minas, inicial, onEnviado }: PropsFormulario) {
+export function FormProduccion({
+  minas,
+  inicial,
+  fechaInicial,
+  sinProduccionInicial = false,
+  onEnviado,
+}: PropsFormulario & { fechaInicial?: string | null; sinProduccionInicial?: boolean }) {
   const datos = useDatos();
   // Lo registrado más lo guardado en el celular sin señal: ambos cuentan para proponer el turno siguiente.
   const hechos: TurnoHecho[] = [
@@ -39,14 +45,16 @@ export function FormProduccion({ minas, inicial, onEnviado }: PropsFormulario) {
     ),
   ];
   const [minaId, setMinaIdBase] = useState(() => minaInicial(minas, inicial).id);
-  const [fecha, setFechaBase] = useState(datos.hoy);
+  // La fecha pedida (desde la campana) vale si está entre los últimos 60 días, como permite el campo.
+  const fechaValida = fechaInicial && fechaInicial <= datos.hoy && fechaInicial >= sumarDias(datos.hoy, -60) ? fechaInicial : datos.hoy;
+  const [fecha, setFechaBase] = useState(fechaValida);
   // Propone el primer turno que falta: después de guardar el turno 1, el formulario abre en el turno 2.
-  const [turno, setTurno] = useState<Turno>(() => siguienteTurno(turnosDelDia(hechos, minaInicial(minas, inicial).id, datos.hoy)));
+  const [turno, setTurno] = useState<Turno>(() => siguienteTurno(turnosDelDia(hechos, minaInicial(minas, inicial).id, fechaValida)));
   const [carbon, setCarbon] = useState(0);
   const [pena, setPena] = useState(0);
   const [observaciones, setObservaciones] = useState("");
   // Turno sin producción (paro, falla, inundación…): cuenta como registrado, con el motivo obligatorio.
-  const [sinProduccion, setSinProduccion] = useState(false);
+  const [sinProduccion, setSinProduccion] = useState(sinProduccionInicial);
   const [guardando, setGuardando] = useState(false);
   const mina = minas.find((m) => m.id === minaId) ?? minas[0];
   const registrados = turnosDelDia(hechos, mina.id, fecha);

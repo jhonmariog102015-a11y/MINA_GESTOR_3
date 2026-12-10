@@ -41,11 +41,11 @@ export function Actualizado({ className }: { className?: string }) {
       title="Traer lo que se ha registrado desde que abrió la página"
       aria-label={`${texto}. Toque para actualizar los datos.`}
       className={cn(
-        "flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs text-tinta-suave hover:bg-stone-100 hover:text-tinta disabled:opacity-70",
+        "flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs text-stone-300 hover:bg-white/10 hover:text-white disabled:opacity-70",
         className,
       )}
     >
-      <RefreshCw className={cn("size-4", actualizando && "animate-spin")} aria-hidden />
+      <RefreshCw className={cn("size-5 sm:size-4", actualizando && "animate-spin")} aria-hidden />
       <span className="hidden sm:inline" aria-hidden>
         {texto}
       </span>

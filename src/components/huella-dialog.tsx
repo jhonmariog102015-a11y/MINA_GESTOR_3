@@ -8,6 +8,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { useAviso } from "@/components/ui/toast";
 import { mensajeErrorHuella } from "@/lib/huella";
 import { useHuellaDisponible } from "@/lib/use-huella";
+import { useSesion } from "@/lib/datos/sesion";
+import { completarRecordado } from "@/lib/recordar-ingreso";
 import { empezarActivarHuella, misLlaves, quitarHuella, terminarActivarHuella, type LlaveDeUsuario } from "@/server/acciones-llaves";
 
 const fecha = (iso: string) =>
@@ -16,6 +18,7 @@ const fecha = (iso: string) =>
 /** El usuario activa o quita la entrada con huella (o cara) en sus aparatos. */
 export function HuellaDialog({ onClose }: { onClose: () => void }) {
   const avisar = useAviso();
+  const { usuario } = useSesion();
   const [llaves, setLlaves] = useState<LlaveDeUsuario[] | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const soportada = useHuellaDisponible();
@@ -40,6 +43,8 @@ export function HuellaDialog({ onClose }: { onClose: () => void }) {
       const r = await terminarActivarHuella(respuesta);
       if (!r.ok) return avisar(r.error, "error");
       setLlaves(r.dato);
+      // Este celular ya tiene huella: la próxima vez el inicio saluda y ofrece entrar con ella primero.
+      completarRecordado(usuario.email, usuario.nombre, true);
       avisar("Listo. La próxima vez toque «Entrar con huella» en la pantalla de inicio.");
     } catch {
       avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.", "error");

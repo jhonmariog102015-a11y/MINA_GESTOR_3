@@ -18,7 +18,7 @@ import { TabRegalias } from "./tab-regalias";
 import { TabNominaMargen } from "./tab-nomina-margen";
 import { TabNovedades } from "./tab-novedades";
 import { cn } from "@/lib/cn";
-import { ESTADOS_MINA, etiquetaEstadoMina, type EstadoMina } from "@/lib/estado-mina";
+import { ESTADOS_MINA, type EstadoMina } from "@/lib/estado-mina";
 
 type Pestana = "resumen" | "produccion" | "novedades" | "despachos" | "personal" | "regalias" | "nomina";
 const PESTANAS: readonly Pestana[] = ["resumen", "produccion", "novedades", "despachos", "personal", "regalias", "nomina"];
@@ -60,7 +60,6 @@ export function MinaView({ minaId }: { minaId: string }) {
           { href: `/titulos/${titulo.id}`, etiqueta: `Título ${titulo.codigo}` },
         ]}
         titulo={mina.nombre}
-        subtitulo={`Título ${titulo.codigo} · ${etiquetaEstadoMina(mina.estado)} · coche de ${fmtUno(mina.capacidadCocheTon)} t`}
         descripcion={
           <span className="inline-flex flex-wrap items-center gap-2">
             <EstadoMinaBadge estado={mina.estado} />
@@ -72,8 +71,6 @@ export function MinaView({ minaId }: { minaId: string }) {
       <AvisoEstado estado={mina.estado} />
 
       <Tabs
-        // En el celular, sin aviso de estado, las pestañas quedan pegadas a la barra superior.
-        className={ESTADOS_MINA[mina.estado].aviso ? undefined : "max-sm:-mt-5"}
         etiqueta="Secciones de la mina"
         activa={pestana}
         onChange={setPestana}

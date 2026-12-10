@@ -7,7 +7,7 @@ import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { CorregirDialog } from "@/components/corregir-dialog";
-import { ExportButtons, ExportarCelular } from "@/components/export-buttons";
+import { ExportButtons } from "@/components/export-buttons";
 import { BarraFiltros, SelectorPeriodo, usePeriodo } from "@/components/filtros";
 import { RevisionBadge } from "@/components/revision";
 import { useDatos } from "@/lib/datos/store";
@@ -38,7 +38,7 @@ export function TabDespachos({ mina }: { mina: Mina }) {
         <SelectorPeriodo valor={periodo} onChange={setPeriodo} />
       </BarraFiltros>
 
-      <div className="cifras-movil grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatCard etiqueta="Viajes" valor={fmtEntero(tot.viajes)} />
         <StatCard etiqueta="Toneladas despachadas" valor={fmtTon(tot.toneladas)} />
         <StatCard
@@ -144,7 +144,6 @@ export function TabDespachos({ mina }: { mina: Mina }) {
           }}
         />
       )}
-      <ExportarCelular que="los despachos" className="mt-0" />
     </div>
   );
 }

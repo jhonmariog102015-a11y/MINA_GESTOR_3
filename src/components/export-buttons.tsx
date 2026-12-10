@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, FileDown, Sheet } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { FileDown, Sheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAviso } from "@/components/ui/toast";
 import { useDatos } from "@/lib/datos/store";
@@ -13,7 +12,7 @@ import { leerTabla, nombreArchivo, nombreHoja } from "@/lib/exportar";
  * - Excel: cada tabla visible es una hoja, con los mismos filtros que se ven en pantalla.
  * - PDF: abre la impresión del navegador ("Guardar como PDF"); el menú y los botones no salen en la hoja.
  */
-function useExportar(que: string) {
+export function ExportButtons({ que }: { que: string }) {
   const avisar = useAviso();
   const { hoy, empresa } = useDatos();
   const [generando, setGenerando] = useState(false);
@@ -55,45 +54,14 @@ function useExportar(que: string) {
     document.title = titulo;
   }
 
-  return { excel, pdf, generando };
-}
-
-/** Botones de Excel y PDF. En el celular no se muestran aquí: van al final de la página con ExportarCelular. */
-export function ExportButtons({ que, enCelular }: { que: string; /** También en el celular (p. ej. dentro de una hoja). */ enCelular?: boolean }) {
-  const { excel, pdf, generando } = useExportar(que);
-  const soloEscritorio = !enCelular && "exportar-escritorio max-sm:hidden";
   return (
     <>
-      <Button variante="secundario" tamano="sm" onClick={excel} disabled={generando} className={cn("max-lg:h-11 print:hidden", soloEscritorio)}>
+      <Button variante="secundario" tamano="sm" onClick={excel} disabled={generando} className="max-lg:h-11 print:hidden">
         <Sheet className="size-4" aria-hidden /> {generando ? "Creando…" : "Excel"}
       </Button>
-      <Button variante="secundario" tamano="sm" onClick={pdf} className={cn("max-lg:h-11 print:hidden", soloEscritorio)}>
+      <Button variante="secundario" tamano="sm" onClick={pdf} className="max-lg:h-11 print:hidden">
         <FileDown className="size-4" aria-hidden /> PDF
       </Button>
     </>
-  );
-}
-
-/** Celular: un solo botón al final de la página; al tocarlo ofrece Excel o PDF. */
-export function ExportarCelular({ que, className }: { que: string; className?: string }) {
-  const { excel, pdf, generando } = useExportar(que);
-  const [abierto, setAbierto] = useState(false);
-  return (
-    <div className={cn("mt-5 flex flex-wrap gap-2 sm:hidden print:hidden", className)}>
-      {abierto ? (
-        <>
-          <Button variante="secundario" onClick={excel} disabled={generando} className="h-11">
-            <Sheet className="size-4" aria-hidden /> {generando ? "Creando…" : "Descargar Excel"}
-          </Button>
-          <Button variante="secundario" onClick={pdf} className="h-11">
-            <FileDown className="size-4" aria-hidden /> Guardar PDF
-          </Button>
-        </>
-      ) : (
-        <Button variante="secundario" onClick={() => setAbierto(true)} aria-expanded={false} className="h-11">
-          <Download className="size-4" aria-hidden /> Exportar · Excel o PDF
-        </Button>
-      )}
-    </div>
   );
 }

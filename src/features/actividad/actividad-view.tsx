@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
-import { ExportButtons, ExportarCelular } from "@/components/export-buttons";
+import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { encabezadoDia, hoyEnColombia } from "@/lib/fechas";
 import { puedeVerActividad } from "@/lib/permisos";
@@ -172,7 +172,6 @@ export function ActividadView({ filas }: { filas: FilaActividad[] }) {
           </TableWrap>
         )}
       </Card>
-      <ExportarCelular que="la actividad" />
     </Restringido>
   );
 }

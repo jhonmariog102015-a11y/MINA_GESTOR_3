@@ -6,6 +6,7 @@ import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/fields";
 import { TableWrap, Td, Th, ThOrden, type Orden } from "@/components/ui/table";
 import { NombreMina } from "@/components/nombre-mina";
+import { EtiquetaTitulo } from "@/components/ui/titulo-mina";
 import { EstadoRegistro } from "@/components/estado-registro";
 import { PorTituloChart, ProduccionDiariaChart, type Unidad } from "@/components/charts";
 import { ExportButtons } from "@/components/export-buttons";
@@ -238,11 +239,13 @@ export function TableroView() {
                   className="sticky left-0 border-b border-linea bg-panel px-3 py-2.5 text-left font-medium whitespace-nowrap group-hover:bg-stone-50"
                 >
                   <Link href={`/minas/${mina.id}`} className="text-marca-fuerte hover:underline">
-                    <NombreMina nombre={mina.nombre} />
+                    <NombreMina nombre={mina.nombre} icono />
                   </Link>
                   <EstadoRegistro falta={faltaDe.get(mina.id)} anterior={pendientes.anterior} hoyCuenta={pendientes.hoyCuenta} activa={permite(mina.estado, "produce")} />
                 </th>
-                <Td className="font-mono text-[13px]">{tituloPorId(mina.tituloId)?.codigo}</Td>
+                <Td>
+                  <EtiquetaTitulo codigo={tituloPorId(mina.tituloId)?.codigo} pequena />
+                </Td>
                 <Td num>{fmtTon(mm.produccion.tonCarbon)}</Td>
                 <Td num>{fmtTon(mm.produccion.tonPena)}</Td>
                 <Td num>{fmtTon(mm.despacho.toneladas)}</Td>
@@ -332,7 +335,7 @@ function AlertasRequerimientos({ minaIds }: { minaIds: string[] }) {
                   <span className="font-medium">{r.descripcion}</span>
                   <span className="block text-xs text-tinta-suave">
                     Título {titulo?.codigo}
-                    {mina && ` · ${mina.nombre}`} · {r.acto}
+                    {mina && ` · mina ${mina.nombre}`} · {r.acto}
                   </span>
                 </span>
                 <PlazoBadge situacion={situacion} vence={r.vence} />

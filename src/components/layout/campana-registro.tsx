@@ -9,6 +9,8 @@ import { diaSemana, fechaLarga, horaEnColombia } from "@/lib/fechas";
 import { FOCO } from "@/components/ui/fields";
 import { NombreMina } from "@/components/nombre-mina";
 import { cn } from "@/lib/cn";
+import { useSesion } from "@/lib/datos/sesion";
+import { puedeRegistrar } from "@/lib/permisos";
 import type { Mina } from "@/lib/types";
 
 /** Cuántas filas se ven antes de "Ver más" en el grupo de hoy. */
@@ -137,6 +139,8 @@ function HojaAvisos({
   const [todas, setTodas] = useState(false);
   const [porQue, setPorQue] = useState(false);
   const { actualizadoEn } = useDatos();
+  // Quien solo consulta ve la lista, pero no los botones de registrar: entra a la mina para ver su producción.
+  const registra = puedeRegistrar(useSesion().rol);
   // Cuántas minas quedan bajo el borde de la lista: se avisa para que nadie crea que la lista terminó.
   const lista = useRef<HTMLDivElement>(null);
   const [debajo, setDebajo] = useState(0);
@@ -187,7 +191,7 @@ function HojaAvisos({
         </h3>
         <ul>
           {lista.map((f, k) => (
-            <FilaMina key={f.mina.id} className={oculta(k) ? "max-lg:hidden" : undefined} f={f} tono={tono} texto={textoFalta(f, anterior, hoyCuenta)} anterior={anterior} hoy={hoy} cola={colaIds} onIr={onClose} fecha={fechaDe(f)} />
+            <FilaMina key={f.mina.id} className={oculta(k) ? "max-lg:hidden" : undefined} f={f} tono={tono} texto={textoFalta(f, anterior, hoyCuenta)} anterior={anterior} hoy={hoy} cola={colaIds} onIr={onClose} fecha={fechaDe(f)} soloVer={!registra} />
           ))}
         </ul>
         {limitar && !todas && lista.length > VISIBLES && (
@@ -271,17 +275,23 @@ function HojaAvisos({
             </p>
           )}
           <div className="border-t border-linea bg-panel px-4 pt-3 pb-4">
-            <Link
-              href={hrefRegistro(cola[0].mina.id, fechaDe(cola[0]), colaIds)}
-              onClick={onClose}
-              className={cn("flex h-12 items-center justify-center rounded-lg bg-marca font-bold text-riel hover:bg-marca-hover", FOCO)}
-            >
-              {colaIds.length === 1
-                ? "Registrar esta mina"
-                : colaIds.length > cola.length
-                  ? `Registrar los ${colaIds.length} días que faltan, uno tras otro`
-                  : `Registrar las ${cola.length}, una tras otra`}
-            </Link>
+            {registra ? (
+              <Link
+                href={hrefRegistro(cola[0].mina.id, fechaDe(cola[0]), colaIds)}
+                onClick={onClose}
+                className={cn("flex h-12 items-center justify-center rounded-lg bg-marca font-bold text-riel hover:bg-marca-hover", FOCO)}
+              >
+                {colaIds.length === 1
+                  ? "Registrar esta mina"
+                  : colaIds.length > cola.length
+                    ? `Registrar los ${colaIds.length} días que faltan, uno tras otro`
+                    : `Registrar las ${cola.length}, una tras otra`}
+              </Link>
+            ) : (
+              <p className="rounded-lg bg-stone-100 px-3 py-2.5 text-center text-[13px] text-tinta-suave">
+                Su usuario es de consulta: el registro lo hace el encargado de cada mina o la administración.
+              </p>
+            )}
             <button
               type="button"
               onClick={() => setPorQue(true)}
@@ -314,8 +324,10 @@ function FilaMina({
   cola,
   fecha,
   onIr,
+  soloVer = false,
 }: {
   className?: string;
+  soloVer?: boolean;
   f: Falta;
   tono: Tono;
   texto: string;
@@ -332,13 +344,17 @@ function FilaMina({
     <li className={cn("border-b border-stone-100", className)}>
       <div className="flex items-center gap-1 py-1.5 pr-2 pl-4 lg:py-1 lg:pr-4">
         <span className="min-w-0 flex-1 leading-5 lg:leading-[18px]">
-          <NombreMina nombre={f.mina.nombre} className="line-clamp-2 font-semibold break-words" />
+          <NombreMina nombre={f.mina.nombre} icono className="line-clamp-2 font-semibold break-words" />
           <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-semibold", COLOR_TEXTO[tono])}>
             <span aria-hidden className={cn("size-2 rounded-full", tono === "rojo" ? "bg-error" : tono === "ambar" ? "bg-aviso-punto" : "bg-stone-400")} />
             {texto}
           </span>
         </span>
-        {dosDias ? (
+        {soloVer ? (
+          <Link href={`/minas/${f.mina.id}?pestana=produccion`} onClick={onIr} className={cn(enlace, "text-marca-fuerte hover:bg-stone-100")}>
+            Ver mina ›
+          </Link>
+        ) : dosDias ? (
           <button
             type="button"
             aria-expanded={eligiendoDia}
@@ -352,9 +368,11 @@ function FilaMina({
             Sin producción
           </Link>
         )}
-        <Link href={hrefRegistro(f.mina.id, fecha, cola)} onClick={onIr} className={cn(enlace, "border border-borde-campo hover:bg-stone-50")}>
-          Registrar
-        </Link>
+        {!soloVer && (
+          <Link href={hrefRegistro(f.mina.id, fecha, cola)} onClick={onIr} className={cn(enlace, "border border-borde-campo hover:bg-stone-50")}>
+            Registrar
+          </Link>
+        )}
       </div>
       {dosDias && eligiendoDia && (
         <div role="group" aria-label={`${f.mina.nombre}: ¿qué día no hubo producción?`} className="mx-4 mb-3 rounded-lg bg-stone-100 p-2">

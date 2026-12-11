@@ -11,6 +11,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input, Segmented, Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { NombreMina } from "@/components/nombre-mina";
+import { BANDA_TITULO, BORDE_TITULO, EtiquetaTitulo } from "@/components/ui/titulo-mina";
 import { useAviso } from "@/components/ui/toast";
 import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
@@ -164,10 +165,10 @@ export function RegaliasView() {
               <tbody key={titulo.id}>
                 {grupos.length > 1 && (
                   <tr>
-                    <th scope="rowgroup" colSpan={columnas} className="border-b border-linea bg-stone-50/60 px-3 pt-3 pb-2 text-left font-normal">
-                      <Link href={`/titulos/${titulo.id}`} className="hover:underline">
-                        <span className="font-mono font-semibold">{titulo.codigo}</span>
-                        <span className="ml-2 text-[13px] text-tinta-suave">
+                    <th scope="rowgroup" colSpan={columnas} className={cn("border-y border-linea px-3 py-2.5 text-left font-normal", BANDA_TITULO, BORDE_TITULO)}>
+                      <Link href={`/titulos/${titulo.id}`} className="group/t inline-flex items-center hover:underline">
+                        <EtiquetaTitulo codigo={titulo.codigo} />
+                        <span className="ml-2.5 text-[13px] text-tinta-suave">
                           {delTitulo.length + sinRegalias.length} {delTitulo.length + sinRegalias.length === 1 ? "mina" : "minas"}
                         </span>
                       </Link>
@@ -179,9 +180,9 @@ export function RegaliasView() {
                   const href = `/minas/${mina.id}?pestana=regalias`;
                   return (
                     <tr key={mina.id} className="group hover:bg-stone-50">
-                      <th scope="row" className={cn("sticky left-0 border-b border-linea bg-panel py-2.5 pr-3 text-left font-medium whitespace-nowrap group-hover:bg-stone-50", grupos.length > 1 ? "pl-5" : "pl-3")}>
+                      <th scope="row" className={cn("sticky left-0 border-b border-linea bg-panel py-2.5 pr-3 text-left font-medium whitespace-nowrap group-hover:bg-stone-50", grupos.length > 1 ? "pl-9" : "pl-3")}>
                         <Link href={href} className="text-marca-fuerte hover:underline">
-                          <NombreMina nombre={mina.nombre} />
+                          <NombreMina nombre={mina.nombre} icono />
                         </Link>
                       </th>
                       {tipos.length > 1 && <Td className="whitespace-nowrap text-tinta-suave">{ETIQUETA_TIPO_CARBON[mina.tipoCarbon]}</Td>}
@@ -209,9 +210,9 @@ export function RegaliasView() {
                 })}
                 {sinRegalias.map((mina) => (
                   <tr key={mina.id} className="text-tinta-suave">
-                    <th scope="row" className={cn("sticky left-0 border-b border-linea bg-panel py-2.5 pr-3 text-left font-normal whitespace-nowrap", grupos.length > 1 ? "pl-5" : "pl-3")}>
+                    <th scope="row" className={cn("sticky left-0 border-b border-linea bg-panel py-2.5 pr-3 text-left font-normal whitespace-nowrap", grupos.length > 1 ? "pl-9" : "pl-3")}>
                       <Link href={`/minas/${mina.id}`} className="hover:underline">
-                        <NombreMina nombre={mina.nombre} />
+                        <NombreMina nombre={mina.nombre} icono />
                       </Link>
                     </th>
                     {tipos.length > 1 && <Td />}
@@ -223,8 +224,8 @@ export function RegaliasView() {
                 ))}
                 {grupos.length > 1 && (
                   <tr className="font-semibold">
-                    <th scope="row" className="sticky left-0 border-b border-linea bg-panel py-2 pr-3 pl-6 text-left text-[13px] text-tinta-suave">
-                      Total {titulo.codigo}
+                    <th scope="row" className="sticky left-0 border-b border-linea bg-panel py-2 pr-3 pl-9 text-left text-[13px] text-tinta-suave">
+                      Total del título {titulo.codigo}
                     </th>
                     {tipos.length > 1 && <Td />}
                     {MESES.map((m) => {

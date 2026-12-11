@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { NombreMina } from "@/components/nombre-mina";
+import { BANDA_TITULO, BORDE_TITULO, EtiquetaTitulo } from "@/components/ui/titulo-mina";
 import { PageHeader, Restringido, SoloSi } from "@/components/layout/page-header";
 import { idsDeMinas, metaDelMes, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
@@ -122,10 +123,10 @@ export function TablaTitulos({ rango, tituloId }: { rango: ReturnType<typeof ran
           return (
             <tbody key={t.id}>
               {!solo && (
-                <tr className="bg-stone-50/60">
-                  <th scope="rowgroup" colSpan={3} className="border-b border-linea px-3 py-3 text-left font-normal">
-                    <span className="font-mono text-base font-semibold">{t.codigo}</span>
-                    <span className="ml-2 text-[13px] text-tinta-suave">
+                <tr className={BANDA_TITULO}>
+                  <th scope="rowgroup" colSpan={3} className={cn("border-y border-linea px-3 py-3 text-left font-normal", BORDE_TITULO)}>
+                    <EtiquetaTitulo codigo={t.codigo} />
+                    <span className="ml-2.5 text-[13px] text-tinta-suave">
                       {minas.length} {minas.length === 1 ? "mina" : "minas"} · {t.modalidad ?? "Modalidad por registrar"}
                     </span>
                   </th>
@@ -147,9 +148,9 @@ export function TablaTitulos({ rango, tituloId }: { rango: ReturnType<typeof ran
                 const meta = metaDelMes(datos, [mina.id]);
                 return (
                   <tr key={mina.id} className="group hover:bg-stone-50">
-                    <th scope="row" className={cn("border-b border-linea py-2.5 pr-3 text-left font-medium", solo ? "pl-3" : "pl-8")}>
+                    <th scope="row" className={cn("border-b border-linea py-2.5 pr-3 text-left font-medium", solo ? "pl-3" : "pl-9")}>
                       <Link href={`/minas/${mina.id}`} className="text-marca-fuerte hover:underline">
-                        <NombreMina nombre={mina.nombre} />
+                        <NombreMina nombre={mina.nombre} icono />
                       </Link>
                     </th>
                     <Td>

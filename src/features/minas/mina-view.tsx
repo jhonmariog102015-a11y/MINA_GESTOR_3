@@ -1,6 +1,8 @@
 "use client";
 
 import { ClipboardList, FileSpreadsheet, Info, MessageSquareWarning, OctagonAlert, Truck, Users, Wallet, Wrench } from "lucide-react";
+import Link from "next/link";
+import { EtiquetaTitulo, SelloEncabezado } from "@/components/ui/titulo-mina";
 import { Tabs } from "@/components/ui/tabs";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { EstadoMinaBadge } from "@/features/titulos/estado-mina";
@@ -60,6 +62,12 @@ export function MinaView({ minaId }: { minaId: string }) {
           { href: `/titulos/${titulo.id}`, etiqueta: `Título ${titulo.codigo}` },
         ]}
         titulo={mina.nombre}
+        icono={<SelloEncabezado de="mina" />}
+        junto={
+          <Link href={`/titulos/${titulo.id}`} aria-label={`Ver título ${titulo.codigo}`} className="rounded-md hover:opacity-85">
+            <EtiquetaTitulo codigo={titulo.codigo} pequena />
+          </Link>
+        }
         descripcion={
           <span className="inline-flex flex-wrap items-center gap-2">
             <EstadoMinaBadge estado={mina.estado} />

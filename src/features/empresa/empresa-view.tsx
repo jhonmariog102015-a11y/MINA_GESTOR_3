@@ -13,6 +13,7 @@ import { LogoEmpresa } from "@/components/layout/logo-empresa";
 import { Logotipo } from "@/components/layout/logotipo";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { NombreMina } from "@/components/nombre-mina";
+import { EtiquetaTitulo } from "@/components/ui/titulo-mina";
 import { useDatos } from "@/lib/datos/store";
 import { puedeEditarEmpresa } from "@/lib/permisos";
 import type { Empresa } from "@/lib/types";
@@ -178,9 +179,9 @@ export function EmpresaView() {
           <tbody>
             {datos.titulos.map((t) => (
               <tr key={t.id} className="hover:bg-stone-50">
-                <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-mono font-medium">
-                  <Link href={`/titulos/${t.id}`} className="text-marca-fuerte hover:underline">
-                    {t.codigo}
+                <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium">
+                  <Link href={`/titulos/${t.id}`} aria-label={`Ver título ${t.codigo}`} className="rounded-md hover:opacity-85">
+                    <EtiquetaTitulo codigo={t.codigo} />
                   </Link>
                 </th>
                 <Td>{faltante(t.municipio) ? <span className="text-[13px] text-tinta-suave">por confirmar</span> : t.municipio}</Td>

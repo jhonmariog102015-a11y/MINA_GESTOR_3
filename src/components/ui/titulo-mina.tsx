@@ -36,7 +36,7 @@ export function EtiquetaTitulo({
       )}
     >
       <IconoTitulo className={pequena ? "size-3" : undefined} />
-      <span>Título</span>
+      <span>Título</span>{" "}
       <span className={cn("font-mono font-semibold text-white", pequena ? "text-[11px]" : "text-[13px]")}>{codigo}</span>
     </span>
   );
@@ -46,3 +46,16 @@ export function EtiquetaTitulo({
 export const BANDA_TITULO = "bg-marca-suave";
 /** Borde dorado a la izquierda de esa banda (en tablas, en la primera celda). */
 export const BORDE_TITULO = "border-l-[3px] border-l-marca";
+
+/** Cuadro grande para el encabezado de la página de un título o de una mina. */
+export function SelloEncabezado({ de }: { de: "titulo" | "mina" }) {
+  return de === "titulo" ? (
+    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-carbon text-marca-claro">
+      <IconoTitulo className="size-5" />
+    </span>
+  ) : (
+    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-aviso-borde bg-marca-suave">
+      <IconoMina className="size-5" />
+    </span>
+  );
+}

@@ -10,8 +10,14 @@ export function PageHeader({
   descripcion,
   migas,
   acciones,
+  icono,
+  junto,
 }: {
   titulo: string;
+  /** Marca antes del nombre: ficha oscura si es un título, pico si es una mina. */
+  icono?: React.ReactNode;
+  /** Algo pequeño al lado del nombre, como la ficha del título de una mina. */
+  junto?: React.ReactNode;
   descripcion?: React.ReactNode;
   migas?: { href: string; etiqueta: string }[];
   acciones?: React.ReactNode;
@@ -31,7 +37,15 @@ export function PageHeader({
             ))}
           </nav>
         )}
-        <h1 className="font-display text-2xl font-bold tracking-tight">{titulo}</h1>
+        {icono || junto ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {icono}
+            <h1 className="font-display text-2xl font-bold tracking-tight">{titulo}</h1>
+            {junto}
+          </div>
+        ) : (
+          <h1 className="font-display text-2xl font-bold tracking-tight">{titulo}</h1>
+        )}
         {descripcion && <p className="mt-1 text-sm text-tinta-suave">{descripcion}</p>}
       </div>
       {acciones && <div className="flex flex-wrap gap-2">{acciones}</div>}

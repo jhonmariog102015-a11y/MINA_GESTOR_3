@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { ProduccionDiariaChart } from "@/components/charts";
 import { NombreMina } from "@/components/nombre-mina";
+import { SelloEncabezado } from "@/components/ui/titulo-mina";
 import { PageHeader, Restringido, SoloSi } from "@/components/layout/page-header";
 import { NoEncontrado } from "@/components/layout/no-encontrado";
 import { avanceDeMina, idsDeMinas, metricas } from "@/lib/datos/consultas";
@@ -38,6 +39,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
       <PageHeader
         migas={[{ href: "/titulos", etiqueta: "Títulos y minas" }]}
         titulo={`Título ${titulo.codigo}`}
+        icono={<SelloEncabezado de="titulo" />}
         descripcion={
           <span className="flex flex-col gap-1 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-2">
             <span>
@@ -77,7 +79,7 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
               <Card className="h-full p-4 transition-colors group-hover:border-marca sm:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="text-base font-semibold group-hover:text-marca-fuerte">
-                    <NombreMina nombre={mina.nombre} />
+                    <NombreMina nombre={mina.nombre} icono />
                   </h3>
                   <EstadoMinaBadge estado={mina.estado} />
                 </div>

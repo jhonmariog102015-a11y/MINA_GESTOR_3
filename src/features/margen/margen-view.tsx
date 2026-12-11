@@ -7,6 +7,7 @@ import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Select } from "@/components/ui/fields";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { NombreMina } from "@/components/nombre-mina";
+import { EtiquetaTitulo } from "@/components/ui/titulo-mina";
 import { ExportButtons } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
 import { avanceDeMina, idsDeMinas, margenDeMina } from "@/lib/datos/consultas";
@@ -131,10 +132,12 @@ export function MargenView() {
               <tr key={mina.id} className="group hover:bg-stone-50">
                 <th scope="row" className="border-b border-linea px-3 py-2.5 text-left font-medium whitespace-nowrap">
                   <Link href={`/minas/${mina.id}?pestana=nomina&mes=${mesSel}`} className="text-marca-fuerte hover:underline">
-                    <NombreMina nombre={mina.nombre} />
+                    <NombreMina nombre={mina.nombre} icono />
                   </Link>
                 </th>
-                <Td>{datos.titulos.find((t) => t.id === mina.tituloId)?.codigo}</Td>
+                <Td>
+                  <EtiquetaTitulo codigo={datos.titulos.find((t) => t.id === mina.tituloId)?.codigo} pequena />
+                </Td>
                 <Td num>{fmtTon(margen.toneladasDespachadas)}</Td>
                 <Td num>{fmtMillones(margen.ingresos)}</Td>
                 <Td num>{margen.nomina === null ? <span className="text-aviso">Pendiente</span> : fmtMillones(margen.nomina)}</Td>

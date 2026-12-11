@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- script de Node (CommonJS) para la verificación con Playwright */
 // Prueba que cada formulario guarde: hace el cambio en la pantalla y comprueba la base de datos.
 // Uso: node flujos.cjs pc|cel [filtro]
 const { chromium, BASE, cuenta, q, ingresar, esperarAccion } = require('./comun.cjs');

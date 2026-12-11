@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- script de Node (CommonJS) para la verificación con Playwright */
 // Adelanta el reloj del navegador 3 minutos frente al servidor y busca errores de hidratación.
 const c = require('./comun.cjs');
 (async () => {

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- script de Node (CommonJS) para la verificación con Playwright */
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const Database = require(require('path').join(__dirname, '../../node_modules/better-sqlite3'));

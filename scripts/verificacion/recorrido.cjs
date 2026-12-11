@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- script de Node (CommonJS) para la verificación con Playwright */
 // Recorre todas las páginas por rol, en computador y celular, y junta errores.
 const { chromium, BASE, ingresar } = require('./comun.cjs');
 const PESTANAS = ['resumen', 'produccion', 'novedades', 'despachos', 'personal', 'nomina', 'regalias'];

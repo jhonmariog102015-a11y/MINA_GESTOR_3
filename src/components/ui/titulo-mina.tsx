@@ -44,8 +44,6 @@ export function EtiquetaTitulo({
 
 /** Fondo de la fila o banda que encabeza un título dentro de una lista o tabla. */
 export const BANDA_TITULO = "bg-marca-suave";
-/** Borde dorado a la izquierda de esa banda (en tablas, en la primera celda). */
-export const BORDE_TITULO = "border-l-[3px] border-l-marca";
 
 /** Cuadro grande para el encabezado de la página de un título o de una mina. */
 export function SelloEncabezado({ de }: { de: "titulo" | "mina" }) {

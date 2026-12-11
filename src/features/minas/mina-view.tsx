@@ -59,7 +59,7 @@ export function MinaView({ minaId }: { minaId: string }) {
       <PageHeader
         migas={[
           { href: "/titulos", etiqueta: "Títulos y minas" },
-          { href: `/titulos/${titulo.id}`, etiqueta: `Título ${titulo.codigo}` },
+          { href: `/titulos/${titulo.id}`, etiqueta: `Título ${titulo.codigo}`, ficha: titulo.codigo },
         ]}
         titulo={mina.nombre}
         icono={<SelloEncabezado de="mina" />}

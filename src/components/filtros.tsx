@@ -293,7 +293,7 @@ function SelectTituloMina({
   const datos = useDatos();
   const minas = datos.minas.filter((m) => tituloId === "todos" || m.tituloId === tituloId);
   const titulo = (id?: string) => (
-    <Select id={id} aria-label={conEtiquetas ? undefined : "Título minero"} value={tituloId} onChange={(e) => onTitulo(e.target.value)} className="h-12 sm:h-auto sm:w-44">
+    <Select id={id} aria-label={conEtiquetas ? undefined : "Título minero"} value={tituloId} onChange={(e) => onTitulo(e.target.value)} className="h-12 sm:h-10 sm:w-44">
       <option value="todos">Todos los títulos</option>
       {datos.titulos.map((t) => (
         <option key={t.id} value={t.id}>
@@ -303,7 +303,7 @@ function SelectTituloMina({
     </Select>
   );
   const mina = (id?: string) => (
-    <Select id={id} aria-label={conEtiquetas ? undefined : "Mina"} value={minaId} onChange={(e) => onMina(e.target.value)} className="h-12 sm:h-auto sm:w-56">
+    <Select id={id} aria-label={conEtiquetas ? undefined : "Mina"} value={minaId} onChange={(e) => onMina(e.target.value)} className="h-12 sm:h-10 sm:w-56">
       <option value="todas">Todas las minas</option>
       {minas.map((m) => (
         <option key={m.id} value={m.id}>

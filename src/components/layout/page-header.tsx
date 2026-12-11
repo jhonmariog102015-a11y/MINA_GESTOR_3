@@ -6,6 +6,8 @@ import { useSesion } from "@/lib/datos/sesion";
 import type { Rol } from "@/lib/types";
 import { usePonerBarra } from "./barra-titulo";
 import { cn } from "@/lib/cn";
+import { EtiquetaTitulo } from "@/components/ui/titulo-mina";
+import { buttonClass } from "@/components/ui/button";
 
 export function PageHeader({
   titulo,
@@ -24,7 +26,7 @@ export function PageHeader({
   /** Algo pequeño al lado del nombre, como la ficha del título de una mina. */
   junto?: React.ReactNode;
   descripcion?: React.ReactNode;
-  migas?: { href: string; etiqueta: string }[];
+  migas?: { href: string; etiqueta: string; ficha?: string }[];
   acciones?: React.ReactNode;
   /** Texto corto bajo el título en la barra del celular. Sin él, la barra dice de qué hora son los datos. */
   subtitulo?: string;
@@ -44,9 +46,15 @@ export function PageHeader({
             {migas.map((m, i) => (
               <span key={m.href} className="flex items-center gap-1">
                 {i > 0 && <ChevronRight className="size-3.5" aria-hidden />}
-                <Link href={m.href} className="hover:text-tinta hover:underline">
-                  {m.etiqueta}
-                </Link>
+                {m.ficha ? (
+                  <Link href={m.href} aria-label={m.etiqueta} className="rounded-md hover:opacity-85">
+                    <EtiquetaTitulo codigo={m.ficha} pequena />
+                  </Link>
+                ) : (
+                  <Link href={m.href} className="hover:text-tinta hover:underline">
+                    {m.etiqueta}
+                  </Link>
+                )}
               </span>
             ))}
           </nav>
@@ -76,6 +84,10 @@ export function Restringido({ permitido, children }: { permitido: (rol: Rol) => 
       <Lock className="mx-auto size-8 text-tinta-suave" aria-hidden />
       <h1 className="mt-3 text-lg font-semibold">Sin acceso</h1>
       <p className="mt-1 text-sm text-tinta-suave">Su usuario no tiene permiso para ver esta sección.</p>
+      <p className="mt-1 text-sm text-tinta-suave">Si necesita entrar, pídaselo al administrador.</p>
+      <Link href="/" className={buttonClass("secundario", "md", "mt-5")}>
+        Ir a mi inicio
+      </Link>
     </div>
   );
 }

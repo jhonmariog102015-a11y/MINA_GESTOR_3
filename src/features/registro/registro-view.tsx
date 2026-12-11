@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { EtiquetaTitulo, IconoMina } from "@/components/ui/titulo-mina";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -48,7 +49,6 @@ export function RegistroView() {
   const [tipo, setTipo] = useParametro<Tipo>("tipo", tipos[0], tipos);
   const [enviado, setEnviado] = useState<{ texto: string; pendiente: boolean; motivo?: string } | null>(null);
   const alEnviar = (texto: string, pendiente: boolean, motivo?: string) => setEnviado({ texto, pendiente, motivo });
-  const nombreConTitulo = useNombreConTitulo();
   // ?mina=… : la pestaña Novedades de una mina abre el formulario con esa mina elegida.
   const params = useSearchParams();
   const minaPedida = params.get("mina");
@@ -113,7 +113,16 @@ export function RegistroView() {
               : usuario.rol === "OPERADOR"
                 ? esAcopio
                   ? "Registre los despachos del acopio."
-                  : `Registre la producción, los despachos y las novedades de turno de ${nombreConTitulo(datos.minas[0])}.`
+                  : (
+                    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                      Registre la producción, los despachos y las novedades de turno de
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-tinta">
+                        <IconoMina />
+                        {datos.minas[0]?.nombre}
+                      </span>
+                      <EtiquetaTitulo codigo={datos.titulos.find((t) => t.id === datos.minas[0]?.tituloId)?.codigo} pequena />
+                    </span>
+                  )
                 : "Formulario rápido para los encargados de mina y de acopio."
           }
         />
@@ -198,15 +207,6 @@ export function RegistroView() {
       </div>
     </Restringido>
   );
-}
-
-function useNombreConTitulo() {
-  const { titulos } = useDatos();
-  return (mina: Mina | undefined) => {
-    if (!mina) return "su mina";
-    const titulo = titulos.find((t) => t.id === mina.tituloId);
-    return titulo ? `${mina.nombre} (título ${titulo.codigo})` : mina.nombre;
-  };
 }
 
 /** Registro abierto desde la campana: en qué mina de la lista va, con la salida y la opción de saltar. */

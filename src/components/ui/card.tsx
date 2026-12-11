@@ -36,12 +36,15 @@ export function StatCard({
   valor,
   detalle,
   acento,
+  acentoSoloCelular,
   className,
 }: {
   etiqueta: string;
   valor: string;
   detalle?: React.ReactNode;
   acento?: "carbon" | "acopio" | "marca";
+  /** El punto de color solo en el celular (en computador no hay gráfica al lado que lo explique). */
+  acentoSoloCelular?: boolean;
   className?: string;
 }) {
   // El color de la serie va en un punto junto a la etiqueta (no en una franja al borde de la tarjeta).
@@ -52,7 +55,7 @@ export function StatCard({
     <div className={cn("@container relative min-w-0 overflow-hidden rounded-xl border border-linea bg-panel p-3.5 sm:p-4", className)}>
       <div className="flex items-start justify-between gap-2 text-[13px] leading-snug text-tinta-suave sm:text-sm">
         <span className="flex items-baseline gap-1.5">
-          {punto && <span className={cn("size-2 shrink-0 translate-y-[-1px] rounded-full", punto)} aria-hidden />}
+          {punto && <span className={cn("size-2 shrink-0 translate-y-[-1px] rounded-full", punto, acentoSoloCelular && "sm:hidden")} aria-hidden />}
           {etiqueta}
         </span>
       </div>

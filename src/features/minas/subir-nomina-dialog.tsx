@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Input, Select } from "@/components/ui/fields";
+import { FOCO, Field, Input, Select } from "@/components/ui/fields";
+import { cn } from "@/lib/cn";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { useDatos } from "@/lib/datos/store";
@@ -26,7 +27,10 @@ export function SubirNominaDialog({
   const datos = useDatos();
   const avisar = useAviso();
   const meses = mesesRecientes(datos.hoy, 3);
-  const [mesSel, setMesSel] = useState(`${meses[0].anio}-${meses[0].mes}`);
+  // La nómina se sube cuando el mes ya cerró: se sugiere el mes anterior, no el que va en curso.
+  const sugerido = meses[1] ?? meses[0];
+  const [mesSel, setMesSel] = useState(`${sugerido.anio}-${sugerido.mes}`);
+  const [arrastrando, setArrastrando] = useState(false);
   const [archivo, setArchivo] = useState<string | null>(null);
   const [filasArchivo, setFilasArchivo] = useState<FilaNomina[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -116,6 +120,7 @@ export function SubirNominaDialog({
               {meses.map((x) => (
                 <option key={`${x.anio}-${x.mes}`} value={`${x.anio}-${x.mes}`}>
                   {nombreMes(x.mes)} {x.anio}
+                  {x === meses[0] ? " (en curso)" : ""}
                 </option>
               ))}
             </Select>
@@ -129,17 +134,31 @@ export function SubirNominaDialog({
         )}
 
         <div className="grid gap-2">
-          <Field etiqueta="Archivo">
-            {(id) => (
-              <input
-                id={id}
-                type="file"
-                accept=".csv,.xlsx,.xls"
-                onChange={(e) => elegirArchivo(e.target.files?.[0])}
-                className="block w-full text-sm file:mr-3 file:h-9 file:rounded-lg file:border-0 file:bg-stone-100 file:px-3 file:text-sm file:font-medium hover:file:bg-stone-200"
-              />
+          <span className="text-sm font-medium">Archivo</span>
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setArrastrando(true);
+            }}
+            onDragLeave={() => setArrastrando(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setArrastrando(false);
+              void elegirArchivo(e.dataTransfer.files?.[0]);
+            }}
+            className={cn(
+              "flex cursor-pointer flex-wrap items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-marca-fuerte",
+              arrastrando ? "border-marca bg-marca-suave" : "border-borde-campo/60 hover:bg-stone-50",
             )}
-          </Field>
+          >
+            <input type="file" accept=".csv,.xlsx,.xls" onChange={(e) => elegirArchivo(e.target.files?.[0])} className={cn("sr-only", FOCO)} />
+            <span className="inline-flex h-10 items-center gap-2 rounded-lg border border-borde-campo bg-panel px-3.5 text-sm font-semibold">
+              <FileUp className="size-4" aria-hidden /> Elegir archivo CSV o Excel
+            </span>
+            <span className="min-w-0 flex-1 text-sm">
+              {archivo ? <strong className="break-all">{archivo}</strong> : <span className="text-tinta-suave">Ningún archivo elegido · o arrástrelo aquí</span>}
+            </span>
+          </label>
           <div className="flex flex-wrap gap-2">
             <Button variante="fantasma" tamano="sm" onClick={descargarPlantilla}>
               <Download className="size-4" aria-hidden /> Descargar plantilla

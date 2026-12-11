@@ -74,7 +74,6 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
         }}
       >
         <div className="grid gap-5">
-        <CampoFecha valor={fecha} onChange={setFecha} />
         {minas.length > 1 && (
           <div className="grid gap-1.5">
             <SelectMina minas={minas} valor={mina.id} onChange={setMinaId} />
@@ -89,12 +88,16 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
             </p>
           </div>
         )}
-        <Contador etiqueta="Viajes de camión" valor={viajes} onChange={setViajes} minimo={1} />
-        <div className="grid grid-cols-2 gap-3 sm:gap-5">
+        <CampoFecha valor={fecha} onChange={setFecha} />
+        {/* Computador: viajes, toneladas y cenizas en una sola fila. */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-[13rem_1fr_1fr]">
+          <div className="col-span-2 lg:col-span-1">
+            <Contador etiqueta="Viajes de camión" valor={viajes} onChange={setViajes} minimo={1} />
+          </div>
           <Field etiqueta="Toneladas">
             {(id) => (
               <span className="relative">
-                <Input id={id} type="number" inputMode="decimal" step="0.1" min="0" value={ton} onChange={(e) => setTon(e.target.value)} required className="pr-8" />
+                <Input id={id} type="number" inputMode="decimal" step="0.1" min="0" value={ton} onChange={(e) => setTon(e.target.value)} required className="pr-8 tabular-nums lg:h-14 lg:text-lg lg:font-semibold" />
                 <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-tinta-suave">t</span>
               </span>
             )}
@@ -114,7 +117,7 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
                   required
                   aria-invalid={cenizasMal || undefined}
                   aria-describedby={cenizasMal ? `${id}-error` : undefined}
-                  className={cn("pr-8", cenizasMal && "border-error ring-1 ring-error")}
+                  className={cn("pr-8 tabular-nums lg:h-14 lg:text-lg lg:font-semibold", cenizasMal && "border-error ring-1 ring-error")}
                 />
                 <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-tinta-suave">%</span>
                 {cenizasMal && (
@@ -145,7 +148,7 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
                 list="placas-usadas"
                 value={placa}
                 onChange={(e) => setPlaca(e.target.value.toUpperCase())}
-                className="uppercase"
+                className="uppercase placeholder:normal-case"
                 required
               />
             )}
@@ -155,17 +158,23 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
               {(id) => <Input id={id} placeholder="Ej. Termoeléctrica" list="destinos-usados" value={destino} onChange={(e) => setDestino(e.target.value)} required />}
             </Field>
             {destinos.length > 0 && (
-              <p className="flex flex-wrap items-center gap-x-1 text-[13px] text-tinta-suave">
-                Los últimos:
-                {destinos.map((d, i) => (
-                  <span key={d}>
-                    <button type="button" onClick={() => setDestino(d)} className="min-h-8 font-medium text-tinta underline decoration-stone-300 underline-offset-2">
-                      {d}
-                    </button>
-                    {i < destinos.length - 1 && " ·"}
-                  </span>
+              <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-tinta-suave">
+                <span>Recientes:</span>
+                {destinos.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={destino === d}
+                    onClick={() => setDestino(d)}
+                    className={cn(
+                      "inline-flex min-h-8 items-center rounded-full border px-2.5 font-medium whitespace-nowrap",
+                      destino === d ? "border-riel bg-riel text-white" : "border-linea bg-panel text-tinta hover:bg-stone-50",
+                    )}
+                  >
+                    {d}
+                  </button>
                 ))}
-              </p>
+              </div>
             )}
           </div>
         </div>

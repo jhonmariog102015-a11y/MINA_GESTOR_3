@@ -98,8 +98,8 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
 
       <div className="grid content-start gap-5 max-lg:contents">
         <div className="cifras-movil grid grid-cols-2 gap-3 max-lg:order-2">
-          <StatCard etiqueta="Carbón, quincena" valor={fmtTon(q.produccion.tonCarbon)} detalle={`${fmtEntero(q.produccion.cochesCarbon)} coches`} acento="carbon" />
-          <StatCard etiqueta="Despachado, quincena" valor={fmtTon(q.despacho.toneladas)} detalle={`Cenizas ${fmtPct(q.despacho.cenizasPct)}`} acento="acopio" />
+          <StatCard etiqueta="Carbón, quincena" valor={fmtTon(q.produccion.tonCarbon)} detalle={`${fmtEntero(q.produccion.cochesCarbon)} coches`} acento="carbon" acentoSoloCelular />
+          <StatCard etiqueta="Despachado, quincena" valor={fmtTon(q.despacho.toneladas)} detalle={`Cenizas ${fmtPct(q.despacho.cenizasPct)}`} acento="acopio" acentoSoloCelular />
           <StatCard etiqueta="Personal bajo tierra" valor={fmtEntero(q.efectivo)} detalle={`de ${q.nomina} en nómina activa`} />
           <StatCard etiqueta="Rendimiento por hombre" valor={q.rendimiento === null ? "—" : `${fmtDos(q.rendimiento)} t`} detalle="por persona al día" />
         </div>
@@ -224,7 +224,7 @@ function Dato({ etiqueta, valor, destacado, soloEscritorio }: { etiqueta: string
   return (
     <div className={cn("flex items-center justify-between gap-4 px-4 py-3 sm:px-5 max-sm:text-[15px]", soloEscritorio && "max-sm:hidden")}>
       <dt className="text-tinta-suave">{etiqueta}</dt>
-      <dd className={cn("text-right", destacado ? "font-semibold text-marca-fuerte" : "font-medium")}>{valor}</dd>
+      <dd className={cn("text-right", destacado ? "font-medium max-sm:font-semibold max-sm:text-marca-fuerte" : "font-medium")}>{valor}</dd>
     </div>
   );
 }

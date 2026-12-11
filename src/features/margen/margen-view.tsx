@@ -105,7 +105,7 @@ export function MargenView() {
       <MargenCelular filas={filas} total={total} toneladas={toneladas} mes={mes} mesSel={mesSel} tituloId={tituloId} soloLectura={!puedeGestionarNomina(rol)} />
 
       <div className="cifras-movil grid grid-cols-2 gap-3 max-sm:hidden lg:grid-cols-4">
-        <StatCard etiqueta="Ingresos" valor={fmtMillones(ingresos)} detalle={`${fmtTon(toneladas)} despachadas`} acento="acopio" />
+        <StatCard etiqueta="Ingresos" valor={fmtMillones(ingresos)} detalle={`${fmtTon(toneladas)} despachadas`} acento="acopio" acentoSoloCelular />
         <StatCard
           etiqueta="Nómina"
           valor={fmtMillones(total.nomina)}

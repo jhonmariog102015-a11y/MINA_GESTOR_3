@@ -31,9 +31,15 @@ export function RevisionBadge({ registro, titulo }: { registro: Revisable; titul
         abierto={abierto}
         onClose={() => setAbierto(false)}
         titulo={`Historial · ${titulo}`}
-        descripcion={`Revisión actual: ${registro.revision}`}
+        descripcion={corregido ? `Revisión actual: ${registro.revision}` : "Así está desde que se registró"}
         pie={<Button variante="secundario" onClick={() => setAbierto(false)}>Cerrar</Button>}
       >
+        {registro.historial.length === 0 ? (
+          <div className="grid gap-1 text-sm">
+            <p className="font-semibold">Revisión 1 · registro original</p>
+            <p className="text-tinta-suave">Sin correcciones desde que se creó. Si alguien lo corrige, aquí queda quién, cuándo y por qué.</p>
+          </div>
+        ) : (
         <ol className="relative grid gap-4 border-l border-linea pl-5">
           {[...registro.historial].reverse().map((c) => (
             <li key={c.revision} className="relative">
@@ -52,6 +58,7 @@ export function RevisionBadge({ registro, titulo }: { registro: Revisable; titul
             </li>
           ))}
         </ol>
+        )}
       </Dialog>
     </>
   );

@@ -63,6 +63,8 @@ export function TabProduccion({ mina }: { mina: Mina }) {
       <BarraFiltros
         className="max-sm:border-t-0"
         descargas={
+          // Sin registros no hay nada que pasar a coches ni que descargar.
+          registros.length > 0 && (
           <>
             <div className="max-sm:hidden">
               <Segmented
@@ -77,13 +79,16 @@ export function TabProduccion({ mina }: { mina: Mina }) {
             </div>
             <ExportButtons que="la producción" />
           </>
+          )
         }
       >
         <SelectorPeriodo valor={periodo} onChange={setPeriodo} />
       </BarraFiltros>
 
       {registros.length === 0 ? (
-        <Card className="py-16 text-center text-sm text-tinta-suave">No hay producción registrada en este período.</Card>
+        <Card className="py-16 text-center text-sm text-tinta-suave">
+          {permite(mina.estado, "produce") ? "No hay producción registrada en este período." : `Sin producción: la mina está en ${etiquetaEstadoMina(mina.estado).toLowerCase()}.`}
+        </Card>
       ) : (
         <>
           <ProduccionCelular

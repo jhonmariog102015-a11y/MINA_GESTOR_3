@@ -8,6 +8,7 @@ import { FOCO, Field, Input, Select } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
 import { NOMBRES_DIA, diaSemana, fechaConDia, fechaLarga, sumarDias } from "@/lib/fechas";
 import type { Mina } from "@/lib/types";
+import { EtiquetaTitulo, IconoMina } from "@/components/ui/titulo-mina";
 import { cn } from "@/lib/cn";
 
 /** Dice qué falta para poder enviar, en vez de dejar el botón apagado sin explicación. */
@@ -44,16 +45,25 @@ export function BarraEnviar({ children }: { children: React.ReactNode }) {
 export function SelectMina({ minas, valor, onChange }: { minas: Mina[]; valor: string; onChange: (v: string) => void }) {
   const datos = useDatos();
   if (minas.length === 1) return null;
+  const codigo = (m: Mina | undefined) => datos.titulos.find((t) => t.id === m?.tituloId)?.codigo;
+  const elegida = minas.find((m) => m.id === valor);
   return (
     <Field etiqueta="Mina">
       {(id) => (
-        <Select id={id} value={valor} onChange={(e) => onChange(e.target.value)}>
-          {minas.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.nombre} · Título {datos.titulos.find((t) => t.id === m.tituloId)?.codigo}
-            </option>
-          ))}
-        </Select>
+        // El pico dentro del campo y la ficha del título al lado: la mina elegida no se confunde con su título.
+        <span className="flex items-center gap-2.5">
+          <span className="relative min-w-0 flex-1">
+            <IconoMina className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2" />
+            <Select id={id} value={valor} onChange={(e) => onChange(e.target.value)} className="pl-9">
+              {minas.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nombre} · título {codigo(m)}
+                </option>
+              ))}
+            </Select>
+          </span>
+          <EtiquetaTitulo codigo={codigo(elegida)} pequena className="max-sm:hidden" />
+        </span>
       )}
     </Field>
   );

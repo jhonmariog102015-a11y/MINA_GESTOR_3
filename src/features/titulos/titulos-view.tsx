@@ -20,7 +20,7 @@ import { fmtDos, fmtEntero, fmtTon } from "@/lib/formato";
 import { puedeConsultar, puedeEditar } from "@/lib/permisos";
 import { EstadoMinaBadge } from "./estado-mina";
 import { TituloDialog } from "./formularios";
-import { BANDA_TITULO, BORDE_TITULO, EtiquetaTitulo, IconoMina } from "@/components/ui/titulo-mina";
+import { BANDA_TITULO, EtiquetaTitulo, IconoMina } from "@/components/ui/titulo-mina";
 
 export function TitulosView() {
   const datos = useDatos();
@@ -129,7 +129,7 @@ export function TablaTitulos({ rango, tituloId }: { rango: ReturnType<typeof ran
             <tbody key={t.id}>
               {!solo && (
                 <tr className={BANDA_TITULO}>
-                  <th scope="rowgroup" colSpan={3} className={cn("border-y border-linea px-3 py-3 text-left font-normal", BORDE_TITULO)}>
+                  <th scope="rowgroup" colSpan={3} className="border-y border-linea px-3 py-3 text-left font-normal">
                     <EtiquetaTitulo codigo={t.codigo} />
                     <span className="ml-2.5 text-[13px] text-tinta-suave">
                       {minas.length} {minas.length === 1 ? "mina" : "minas"} · {t.modalidad ?? "Modalidad por registrar"}
@@ -227,7 +227,7 @@ function TitulosCelular({ busqueda, onBusqueda, onNuevo }: { busqueda: string; o
         const m = metricas(datos, idsDeMinas(datos.minas, t.id, "todas"), rango);
         return (
           <section key={t.id} className="mt-3 border-y border-linea bg-panel first:mt-0 first:border-t-0">
-            <Link href={`/titulos/${t.id}`} aria-label={`Título ${t.codigo}`} className={cn("flex items-center gap-3 px-4 py-3", BANDA_TITULO, BORDE_TITULO)}>
+            <Link href={`/titulos/${t.id}`} aria-label={`Título ${t.codigo}`} className={cn("flex items-center gap-3 px-4 py-3", BANDA_TITULO)}>
               <span className="min-w-0 flex-1">
                 <EtiquetaTitulo codigo={t.codigo} />
                 <span className="mt-1 block truncate text-sm text-tinta-suave">

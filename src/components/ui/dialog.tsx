@@ -14,7 +14,7 @@ export function Dialog({
 }: {
   abierto: boolean;
   onClose: () => void;
-  titulo: string;
+  titulo: React.ReactNode;
   descripcion?: string;
   children: React.ReactNode;
   pie?: React.ReactNode;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { FechaEscrita } from "@/components/ui/fecha-escrita";
 import { useCerrarDetalles } from "@/lib/use-cerrar-detalles";
 import { Check, ChevronDown, Pencil, Plus, Search, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -446,9 +447,7 @@ function NuevoTrabajadorDialog({ mina, onClose }: { mina: Mina; onClose: () => v
         <Field etiqueta="Cédula" ayuda="Solo números.">
           {(id) => <Input id={id} inputMode="numeric" value={form.cedula} onChange={(e) => setForm((f) => ({ ...f, cedula: e.target.value }))} />}
         </Field>
-        <Field etiqueta="Fecha de ingreso">
-          {(id) => <Input id={id} type="date" value={form.fechaIngreso} onChange={(e) => setForm((f) => ({ ...f, fechaIngreso: e.target.value }))} />}
-        </Field>
+        <FechaEscrita etiqueta="Fecha de ingreso" valor={form.fechaIngreso} max={datos.hoy} hoy={datos.hoy} onChange={(v) => setForm((f) => ({ ...f, fechaIngreso: v }))} />
         <Field etiqueta="Estado" ayuda="Al ingresar, normalmente queda bajo tierra.">
           {(id) => (
             <Select id={id} value={form.estado} onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as EstadoTrabajador }))}>

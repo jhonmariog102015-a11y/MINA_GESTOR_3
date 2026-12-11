@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AlertTriangle } from "lucide-react";
 import { porEnviar } from "@/lib/datos/pendientes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,6 +9,7 @@ import { Field, Input } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
 import { fechaConDia, fechaLarga } from "@/lib/fechas";
 import { fmtUno } from "@/lib/formato";
+import { cn } from "@/lib/cn";
 import { BarraEnviar, CampoFecha, Contador, Falta, SelectMina, minaInicial, type PropsFormulario } from "./campos";
 
 export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
@@ -22,11 +24,20 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
   const [guardando, setGuardando] = useState(false);
   const mina = minas.find((m) => m.id === minaId) ?? minas[0];
   const placaLimpia = placa.trim().toUpperCase();
+  const cenizasMal = cenizas !== "" && (Number(cenizas) < 0 || Number(cenizas) > 100);
+  // Destinos recientes de la mina (o de todas, en el acopio), para tocarlos en vez de escribirlos.
+  const destinos = [...new Set([...datos.despachos].filter((d) => minas.length > 1 || d.minaId === mina.id).sort((a, b) => b.fecha.localeCompare(a.fecha)).map((d) => d.destino))].slice(0, 3);
+  // El mismo carro ya despachado ese día (por el acopio o por la mina): puede ser el mismo viaje contado dos veces.
+  const repetido =
+    placaLimpia.length >= 3
+      ? datos.despachos.find((d) => d.fecha === fecha && (d.placa ?? "").toUpperCase().split(/\s*,\s*/).includes(placaLimpia))
+      : undefined;
+  const delDia = (id: string) => datos.despachos.filter((d) => d.minaId === id && d.fecha === fecha);
   // Lo de antes en esta mina: sugiere placa y destino, y sirve para cotejar las toneladas por viaje.
   const previos = datos.despachos.filter((d) => d.minaId === mina.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const ultimo = previos[0];
   const placas = [...new Set(previos.flatMap((d) => (d.placa ? d.placa.split(/\s*,\s*/) : [])))].slice(0, 12);
-  const destinos = [...new Set(previos.map((d) => d.destino))].slice(0, 12);
+  const destinosUsados = [...new Set(previos.map((d) => d.destino))].slice(0, 12);
   const tonViajes = previos.reduce((s, d) => s + d.viajes, 0);
   const promedio = tonViajes > 0 ? previos.reduce((s, d) => s + d.toneladas, 0) / tonViajes : null;
   const porViaje = Number(ton) > 0 ? Number(ton) / viajes : null;
@@ -35,7 +46,7 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
     Number(ton) > 0 && cenizas !== "" && Number(cenizas) >= 0 && Number(cenizas) <= 100 && destino.trim().length > 1 && placaLimpia.length >= 3;
 
   return (
-    <Card className="p-4 sm:p-6">
+    <Card className="p-4 sm:p-6 max-sm:border-t-0">
       <form
         className="grid gap-5 lg:grid-cols-[1fr_20rem] lg:items-start lg:gap-8"
         onSubmit={async (e) => {
@@ -63,61 +74,121 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
         }}
       >
         <div className="grid gap-5">
-        <SelectMina minas={minas} valor={mina.id} onChange={setMinaId} />
         <CampoFecha valor={fecha} onChange={setFecha} />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Contador etiqueta="Viajes de camión" valor={viajes} onChange={setViajes} minimo={1} />
-          <div className="grid content-start gap-1.5">
-            <Field etiqueta="Toneladas">
-              {(id) => (
-                <Input id={id} type="number" inputMode="decimal" step="0.1" min="0" value={ton} onChange={(e) => setTon(e.target.value)} required className="h-14 text-lg font-semibold tabular-nums" />
-              )}
-            </Field>
-            {porViaje !== null && (
-              <p className={raro ? "text-[13px] font-medium text-aviso" : "text-[13px] text-tinta-suave"} aria-live="polite">
-                {raro
-                  ? `Son ${fmtUno(porViaje)} t por viaje; en esta mina suelen ser ${fmtUno(promedio!)}. Revise antes de enviar.`
-                  : `${fmtUno(porViaje)} t por viaje`}
-              </p>
-            )}
+        {minas.length > 1 && (
+          <div className="grid gap-1.5">
+            <SelectMina minas={minas} valor={mina.id} onChange={setMinaId} />
+            <p className="text-[13px] text-tinta-suave tabular-nums">
+              {(() => {
+                const ds = delDia(mina.id);
+                const dia = fecha === datos.hoy ? "Hoy" : fechaLarga(fecha);
+                return ds.length
+                  ? `${dia}: ${ds.reduce((n, d) => n + d.viajes, 0)} viajes · ${fmtUno(ds.reduce((n, d) => n + d.toneladas, 0))} t`
+                  : `${dia}: sin despachos de esta mina`;
+              })()}
+            </p>
           </div>
-          <Field etiqueta="Cenizas (%)" ayuda="Calidad medida en el acopio">
+        )}
+        <Contador etiqueta="Viajes de camión" valor={viajes} onChange={setViajes} minimo={1} />
+        <div className="grid grid-cols-2 gap-3 sm:gap-5">
+          <Field etiqueta="Toneladas">
             {(id) => (
-              <Input id={id} type="number" inputMode="decimal" step="0.1" min="0" max="100" value={cenizas} onChange={(e) => setCenizas(e.target.value)} required />
+              <span className="relative">
+                <Input id={id} type="number" inputMode="decimal" step="0.1" min="0" value={ton} onChange={(e) => setTon(e.target.value)} required className="pr-8" />
+                <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-tinta-suave">t</span>
+              </span>
             )}
           </Field>
+          <Field etiqueta="Cenizas" ayuda={cenizasMal ? undefined : "medida en el acopio"}>
+            {(id) => (
+              <span className="relative">
+                <Input
+                  id={id}
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  min="0"
+                  max="100"
+                  value={cenizas}
+                  onChange={(e) => setCenizas(e.target.value)}
+                  required
+                  aria-invalid={cenizasMal || undefined}
+                  aria-describedby={cenizasMal ? `${id}-error` : undefined}
+                  className={cn("pr-8", cenizasMal && "border-error ring-1 ring-error")}
+                />
+                <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-tinta-suave">%</span>
+                {cenizasMal && (
+                  <span id={`${id}-error`} className="mt-1.5 block text-sm font-medium text-error">
+                    Debe estar entre 0 y 100 %
+                  </span>
+                )}
+              </span>
+            )}
+          </Field>
+        </div>
+        {porViaje !== null && (
+          <p className={cn("-mt-2 text-[13px]", raro ? "font-medium text-aviso" : "text-tinta-suave")} aria-live="polite">
+            {raro
+              ? `Son ${fmtUno(porViaje)} t por viaje; en esta mina suelen ser ${fmtUno(promedio!)}. Revise antes de enviar.`
+              : `${fmtUno(porViaje)} t por viaje`}
+          </p>
+        )}
+        <div className="grid gap-5 sm:grid-cols-2">
           <Field etiqueta="Placa del carro" ayuda={viajes > 1 ? "Si fueron varios carros, separe las placas con comas." : undefined}>
             {(id) => (
               <Input
                 id={id}
                 placeholder="Ej. TKR482"
-                list="placas-usadas"
                 autoCapitalize="characters"
                 autoComplete="off"
                 maxLength={60}
+                list="placas-usadas"
                 value={placa}
                 onChange={(e) => setPlaca(e.target.value.toUpperCase())}
-                className="uppercase placeholder:normal-case"
+                className="uppercase"
                 required
               />
             )}
           </Field>
-          <Field etiqueta="Destino" className="sm:col-span-2">
-            {(id) => (
-              <Input id={id} placeholder="Ej. Termoeléctrica" list="destinos-usados" value={destino} onChange={(e) => setDestino(e.target.value)} required />
+          <div className="grid gap-1.5">
+            <Field etiqueta="Destino">
+              {(id) => <Input id={id} placeholder="Ej. Termoeléctrica" list="destinos-usados" value={destino} onChange={(e) => setDestino(e.target.value)} required />}
+            </Field>
+            {destinos.length > 0 && (
+              <p className="flex flex-wrap items-center gap-x-1 text-[13px] text-tinta-suave">
+                Los últimos:
+                {destinos.map((d, i) => (
+                  <span key={d}>
+                    <button type="button" onClick={() => setDestino(d)} className="min-h-8 font-medium text-tinta underline decoration-stone-300 underline-offset-2">
+                      {d}
+                    </button>
+                    {i < destinos.length - 1 && " ·"}
+                  </span>
+                ))}
+              </p>
             )}
-          </Field>
-          <datalist id="placas-usadas">
-            {placas.map((p) => (
-              <option key={p} value={p} />
-            ))}
-          </datalist>
-          <datalist id="destinos-usados">
-            {destinos.map((d) => (
-              <option key={d} value={d} />
-            ))}
-          </datalist>
+          </div>
         </div>
+        <datalist id="placas-usadas">
+          {placas.map((p) => (
+            <option key={p} value={p} />
+          ))}
+        </datalist>
+        <datalist id="destinos-usados">
+          {destinosUsados.map((d) => (
+            <option key={d} value={d} />
+          ))}
+        </datalist>
+        {repetido && (
+          <p role="status" className="flex gap-2 rounded-lg bg-aviso-suave px-3 py-2.5 text-sm text-aviso">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              Ya hay un despacho de <strong>{placaLimpia}</strong> {fecha === datos.hoy ? "hoy" : `el ${fechaLarga(fecha)}`}, registrado por{" "}
+              {repetido.historial[0]?.usuario ?? "otra persona"} para {datos.minas.find((m) => m.id === repetido.minaId)?.nombre} ({fmtUno(repetido.toneladas)} t). Si es otro
+              viaje, envíelo; si es el mismo, no hace falta.
+            </span>
+          </p>
+        )}
         </div>
         <div className="grid gap-5 lg:sticky lg:top-20">
         {ultimo && (
@@ -137,7 +208,7 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
                   if (placa === "" && ultimo.placa) setPlaca(ultimo.placa);
                   if (destino === "") setDestino(ultimo.destino);
                 }}
-                className="mt-1.5 font-medium text-marca-fuerte hover:underline"
+                className="mt-1.5 min-h-8 font-medium text-marca-fuerte hover:underline"
               >
                 Usar la misma placa y destino
               </button>
@@ -155,7 +226,7 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
             ]}
           />
           <Button type="submit" tamano="lg" className="w-full" disabled={!valido || guardando}>
-            {guardando ? "Guardando…" : "Enviar despacho"}
+            {guardando ? "Guardando…" : Number(ton) > 0 ? `Enviar despacho · ${fmtUno(Number(ton))} t` : "Enviar despacho"}
           </Button>
         </BarraEnviar>
         </div>

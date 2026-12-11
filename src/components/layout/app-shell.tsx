@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useCerrarDetalles } from "@/lib/use-cerrar-detalles";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
+import { ChevronDown, ChevronLeft, Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
 import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
 import { HuellaDialog } from "@/components/huella-dialog";
 import { useSesion } from "@/lib/datos/sesion";
-import { etiquetaRolDe, puedeConsultar } from "@/lib/permisos";
+import { etiquetaRolDe, puedeConsultar, puedeRegistrar } from "@/lib/permisos";
 import { cerrarSesion } from "@/server/acciones-sesion";
-import { Actualizado } from "./actualizado";
+import { Actualizado, AvisoSinSenal, LineaActualizado, useEnLinea } from "./actualizado";
+import { ProveedorBarra, useBarra } from "./barra-titulo";
 import { CampanaRegistro } from "./campana-registro";
 import { LogoEmpresa } from "./logo-empresa";
 import { Logotipo } from "./logotipo";
@@ -22,6 +23,16 @@ import { completarRecordado } from "@/lib/recordar-ingreso";
 import { esActiva, navDeRol } from "./nav";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <ProveedorBarra>
+      <Marco>{children}</Marco>
+    </ProveedorBarra>
+  );
+}
+
+function Marco({ children }: { children: React.ReactNode }) {
+  const barra = useBarra();
+  const enLinea = useEnLinea();
   const pathname = usePathname();
   const { usuario, rol } = useSesion();
   const items = navDeRol(rol);
@@ -79,12 +90,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Marco en carbón y oro: la barra superior es oscura, como el riel lateral. */}
       <header className="sticky top-0 z-20 bg-riel pt-[env(safe-area-inset-top)] text-stone-100 print:hidden">
         <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
-          <div className="lg:hidden">
-            <Marca compacta />
+          {/* Celular y tableta: flecha para volver (en una mina o un título) o el logo, y el título de la página. */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+            {barra?.atras ? (
+              <Link
+                href={barra.atras.href}
+                aria-label={`Volver a ${barra.atras.etiqueta}`}
+                className={cn("-ml-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/10", FOCO)}
+              >
+                <ChevronLeft className="size-6" aria-hidden />
+              </Link>
+            ) : (
+              <Marca compacta />
+            )}
+            {barra && (
+              <div aria-hidden className="min-w-0 leading-tight">
+                <p className="truncate font-display text-base font-bold">{barra.titulo}</p>
+                {barra.subtitulo && enLinea !== false ? (
+                  <p className="truncate text-xs text-marca-claro">{barra.subtitulo}</p>
+                ) : (
+                  (puedeConsultar(rol) || enLinea === false) && <LineaActualizado enBarra className="truncate" />
+                )}
+              </div>
+            )}
           </div>
-          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
             {puedeConsultar(rol) && <CampanaRegistro />}
             {puedeConsultar(rol) && <Actualizado />}
+            {/* Encargados, en el celular: sus iniciales abren la hoja con la huella, la contraseña y la salida. */}
+            {!conBarra && (
+              <button
+                type="button"
+                onClick={() => setMas(true)}
+                aria-haspopup="dialog"
+                aria-label={`Cuenta de ${usuario.nombre}`}
+                className={cn("ml-1 grid size-11 place-items-center rounded-full lg:hidden", FOCO)}
+              >
+                <span className="grid size-9 place-items-center rounded-full bg-marca/20 text-sm font-bold text-marca-claro">{iniciales(usuario.nombre)}</span>
+              </button>
+            )}
             {/* Con barra inferior, en el celular el nombre, la contraseña y la salida están en "Más". */}
             {/* Computador: nombre, huella, contraseña y salida van juntos en el menú del usuario. */}
             <MenuUsuario
@@ -94,42 +138,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClave={() => setCambiarClave(true)}
               salir={<BotonSalir usuarioId={usuario.id} enMenu />}
             />
-            <div className={cn("min-w-0 text-right leading-tight lg:hidden", conBarra && "hidden")}>
-              <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
-              <p className="truncate text-xs text-marca-claro">{etiquetaRolDe(rol, usuario.minaId)}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setHuella(true)}
-              aria-label="Entrar con huella"
-              title="Entrar con huella"
-              className={cn(
-                "size-11 place-items-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white",
-                FOCO,
-                conBarra ? "hidden" : "grid lg:hidden",
-              )}
-            >
-              <Fingerprint className="size-[18px]" aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCambiarClave(true)}
-              aria-label="Cambiar contraseña"
-              title="Cambiar contraseña"
-              className={cn(
-                "size-11 place-items-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white",
-                FOCO,
-                conBarra ? "hidden" : "grid lg:hidden",
-              )}
-            >
-              <KeyRound className="size-[18px]" aria-hidden />
-            </button>
-            <BotonSalir usuarioId={usuario.id} className={cn("ml-2", conBarra ? "hidden" : "flex lg:hidden")} />
           </div>
         </div>
       </header>
 
-      <main className={cn("mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6", conBarra ? "pb-28 lg:pb-10" : "pb-10")}>{children}</main>
+      <main className={cn("mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6", conBarra ? "pb-28 lg:pb-10" : "pb-10")}>
+        <AvisoSinSenal registra={puedeRegistrar(rol)} />
+        {children}
+      </main>
       {cambiarClave && <CambiarContrasenaDialog onClose={() => setCambiarClave(false)} />}
       {huella && <HuellaDialog onClose={() => setHuella(false)} />}
 
@@ -177,7 +193,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </ul>
         </nav>
       )}
-      {conBarra && (
+      {(
         <MenuMas
           abierto={mas}
           onClose={() => setMas(false)}
@@ -251,8 +267,8 @@ function BotonSalir({ usuarioId, className, enMenu }: { usuarioId: string; class
       }}
     >
       {enMenu ? (
-        <button type="submit" className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-base text-tinta hover:bg-stone-50">
-          <LogOut className="size-5 text-tinta-suave" aria-hidden />
+        <button type="submit" className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-base font-medium text-error hover:bg-error-suave">
+          <LogOut className="size-5" aria-hidden />
           Cerrar sesión
         </button>
       ) : (
@@ -285,4 +301,14 @@ function Marca({ compacta }: { compacta?: boolean }) {
       )}
     </Link>
   );
+}
+
+/** Las iniciales del nombre (dos letras), para el botón de la cuenta. */
+function iniciales(nombre: string) {
+  return nombre
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
 }

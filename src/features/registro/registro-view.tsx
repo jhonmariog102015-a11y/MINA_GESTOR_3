@@ -99,6 +99,14 @@ export function RegistroView() {
       <div className={cn("mx-auto max-w-xl", !enviado && "lg:max-w-4xl")}>
         <PageHeader
           titulo="Registro diario"
+          tituloBarra={usuario.rol === "OPERADOR" ? (esAcopio ? "Acopio · despachos" : `${datos.minas[0]?.nombre ?? "Mina"} · registro`) : undefined}
+          subtitulo={
+            usuario.rol === "OPERADOR"
+              ? esAcopio
+                ? "Todas las minas"
+                : `Título ${datos.titulos.find((t) => t.id === datos.minas[0]?.tituloId)?.codigo ?? ""}`
+              : undefined
+          }
           descripcion={
             enCola
               ? undefined
@@ -114,6 +122,7 @@ export function RegistroView() {
         )}
         {!enCola && tipos.length > 1 && (
           <Tabs
+            className="max-sm:-mt-5"
             etiqueta="Tipo de registro"
             activa={tipo}
             onChange={(t) => {
@@ -128,7 +137,7 @@ export function RegistroView() {
           />
         )}
         <Pendientes />
-        <div className="mt-5">
+        <div className="mt-5 max-sm:mt-0">
           {enviado ? (
             <Card className="p-8 text-center" role="status">
               {enviado.pendiente ? (

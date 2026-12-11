@@ -2,17 +2,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ChevronRight, Info } from "lucide-react";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/fields";
 import { TableWrap, Td, Th, ThOrden, type Orden } from "@/components/ui/table";
 import { NombreMina } from "@/components/nombre-mina";
-import { EtiquetaTitulo } from "@/components/ui/titulo-mina";
 import { EstadoRegistro } from "@/components/estado-registro";
 import { PorTituloChart, ProduccionDiariaChart, type Unidad } from "@/components/charts";
-import { ExportButtons } from "@/components/export-buttons";
+import { ExportButtons, ExportarCelular } from "@/components/export-buttons";
 import { BarraFiltros, FiltrosTablero, useFiltroTituloMina, usePeriodo } from "@/components/filtros";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
-import { LineaActualizado } from "@/components/layout/actualizado";
 import { avanceDeMina, idsDeMinas, metaDelMes, metricas } from "@/lib/datos/consultas";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
@@ -26,6 +25,7 @@ import { PlazoBadge } from "@/features/requerimientos/requerimientos-card";
 import { usePendientesRegistro } from "@/components/layout/campana-registro";
 import { permite } from "@/lib/estado-mina";
 import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
+import { EtiquetaTitulo, IconoMina } from "@/components/ui/titulo-mina";
 
 export function TableroView() {
   const datos = useDatos();
@@ -77,10 +77,9 @@ export function TableroView() {
     <Restringido permitido={puedeConsultar}>
       <PageHeader
         titulo="Tablero general"
-        descripcion={<LineaActualizado className="sm:hidden" />}
       />
 
-      <BarraFiltros className="mb-5" descargas={<ExportButtons que="el resumen" />}>
+      <BarraFiltros className="mb-5 max-sm:-mt-5 max-sm:mb-0 max-sm:border-y-0 max-sm:py-2" descargas={<ExportButtons que="el resumen" />}>
         <FiltrosTablero
           periodo={periodo}
           tituloId={tituloId}
@@ -94,7 +93,7 @@ export function TableroView() {
       {/* El registro pendiente ya no ocupa una tarjeta aquí: lo avisa la campana de la barra superior. */}
       {MOSTRAR_REQUERIMIENTOS && <AlertasRequerimientos minaIds={ids} />}
 
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="cifras-movil mt-5 grid max-sm:mt-0 grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           etiqueta="Carbón extraído"
           valor={fmtTon(m.produccion.tonCarbon)}
@@ -122,24 +121,38 @@ export function TableroView() {
 
       {metaMes && (
         <Card className="mt-5 p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm text-tinta-suave">
-              Meta de {nombreMes(Number(datos.hoy.slice(5, 7)))} · {metaMes.minasConMeta}{" "}
-              {metaMes.minasConMeta === 1 ? "mina" : "minas"} con meta
-            </p>
-            <p className="text-sm tabular-nums">
-              <strong className="text-lg">{fmtTon(metaMes.logrado)}</strong>{" "}
-              <span className="text-tinta-suave">de {fmtTon(metaMes.meta)} · {fmtEntero(metaMes.avance * 100)} %</span>
-            </p>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-display text-[15px] font-bold">Meta de {nombreMes(Number(datos.hoy.slice(5, 7)))}</h2>
+            <p className="font-display text-lg font-bold tabular-nums">{fmtEntero(metaMes.avance * 100)} %</p>
           </div>
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-stone-100" role="progressbar" aria-label="Avance de la meta del mes" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(metaMes.avance * 100))}>
             <div className="h-full rounded-full bg-marca" style={{ width: `${Math.min(100, metaMes.avance * 100)}%` }} />
           </div>
-          <p className="mt-1.5 text-sm text-tinta-suave">
-            No depende del período elegido arriba. Las metas diarias y quincenales se suman en su equivalente del mes.
+          <p className="mt-2 text-sm tabular-nums">
+            <strong>{fmtTon(metaMes.logrado)}</strong> <span className="text-tinta-suave">de {fmtTon(metaMes.meta)} · {metaMes.minasConMeta}{" "}
+            {metaMes.minasConMeta === 1 ? "mina" : "minas"} con meta · al ritmo actual cierra en {fmtTon(proyeccionDelMes(metaMes.logrado, datos.hoy))}</span>
+          </p>
+          <p className="mt-1.5 flex items-start gap-1.5 text-sm text-tinta-suave">
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+            Es del mes completo: no cambia con el período elegido arriba. Las metas diarias y quincenales se suman en su equivalente del mes.
           </p>
         </Card>
       )}
+
+      {/* Celular: las minas, primero las más atrasadas, y el gráfico por título plegado. */}
+      <MinasCelular filas={filasMinas} codigoDe={(id) => tituloPorId(id)?.codigo} />
+      <details className="group mt-5 -mx-4 border-y border-linea bg-panel sm:hidden">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+          <span>
+            <span className="block font-display text-[15px] font-bold">Por título minero</span>
+            <span className="block text-sm text-tinta-suave">carbón extraído frente a lo despachado</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-tinta-suave transition-transform group-open:rotate-90" aria-hidden />
+        </summary>
+        <div className="px-3 pb-4">
+          <PorTituloChart datos={porTitulo} />
+        </div>
+      </details>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         <Card>
@@ -162,7 +175,7 @@ export function TableroView() {
             {m.serie.length ? <ProduccionDiariaChart datos={m.serie} unidad={unidad} /> : <SinDatos periodo={periodo} onPeriodo={setPeriodo} />}
           </div>
         </Card>
-        <Card>
+        <Card className="max-sm:hidden">
           <CardHeader titulo="Por título minero" descripcion="Carbón extraído frente a lo despachado" />
           <div className="p-3 sm:p-4">
             <PorTituloChart datos={porTitulo} />
@@ -170,7 +183,7 @@ export function TableroView() {
         </Card>
       </div>
 
-      <Card className="mt-5">
+      <Card className="mt-5 max-sm:hidden">
         <CardHeader
           titulo="Comparativo de minas"
           descripcion={
@@ -186,36 +199,7 @@ export function TableroView() {
             )
           }
         />
-        {/* Celular: una tarjeta por mina con lo esencial. La tabla completa sigue en la página (oculta) para el Excel. */}
-        <ul className="divide-y divide-linea sm:hidden">
-          {filasMinas.map(({ mina, m: mm, avance }) => (
-            <li key={mina.id}>
-              <Link href={`/minas/${mina.id}`} className="block px-4 py-3 active:bg-stone-50">
-                <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate font-medium text-marca-fuerte">{mina.nombre}</span>
-                  <span className="shrink-0 font-mono text-xs text-tinta-suave">{tituloPorId(mina.tituloId)?.codigo}</span>
-                </span>
-                <span className="mt-1.5 grid grid-cols-3 gap-2 text-xs text-tinta-suave tabular-nums">
-                  <span>
-                    Carbón
-                    <strong className="block text-sm text-tinta">{fmtTon(mm.produccion.tonCarbon)}</strong>
-                  </span>
-                  <span>
-                    Despachado
-                    <strong className="block text-sm text-tinta">{fmtTon(mm.despacho.toneladas)}</strong>
-                  </span>
-                  <span>
-                    Avance meta
-                    <strong className={cn("block text-sm", avance ? (avance.atrasada ? "text-aviso" : "text-bien") : "text-tinta")}>
-                      {avance ? `${fmtEntero(avance.avance * 100)} %${avance.atrasada ? " · atrasada" : ""}` : "—"}
-                    </strong>
-                  </span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <TableWrap titulo="Comparativo de minas" className="hidden sm:block lg:max-h-none">
+        <TableWrap titulo="Comparativo de minas" className="lg:max-h-none">
           <thead>
             <tr>
               <Th className="left-0 z-20">Mina · registro de hoy</Th>
@@ -276,6 +260,7 @@ export function TableroView() {
           </tbody>
         </TableWrap>
       </Card>
+      <ExportarCelular que="el resumen" />
     </Restringido>
   );
 }
@@ -354,4 +339,76 @@ function resumenAlertas(vencidos: number, porVencer: number): string {
   if (vencidos > 0) partes.push(vencidos === 1 ? "1 vencido" : `${vencidos} vencidos`);
   if (porVencer > 0) partes.push(porVencer === 1 ? "1 vence en los próximos 15 días" : `${porVencer} vencen en los próximos 15 días`);
   return partes.join(" · ");
+}
+
+/** Toneladas con que cerraría el mes si sigue al mismo ritmo diario. */
+function proyeccionDelMes(logrado: number, hoy: string) {
+  const [anio, mes, dia] = hoy.split("-").map(Number);
+  const diasDelMes = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  return (logrado / dia) * diasDelMes;
+}
+
+type FilaMina = { mina: { id: string; nombre: string; tituloId: string }; m: ReturnType<typeof metricas>; avance: ReturnType<typeof avanceDeMina> };
+
+const VISIBLES_CELULAR = 8;
+
+function MinasCelular({ filas, codigoDe }: { filas: FilaMina[]; codigoDe: (tituloId: string) => string | undefined }) {
+  const [todas, setTodas] = useState(false);
+  // Primero las que van más atrasadas; las que no tienen meta, al final.
+  const orden = [...filas].sort((a, b) => (a.avance?.avance ?? Infinity) - (b.avance?.avance ?? Infinity));
+  const visibles = todas ? orden : orden.slice(0, VISIBLES_CELULAR);
+  return (
+    <Card className="mt-5 sm:hidden">
+      <div className="flex items-baseline justify-between gap-3 border-b border-linea px-4 py-3">
+        <h2 className="font-display text-[15px] font-bold">Minas</h2>
+        <p className="text-sm text-tinta-suave">primero las más atrasadas</p>
+      </div>
+      <ul className="divide-y divide-linea">
+        {visibles.map(({ mina, m, avance }) => (
+          <li key={mina.id}>
+            <Link href={`/minas/${mina.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-stone-50">
+              <span className="min-w-0 flex-1">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate font-semibold">
+                    <IconoMina className="mr-1.5 inline-block -translate-y-px align-middle" />
+                    {mina.nombre.replace(" (por confirmar)", "")}
+                  </span>
+                  <EtiquetaTitulo codigo={codigoDe(mina.tituloId)} pequena />
+                </span>
+                {avance ? (
+                  <span className="mt-1.5 flex items-center gap-2">
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-stone-100" aria-hidden>
+                      <span
+                        className={cn("block h-full rounded-full", avance.atrasada ? "bg-error" : "bg-bien")}
+                        style={{ width: `${Math.min(100, avance.avance * 100)}%` }}
+                      />
+                    </span>
+                    <span className={cn("shrink-0 text-sm font-semibold tabular-nums", avance.atrasada ? "text-error" : "text-bien")}>
+                      {fmtEntero(avance.avance * 100)} %{avance.atrasada ? " · atrasada" : ""}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="mt-1 block text-sm text-tinta-suave">Sin meta</span>
+                )}
+              </span>
+              <span className="shrink-0 text-right tabular-nums">
+                <span className="block font-semibold">{fmtTon(m.produccion.tonCarbon)}</span>
+                <span className="block text-sm text-tinta-suave">desp. {fmtTon(m.despacho.toneladas)}</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-tinta-suave" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {filas.length > VISIBLES_CELULAR && (
+        <button
+          type="button"
+          onClick={() => setTodas((t) => !t)}
+          className="flex min-h-12 w-full items-center justify-center border-t border-linea px-4 text-sm font-semibold text-marca-fuerte"
+        >
+          {todas ? "Ver menos" : `Ver las ${filas.length} minas`}
+        </button>
+      )}
+    </Card>
+  );
 }

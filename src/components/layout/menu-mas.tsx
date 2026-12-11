@@ -49,8 +49,17 @@ export function MenuMas({
       aria-label="Más opciones"
       className="mx-0 mt-auto mb-0 w-full max-w-none overscroll-contain rounded-t-2xl border-t border-linea bg-panel p-0 pb-[env(safe-area-inset-bottom)] text-tinta shadow-xl backdrop:bg-black/40 lg:hidden"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-linea px-5 py-4">
-        <div className="min-w-0">
+      <div aria-hidden className="mx-auto mt-2 h-1 w-9 rounded-full bg-stone-300" />
+      <div className="flex items-center justify-between gap-3 border-b border-linea py-3 pr-2 pl-4">
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-riel text-sm font-bold text-marca-claro">
+          {usuario.nombre
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((p) => p[0]!.toUpperCase())
+            .join("")}
+        </span>
+        <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{usuario.nombre}</p>
           <p className="truncate text-sm text-tinta-suave">{etiquetaRolDe(rol, usuario.minaId)}</p>
         </div>
@@ -58,11 +67,12 @@ export function MenuMas({
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="rounded-md p-1 text-tinta-suave hover:bg-stone-100 hover:text-tinta"
+          className="grid size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta"
         >
           <X className="size-5" aria-hidden />
         </button>
       </div>
+      {items.length > 0 && (
       <nav aria-label="Más secciones" className="px-2 py-2">
         {items.map((n) => {
           const activa = esActiva(pathname, n.href);
@@ -84,7 +94,8 @@ export function MenuMas({
           );
         })}
       </nav>
-      <div className="border-t border-linea px-2 py-2">
+      )}
+      <div className={cn("px-2 py-2", items.length > 0 && "border-t border-linea")}>
         <button
           type="button"
           onClick={onHuella}

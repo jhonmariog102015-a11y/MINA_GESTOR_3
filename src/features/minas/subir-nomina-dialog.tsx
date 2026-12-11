@@ -152,7 +152,7 @@ export function SubirNominaDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <Field etiqueta="Total de la nómina del mes (COP)">
               {(id) => (
-                <Input id={id} type="number" inputMode="numeric" min={0} step={1000} value={totalManual} onChange={(e) => setTotalManual(e.target.value)} />
+                <Input id={id} type="number" inputMode="numeric" min={0} step={1} value={totalManual} onChange={(e) => setTotalManual(e.target.value)} />
               )}
             </Field>
             <Field etiqueta="Trabajadores en la nómina">

@@ -6,6 +6,7 @@ import { useAviso } from "@/components/ui/toast";
 import { RevisionBadge } from "@/components/revision";
 import { ExportButtons } from "@/components/export-buttons";
 import { FOCO } from "@/components/ui/fields";
+import { Hoja } from "@/components/ui/hoja";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { nombreMes } from "@/lib/fechas";
@@ -522,7 +523,7 @@ export function RegaliasCelular({
       <Hoja abierta={certificado} onClose={() => setCertificado(false)} titulo={`Certificado de regalías ${anio}`} sub={`${mina.nombre} · ${rango(declaradas) ? `${rango(declaradas)} declarados` : "sin meses declarados"}`}>
         <div className="grid gap-3 px-4 pt-3 pb-5">
           <p className="text-sm text-tinta-suave">Se descarga la tabla de regalías de la mina, mes por mes, con su estado y el precio base.</p>
-          <ExportButtons que={`las regalías de ${mina.nombre} ${anio}`} />
+          <ExportButtons enCelular que={`las regalías de ${mina.nombre} ${anio}`} />
           <Compartir
             texto={`Regalías ${anio} de ${mina.nombre} (título ${titulo?.codigo ?? ""}): declarado ${fmtEntero(tDecl)} t${rango(declaradas) ? ` (${rango(declaradas)})` : ""}, por declarar ${fmtEntero(tPor)} t, total ${fmtEntero(tTotal)} t.`}
           />
@@ -640,39 +641,6 @@ function FilaMes({
         )}
       </span>
     </li>
-  );
-}
-
-/** Hoja que sube desde abajo, del alto de su contenido. */
-function Hoja({ abierta, onClose, titulo, sub, children }: { abierta: boolean; onClose: () => void; titulo: string; sub: string; children: React.ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (abierta && !d.open) d.showModal();
-    if (!abierta && d.open) d.close();
-  }, [abierta]);
-  return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      aria-label={titulo}
-      className="mx-0 mt-auto mb-0 max-h-[88dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-xl bg-panel p-0 pb-[env(safe-area-inset-bottom)] text-tinta shadow-xl backdrop:bg-black/50 lg:m-auto lg:max-h-[85dvh] lg:max-w-[34rem] lg:rounded-xl lg:pb-0"
-    >
-      <div className="flex items-start gap-2 border-b border-linea py-3 pr-2 pl-4">
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-lg font-bold">{titulo}</h2>
-          <p className="text-[13px] text-tinta-suave">{sub}</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className={cn("grid size-11 place-items-center rounded-lg text-tinta-suave", FOCO)}>
-          <X className="size-5" aria-hidden />
-        </button>
-      </div>
-      {children}
-    </dialog>
   );
 }
 

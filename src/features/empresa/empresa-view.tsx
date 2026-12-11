@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ImageUp, Trash2 } from "lucide-react";
+import { ChevronRight, ImageUp, Pencil, Trash2, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/fields";
+import { FOCO, Field, Input } from "@/components/ui/fields";
+import { Hoja } from "@/components/ui/hoja";
+import { cn } from "@/lib/cn";
 import { TableWrap, Td, Th } from "@/components/ui/table";
 import { useAviso } from "@/components/ui/toast";
 import { LogoEmpresa } from "@/components/layout/logo-empresa";
@@ -44,11 +46,23 @@ export function EmpresaView() {
   const guardado = (clave: (typeof CAMPOS)[number]["clave"]) => (form[clave] === "" && faltante(datos.empresa[clave]) ? datos.empresa[clave] : form[clave]);
   const cambio = CAMPOS.some((c) => guardado(c.clave) !== datos.empresa[c.clave]);
   const porConfirmar = CAMPOS.filter((c) => faltante(datos.empresa[c.clave])).length;
+  const [editando, setEditando] = useState(false);
+
+  async function subirLogo(archivo: File | undefined) {
+    if (!archivo) return;
+    if (archivo.size > 500 * 1024) {
+      avisar("El logo pesa más de 500 KB. Use una versión más liviana (SVG o PNG optimizado).");
+      return;
+    }
+    const logoUrl = await leerComoDataUrl(archivo);
+    if (await datos.actualizarEmpresa({ logoUrl })) avisar("Logo actualizado para todos los usuarios.");
+  }
 
   return (
     <Restringido permitido={puedeEditarEmpresa}>
       <PageHeader
         titulo="Empresa"
+        subtitulo="Datos, marca y títulos"
         descripcion={
           porConfirmar > 0
             ? `Datos de la empresa, logo y títulos mineros. Faltan ${porConfirmar} ${porConfirmar === 1 ? "dato" : "datos"} por confirmar con el cliente.`
@@ -56,7 +70,15 @@ export function EmpresaView() {
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <EmpresaCelular onEditar={() => setEditando(true)} onLogo={subirLogo} />
+      {editando && (
+        <HojaDatos
+          onClose={() => setEditando(false)}
+          onGuardado={(nuevos) => setForm((f) => ({ ...f, ...nuevos }))}
+        />
+      )}
+
+      <div className="grid gap-5 max-sm:hidden lg:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardHeader titulo="Datos de la empresa" />
           <form
@@ -106,16 +128,10 @@ export function EmpresaView() {
                   type="file"
                   accept="image/png,image/svg+xml,image/jpeg,image/webp"
                   className="sr-only"
-                  onChange={async (e) => {
+                  onChange={(e) => {
                     const archivo = e.target.files?.[0];
                     e.target.value = "";
-                    if (!archivo) return;
-                    if (archivo.size > 500 * 1024) {
-                      avisar("El logo pesa más de 500 KB. Use una versión más liviana (SVG o PNG optimizado).");
-                      return;
-                    }
-                    const logoUrl = await leerComoDataUrl(archivo);
-                    if (await datos.actualizarEmpresa({ logoUrl })) avisar("Logo actualizado para todos los usuarios.");
+                    void subirLogo(archivo);
                   }}
                 />
               </label>
@@ -138,7 +154,7 @@ export function EmpresaView() {
         </Card>
       </div>
 
-      <Card className="mt-5">
+      <Card className="mt-5 max-sm:hidden">
         <CardHeader titulo="Imágenes de marca" descripcion="Elija cuál se muestra en el inicio de sesión" />
         <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
           {PORTADAS.map((p) => {
@@ -163,7 +179,7 @@ export function EmpresaView() {
         </div>
       </Card>
 
-      <Card className="mt-5">
+      <Card className="mt-5 max-sm:hidden">
         <CardHeader titulo="Títulos mineros" descripcion="Dónde es titular la empresa y dónde solo opera minas" />
         <TableWrap titulo="Títulos mineros de la empresa">
           <thead>
@@ -199,6 +215,202 @@ export function EmpresaView() {
         </TableWrap>
       </Card>
     </Restringido>
+  );
+}
+
+const porConfirmar = (v: string) => /por confirmar/i.test(v);
+const CORTO: Partial<Record<(typeof CAMPOS)[number]["clave"], string>> = { nombreCorto: "Nombre corto", representanteLegal: "representante legal", domicilio: "dirección" };
+
+/** "Ubaté, Cundinamarca (dirección por confirmar)" → ["Ubaté, Cundinamarca", "dirección por confirmar"]. */
+function partir(v: string): [string, string | null] {
+  const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(v);
+  return m ? [m[1], m[2]] : [v, null];
+}
+
+/** Celular: los datos se leen como una ficha y se editan en una hoja; logo, imagen del inicio y títulos debajo. */
+function EmpresaCelular({ onEditar, onLogo }: { onEditar: () => void; onLogo: (archivo: File | undefined) => void }) {
+  const datos = useDatos();
+  const e = datos.empresa;
+  const faltan = CAMPOS.filter((c) => porConfirmar(e[c.clave]));
+  const nombreFalta = (c: (typeof CAMPOS)[number]) => (CORTO[c.clave] ?? c.etiqueta).replace(/^./, (x) => (c.clave === "nit" ? x : x.toLowerCase()));
+  return (
+    <div className="sm:hidden">
+      <div className="-mx-4 -mt-5 flex items-center gap-3 bg-riel px-4 py-4">
+        <LogoEmpresa className="size-12 rounded-lg" />
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-marca-claro">{e.razonSocial}</p>
+          <p className="text-sm text-stone-300">Así aparece en el menú y en el inicio de sesión</p>
+        </div>
+      </div>
+      {faltan.length > 0 && (
+        <p className="-mx-4 flex gap-2 bg-aviso-suave px-4 py-3 text-sm text-aviso">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            {faltan.length === 1 ? "Falta 1 dato por confirmar" : `Faltan ${faltan.length} datos por confirmar`}:{" "}
+            {faltan.length === 1 ? nombreFalta(faltan[0]) : `${faltan.slice(0, -1).map(nombreFalta).join(", ")} y ${nombreFalta(faltan.at(-1)!)}`}.
+          </span>
+        </p>
+      )}
+
+      <div className="mt-3 flex items-center justify-between py-1">
+        <h2 className="font-semibold">Datos de la empresa</h2>
+        <button type="button" onClick={onEditar} className={cn("flex min-h-11 items-center gap-1.5 px-1 font-semibold text-marca-fuerte", FOCO)}>
+          <Pencil className="size-4" aria-hidden /> Editar
+        </button>
+      </div>
+      <Card>
+        <dl className="divide-y divide-linea">
+          {CAMPOS.map((c) => {
+            const v = e[c.clave];
+            const [principal, nota] = partir(v);
+            const sinDato = /^por confirmar$/i.test(v.trim()) || !v.trim();
+            return (
+              <div key={c.clave} className="flex items-start justify-between gap-3 px-4 py-3">
+                <dt className="text-tinta-suave">{c.etiqueta.replace(" (menú)", "")}</dt>
+                <dd className="text-right">
+                  {sinDato ? (
+                    <span className="font-semibold text-aviso">por confirmar</span>
+                  ) : (
+                    <>
+                      <span className="block font-medium">{principal}</span>
+                      {nota && <span className="block text-sm text-tinta-suave">{nota}</span>}
+                    </>
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </Card>
+
+      <div className="mt-3 flex items-center justify-between py-1">
+        <h2 className="font-semibold">Logo</h2>
+        <span className="flex items-center gap-1">
+          {e.logoUrl && (
+            <button
+              type="button"
+              className={cn("min-h-11 px-2 text-sm text-tinta-suave", FOCO)}
+              onClick={async () => {
+                await datos.actualizarEmpresa({ logoUrl: null });
+              }}
+            >
+              Quitar
+            </button>
+          )}
+          <label className="flex min-h-11 cursor-pointer items-center px-1 font-semibold text-marca-fuerte has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-marca-fuerte">
+            Cambiar
+            <input
+              type="file"
+              accept="image/png,image/svg+xml,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(ev) => {
+                const archivo = ev.target.files?.[0];
+                ev.target.value = "";
+                onLogo(archivo);
+              }}
+            />
+          </label>
+        </span>
+      </div>
+      <Card className="flex items-center gap-3 px-4 py-3">
+        <span className="grid size-14 shrink-0 place-items-center rounded-lg bg-riel">
+          <LogoEmpresa className="size-11 rounded-md" />
+        </span>
+        <p className="text-sm text-tinta-suave">
+          {e.logoUrl ? "Logo cargado por la empresa." : "Emblema recortado de la imagen entregada."} Para que se vea nítido, use SVG o PNG con fondo
+          transparente (máximo 500 KB).
+        </p>
+      </Card>
+
+      <h2 className="mt-3 py-2.5 font-semibold">Imagen del inicio de sesión</h2>
+      <Card className="grid grid-cols-2 gap-3 px-4 py-3" role="radiogroup" aria-label="Imagen del inicio de sesión">
+        {PORTADAS.map((p) => {
+          const activa = e.portadaUrl === p.url;
+          return (
+            <button
+              key={p.url}
+              type="button"
+              role="radio"
+              aria-checked={activa}
+              onClick={() => !activa && datos.actualizarEmpresa({ portadaUrl: p.url })}
+              className={cn("grid gap-1.5 text-left", FOCO)}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.url} alt="" className={cn("aspect-[739/415] w-full rounded-lg object-cover", activa ? "ring-2 ring-marca" : "ring-1 ring-linea")} />
+              <span className="flex items-center gap-1.5 text-sm font-medium">
+                <span className={cn("grid size-4 place-items-center rounded-full border-2", activa ? "border-tinta" : "border-stone-400")}>
+                  {activa && <span className="size-2 rounded-full bg-tinta" />}
+                </span>
+                {p.nombre.replace("Versión ", "").replace(/^./, (x) => x.toUpperCase())}
+              </span>
+              {activa && <span className="-mt-1 pl-5.5 text-xs text-tinta-suave">en uso</span>}
+            </button>
+          );
+        })}
+      </Card>
+
+      <h2 className="mt-3 py-2.5 font-semibold">Títulos mineros</h2>
+      <Card>
+        <ul className="divide-y divide-linea">
+          {datos.titulos.map((t) => (
+            <li key={t.id}>
+              <Link href={`/titulos/${t.id}`} className={cn("flex min-h-14 items-center gap-3 px-4 py-2.5", FOCO)}>
+                <span className="min-w-0 flex-1">
+                  <EtiquetaTitulo codigo={t.codigo} />
+                  <span className="mt-1 block text-sm text-tinta-suave">{porConfirmar(t.municipio) ? "municipio por confirmar" : t.municipio}</span>
+                </span>
+                <span className="max-w-[45%] text-right text-sm text-tinta-suave">
+                  {t.relacion === "OPERADOR" ? `Opera; titular ${partir(t.titular)[1] ?? t.titular}` : `${e.nombreCorto} es titular`}
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-tinta-suave" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+/** Celular: editar los datos de la empresa en una hoja. */
+function HojaDatos({ onClose, onGuardado }: { onClose: () => void; onGuardado: (d: Partial<Empresa>) => void }) {
+  const datos = useDatos();
+  const avisar = useAviso();
+  const [form, setForm] = useState(datos.empresa);
+  const [guardando, setGuardando] = useState(false);
+  const cambio = CAMPOS.some((c) => form[c.clave] !== datos.empresa[c.clave]);
+  return (
+    <Hoja abierta onClose={onClose} titulo="Datos de la empresa" sub="Lo que falte, escríbalo como «Por confirmar»">
+      <form
+        className="grid gap-4 px-4 pt-4 pb-5"
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          setGuardando(true);
+          const cambios = Object.fromEntries(CAMPOS.map((c) => [c.clave, form[c.clave]]));
+          const ok = await datos.actualizarEmpresa(cambios);
+          setGuardando(false);
+          if (ok) {
+            avisar("Datos de la empresa actualizados.");
+            onGuardado(cambios);
+            onClose();
+          }
+        }}
+      >
+        {CAMPOS.map((c) => (
+          <Field key={c.clave} etiqueta={c.etiqueta}>
+            {(id) => <Input id={id} className="h-12" value={form[c.clave]} onChange={(ev) => setForm((f) => ({ ...f, [c.clave]: ev.target.value }))} />}
+          </Field>
+        ))}
+        <div className="mt-1 grid grid-cols-[auto_1fr] gap-2">
+          <Button variante="secundario" className="h-12 px-5" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" className="h-12" disabled={!cambio || guardando}>
+            {guardando ? "Guardando…" : "Guardar datos"}
+          </Button>
+        </div>
+      </form>
+    </Hoja>
   );
 }
 

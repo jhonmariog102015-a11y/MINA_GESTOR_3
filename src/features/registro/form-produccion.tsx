@@ -99,7 +99,7 @@ export function FormProduccion({
   };
 
   return (
-    <Card className="p-4 sm:p-6">
+    <Card className="p-4 sm:p-6 max-sm:border-t-0">
       <form
         // Computador: datos del turno a la izquierda; equivalencia, observaciones y Enviar a la derecha, visibles sin bajar.
         className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start lg:gap-x-8"
@@ -245,7 +245,13 @@ export function FormProduccion({
             className="w-full"
             disabled={(sinProduccion ? !motivoListo : carbon === 0 && pena === 0) || yaRegistrado || guardando}
           >
-            {guardando ? "Guardando…" : "Enviar registro"}
+            {guardando
+              ? "Guardando…"
+              : sinProduccion
+                ? `Enviar turno ${turno} sin producción`
+                : carbon + pena > 0
+                  ? `Enviar turno ${turno} · ${carbon} ${carbon === 1 ? "coche" : "coches"}`
+                  : "Enviar registro"}
           </Button>
         </BarraEnviar>
         </div>

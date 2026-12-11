@@ -1,14 +1,14 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { CalendarDays, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input, Select } from "@/components/ui/fields";
+import { FOCO, Field, Input, Select } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
-import { fechaConDia, fechaLarga, sumarDias } from "@/lib/fechas";
-import { cn } from "@/lib/cn";
+import { NOMBRES_DIA, diaSemana, fechaConDia, fechaLarga, sumarDias } from "@/lib/fechas";
 import type { Mina } from "@/lib/types";
+import { cn } from "@/lib/cn";
 
 /** Dice qué falta para poder enviar, en vez de dejar el botón apagado sin explicación. */
 export function Falta({ items }: { items: (string | false)[] }) {
@@ -65,10 +65,24 @@ export function SelectMina({ minas, valor, onChange }: { minas: Mina[]; valor: s
  */
 export function CampoFecha({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
   const { hoy } = useDatos();
+  // En el celular casi siempre se registra hoy: la fecha va en una línea y el calendario solo sale con "Cambiar fecha".
+  const [cambiando, setCambiando] = useState(false);
+  // En el computador también: la fecha escrita, con «Cambiar» para abrir el calendario.
   const [abierto, setAbierto] = useState(false);
+  const dia = NOMBRES_DIA[diaSemana(valor)].toLowerCase();
+  const larga = fechaLarga(valor).replace(/ de \d{4}$/, "");
   const texto = valor === hoy ? `Hoy, ${fechaConDia(hoy)}` : valor === sumarDias(hoy, -1) ? `Ayer, ${fechaConDia(valor)}` : fechaLarga(valor);
+  const campo = (
+    <Field etiqueta="Fecha" ayuda={valor === hoy ? `Hoy, ${fechaLarga(hoy)}` : fechaLarga(valor)}>
+      {(id) => (
+        <Input id={id} type="date" value={valor} max={hoy} min={sumarDias(hoy, -60)} onChange={(e) => onChange(e.target.value)} required />
+      )}
+    </Field>
+  );
   return (
     <>
+      {/* Tableta: el campo de siempre. Computador: escrita, con el campo al tocar «Cambiar». */}
+      <div className={cn("hidden sm:block", !abierto && "lg:hidden")}>{campo}</div>
       {!abierto && (
         <div className="hidden flex-col gap-1.5 lg:flex">
           <span className="text-sm font-medium">Fecha</span>
@@ -77,19 +91,35 @@ export function CampoFecha({ valor, onChange }: { valor: string; onChange: (v: s
             <button
               type="button"
               onClick={() => setAbierto(true)}
-              className="rounded-md px-1 text-sm font-semibold text-marca-fuerte underline hover:bg-stone-100"
+              className={cn("rounded-md px-1 text-sm font-semibold text-marca-fuerte underline hover:bg-stone-100", FOCO)}
             >
               Cambiar
             </button>
           </p>
         </div>
       )}
-      <div className={cn(!abierto && "lg:hidden")}>
-        <Field etiqueta="Fecha" ayuda={valor === hoy ? `Hoy, ${fechaLarga(hoy)}` : fechaLarga(valor)}>
-          {(id) => (
-            <Input id={id} type="date" value={valor} max={hoy} min={sumarDias(hoy, -60)} onChange={(e) => onChange(e.target.value)} required />
-          )}
-        </Field>
+      <div className="sm:hidden">
+        {cambiando ? (
+          campo
+        ) : (
+          <div className="-mx-4 flex min-h-12 items-center gap-2.5 border-b border-linea px-4 pb-3">
+            <CalendarDays className="size-5 shrink-0 text-tinta-suave" aria-hidden />
+            <p className="min-w-0 flex-1 text-[15px]">
+              {valor === hoy ? (
+                <>
+                  <strong>Hoy</strong>, {dia} {larga}
+                </>
+              ) : (
+                <strong>
+                  {NOMBRES_DIA[diaSemana(valor)]} {larga}
+                </strong>
+              )}
+            </p>
+            <button type="button" onClick={() => setCambiando(true)} className={cn("min-h-11 shrink-0 rounded-md px-1 text-sm font-semibold text-marca-fuerte", FOCO)}>
+              Cambiar fecha
+            </button>
+          </div>
+        )}
       </div>
     </>
   );

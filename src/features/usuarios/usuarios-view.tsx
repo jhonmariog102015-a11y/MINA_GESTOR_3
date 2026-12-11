@@ -177,6 +177,11 @@ export function claveTemporal() {
 }
 
 /** Botones de rol en el celular. El encargado de acopio es un encargado sin mina. */
+const QUE_HACE_ENCARGADO = {
+  mina: "Registra la producción, los despachos y las novedades de su mina.",
+  acopio: "Registra los despachos del acopio, de cualquier mina.",
+};
+
 const ROLES_CELULAR: { valor: string; etiqueta: string; rol: Rol }[] = [
   { valor: "SUPERADMIN", etiqueta: "Superadministración", rol: "SUPERADMIN" },
   { valor: "ADMIN", etiqueta: "Administración", rol: "ADMIN" },
@@ -198,7 +203,13 @@ function NuevoUsuarioDialog({
   const [form, setForm] = useState<EntradaUsuario>(() => ({ ...VACIO, password: claveTemporal() }));
   const botonRol = form.rol === "OPERADOR" ? (form.minaId === ACOPIO ? ACOPIO : "MINA") : form.rol;
   const [guardando, setGuardando] = useState(false);
-  const roles = (Object.keys(ETIQUETA_ROL) as Rol[]).filter((r) => r !== "SUPERADMIN" || esSuperadmin);
+  const rolesVisibles = ROLES_CELULAR.filter((r) => r.rol !== "SUPERADMIN" || esSuperadmin);
+  const descripcionRol = botonRol === "MINA" ? QUE_HACE_ENCARGADO.mina : botonRol === ACOPIO ? QUE_HACE_ENCARGADO.acopio : DESCRIPCION_ROL[form.rol];
+  function elegirRol(valor: string) {
+    const r = ROLES_CELULAR.find((x) => x.valor === valor);
+    if (!r) return;
+    setForm((f) => ({ ...f, rol: r.rol, minaId: valor === ACOPIO ? ACOPIO : r.rol === "OPERADOR" ? (f.minaId === ACOPIO ? "" : f.minaId) : "" }));
+  }
   // La mina del encargado no tiene valor por defecto: si arrancara en acopio, un olvido daría acceso a los despachos de todas.
   const faltan = [
     form.nombre.trim().length <= 2 && "el nombre",
@@ -249,18 +260,12 @@ function NuevoUsuarioDialog({
         <fieldset className="sm:hidden">
           <legend className="mb-2 text-sm font-medium">Rol</legend>
           <div className="grid grid-cols-2 gap-2">
-            {ROLES_CELULAR.filter((r) => r.rol !== "SUPERADMIN" || esSuperadmin).map((r) => (
+            {rolesVisibles.map((r) => (
               <button
                 key={r.valor}
                 type="button"
                 aria-pressed={botonRol === r.valor}
-                onClick={() =>
-                  setForm((f) => ({
-                    ...f,
-                    rol: r.rol,
-                    minaId: r.valor === ACOPIO ? ACOPIO : r.rol === "OPERADOR" ? (f.minaId === ACOPIO ? "" : f.minaId) : "",
-                  }))
-                }
+                onClick={() => elegirRol(r.valor)}
                 className={cn(
                   "min-h-12 rounded-lg border px-2 text-sm font-semibold",
                   FOCO,
@@ -271,39 +276,36 @@ function NuevoUsuarioDialog({
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-sm text-tinta-suave">{DESCRIPCION_ROL[form.rol]}</p>
+          <p className="mt-1.5 text-sm text-tinta-suave">{descripcionRol}</p>
         </fieldset>
         <div className="max-sm:hidden">
-        <Field etiqueta="Rol" ayuda={DESCRIPCION_ROL[form.rol]}>
-          {(id) => (
-            <Select id={id} value={form.rol} onChange={(e) => setForm((f) => ({ ...f, rol: e.target.value as Rol }))}>
-              {roles.map((r) => (
-                <option key={r} value={r}>
-                  {ETIQUETA_ROL[r]}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        </div>
-        {form.rol === "OPERADOR" && (
-          <div className={cn(form.minaId === ACOPIO && "max-sm:hidden")}>
-            <Field etiqueta="Mina asignada" ayuda="Elija acopio solo si la persona registra despachos de varias minas.">
-              {(id) => (
-                <Select id={id} value={form.minaId} onChange={(e) => setForm((f) => ({ ...f, minaId: e.target.value }))} required>
-                  <option value="" disabled>
-                    Elija la mina o acopio
+          <Field etiqueta="Rol" ayuda={descripcionRol}>
+            {(id) => (
+              <Select id={id} value={botonRol} onChange={(e) => elegirRol(e.target.value)}>
+                {rolesVisibles.map((r) => (
+                  <option key={r.valor} value={r.valor}>
+                    {r.rol === "OPERADOR" ? r.etiqueta : ETIQUETA_ROL[r.rol]}
                   </option>
-                  <option value={ACOPIO}>Acopio (todas las minas)</option>
-                  {datos.minas.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.nombre} · {datos.titulos.find((t) => t.id === m.tituloId)?.codigo}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          </div>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+        {botonRol === "MINA" && (
+          <Field etiqueta="Mina asignada" ayuda="Solo verá el registro de esta mina.">
+            {(id) => (
+              <Select id={id} value={form.minaId} onChange={(e) => setForm((f) => ({ ...f, minaId: e.target.value }))} required>
+                <option value="" disabled>
+                  Elija la mina
+                </option>
+                {datos.minas.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nombre} · título {datos.titulos.find((t) => t.id === m.tituloId)?.codigo}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
         )}
         <div className="max-sm:hidden">
           <Field etiqueta="Contraseña temporal" ayuda="Mínimo 10 caracteres. Se propone una fácil de dictar; puede escribir otra. Se muestra al crear la cuenta.">
@@ -333,8 +335,8 @@ function RolesDialog({ onClose }: { onClose: () => void }) {
     [ETIQUETA_ROL.SUPERADMIN, DESCRIPCION_ROL.SUPERADMIN],
     [ETIQUETA_ROL.ADMIN, DESCRIPCION_ROL.ADMIN],
     [ETIQUETA_ROL.VISUALIZADOR, DESCRIPCION_ROL.VISUALIZADOR],
-    ["Encargado de mina", "Registra la producción, los despachos y las novedades de su mina."],
-    ["Encargado de acopio", "Registra los despachos del acopio, de cualquier mina."],
+    ["Encargado de mina", QUE_HACE_ENCARGADO.mina],
+    ["Encargado de acopio", QUE_HACE_ENCARGADO.acopio],
   ];
   return (
     <Dialog abierto onClose={onClose} titulo="Qué puede hacer cada rol" pie={<Button variante="secundario" onClick={onClose}>Cerrar</Button>}>

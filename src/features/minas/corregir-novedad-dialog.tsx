@@ -43,18 +43,19 @@ export function CorregirNovedadDialog({ novedad, onClose }: { novedad: NovedadTu
       titulo="Corregir novedad de turno"
       descripcion="Lo que había antes y el motivo quedan en el registro de actividad."
       pie={
-        <>
-          {confirmarBorrar ? (
-            <span className="mr-auto flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium text-error">¿Borrar la novedad? No se puede deshacer.</span>
-              <Button variante="peligro" disabled={guardando} onClick={() => void guardar(() => datos.borrarNovedad(novedad.id, motivo.trim()))}>
-                Sí, borrar
-              </Button>
-              <Button variante="fantasma" onClick={() => setConfirmarBorrar(false)}>
-                No
-              </Button>
-            </span>
-          ) : (
+        confirmarBorrar ? (
+          // Confirmar el borrado ocupa todo el pie: no se mezcla con Guardar.
+          <div className="flex w-full flex-wrap items-center gap-2">
+            <span className="mr-auto text-sm font-medium text-error">¿Borrar esta novedad? No se puede deshacer.</span>
+            <Button variante="secundario" onClick={() => setConfirmarBorrar(false)}>
+              No, volver
+            </Button>
+            <Button variante="peligro" disabled={guardando} onClick={() => void guardar(() => datos.borrarNovedad(novedad.id, motivo.trim()))}>
+              {guardando ? "Borrando…" : "Sí, borrar"}
+            </Button>
+          </div>
+        ) : (
+          <>
             <Button
               variante="secundario"
               className="mr-auto text-error"
@@ -64,19 +65,19 @@ export function CorregirNovedadDialog({ novedad, onClose }: { novedad: NovedadTu
             >
               Borrar…
             </Button>
-          )}
-          <Button variante="secundario" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button
-            disabled={!cambio || !motivoListo || descripcion.trim().length < 3 || guardando}
-            onClick={() =>
-              guardar(() => datos.corregirNovedad(novedad.id, { minaId, fecha, turno, tipo, descripcion: descripcion.trim() }, motivo.trim()))
-            }
-          >
-            {guardando ? "Guardando…" : "Guardar corrección"}
-          </Button>
-        </>
+            <Button variante="secundario" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={!cambio || !motivoListo || descripcion.trim().length < 3 || guardando}
+              onClick={() =>
+                guardar(() => datos.corregirNovedad(novedad.id, { minaId, fecha, turno, tipo, descripcion: descripcion.trim() }, motivo.trim()))
+              }
+            >
+              {guardando ? "Guardando…" : "Guardar corrección"}
+            </Button>
+          </>
+        )
       }
     >
       <div className="grid gap-4">

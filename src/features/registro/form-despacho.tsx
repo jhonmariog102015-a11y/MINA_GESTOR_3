@@ -5,7 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import { porEnviar } from "@/lib/datos/pendientes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/fields";
+import { FOCO, Field, Input } from "@/components/ui/fields";
 import { useDatos } from "@/lib/datos/store";
 import { fechaConDia, fechaLarga } from "@/lib/fechas";
 import { fmtUno } from "@/lib/formato";
@@ -155,31 +155,30 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
               />
             )}
           </Field>
-          <div className="grid gap-1.5">
-            <Field etiqueta="Destino">
-              {(id) => <Input id={id} placeholder="Ej. Termoeléctrica" list="destinos-usados" value={destino} onChange={(e) => setDestino(e.target.value)} required />}
-            </Field>
-            {destinos.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-tinta-suave">
-                <span>Recientes:</span>
-                {destinos.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={destino === d}
-                    onClick={() => setDestino(d)}
-                    className={cn(
-                      "inline-flex min-h-8 items-center rounded-full border px-2.5 font-medium whitespace-nowrap",
-                      destino === d ? "border-riel bg-riel text-white" : "border-linea bg-panel text-tinta hover:bg-stone-50",
-                    )}
-                  >
-                    {d}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <Field etiqueta="Destino">
+            {(id) => <Input id={id} placeholder="Ej. Termoeléctrica" list="destinos-usados" value={destino} onChange={(e) => setDestino(e.target.value)} required />}
+          </Field>
         </div>
+        {destinos.length > 0 && (
+          <div className="-mt-2 flex flex-wrap items-center gap-1.5 text-[13px] text-tinta-suave">
+            <span>Destinos recientes:</span>
+            {destinos.map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={destino === d}
+                onClick={() => setDestino(d)}
+                className={cn(
+                  "inline-flex min-h-8 items-center rounded-full border px-2.5 font-medium whitespace-nowrap",
+                  FOCO,
+                  destino === d ? "border-riel bg-riel text-white" : "border-linea bg-panel text-tinta hover:bg-stone-50",
+                )}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+        )}
         <datalist id="placas-usadas">
           {placas.map((p) => (
             <option key={p} value={p} />

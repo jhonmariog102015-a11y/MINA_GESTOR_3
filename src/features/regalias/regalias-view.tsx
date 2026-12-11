@@ -172,7 +172,7 @@ export function RegaliasView() {
                 <Th className="sticky left-0 z-20">Mina</Th>
                 {tipos.length > 1 && <Th>Tipo de carbón</Th>}
                 {MESES.map((m) => (
-                  <Th key={m} num className="px-2 capitalize">
+                  <Th key={m} num className="px-1.5! capitalize">
                     {mesCorto(m)}
                     {enCurso(m) && <span className="block text-[11px] font-normal normal-case">en curso</span>}
                   </Th>
@@ -214,7 +214,7 @@ export function RegaliasView() {
                             key={m}
                             num
                             title={pendiente ? `${mesCorto(m)}: pendiente por declarar` : undefined}
-                            className={cn("px-2", pendiente && "bg-aviso-suave font-semibold text-aviso", r && enCurso(m) && "text-tinta-suave")}
+                            className={cn("px-1.5!", pendiente && "bg-aviso-suave font-semibold text-aviso", r && enCurso(m) && "text-tinta-suave")}
                           >
                             {r ? fmtEntero(fila[i]) : <span className="text-tinta-suave">—</span>}
                             {pendiente && <span className="sr-only"> (pendiente)</span>}
@@ -251,7 +251,7 @@ export function RegaliasView() {
                     {MESES.map((m) => {
                       const ton = sumaMes(delTitulo, m);
                       return (
-                        <Td key={m} num className="px-2 text-[13px]">
+                        <Td key={m} num className="px-1.5! text-[13px]">
                           {ton ? fmtEntero(ton) : "—"}
                         </Td>
                       );
@@ -271,7 +271,7 @@ export function RegaliasView() {
                 {MESES.map((m) => {
                   const ton = sumaMes(minas, m);
                   return (
-                    <Td key={m} num className="px-2">
+                    <Td key={m} num className="px-1.5!">
                       {ton ? fmtEntero(ton) : "—"}
                     </Td>
                   );

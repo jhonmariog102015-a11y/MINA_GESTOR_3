@@ -284,7 +284,9 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
   // Actualización automática
   // Los datos llegan una vez al entrar. Para que el tablero no se quede viejo mientras está abierto,
   // se vuelven a pedir cada pocos minutos (solo con la página a la vista) y al volver a la pestaña.
-  const [actualizadoEn, setActualizadoEn] = useState(() => Date.now());
+  // Arranca con la hora del servidor, no con la del navegador: si no, un cambio de minuto entre que el servidor
+  // pinta la página y el navegador la retoma hace que no coincidan (la hora de la campana) y React la vuelve a pintar.
+  const [actualizadoEn, setActualizadoEn] = useState(inicial.generadoEn);
   const [actualizando, setActualizando] = useState(false);
   const actualizandoRef = useRef(false);
   const actualizar = useCallback(async () => {

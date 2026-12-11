@@ -595,6 +595,12 @@ function FilaMes({
         {r.revision > 1 && (
           <span className="mt-1 block w-fit rounded-sm bg-amber-400 px-1.5 text-xs leading-5 font-semibold whitespace-nowrap text-riel lg:hidden">Revisión {r.revision}</span>
         )}
+        {/* Celular: la columna Corregir del computador no cabe; el enlace va bajo el mes. */}
+        {onCorregir && estado !== "enCurso" && (
+          <button type="button" onClick={onCorregir} className={cn("mt-0.5 flex min-h-7 items-center gap-1 text-[13px] font-normal text-marca-fuerte underline lg:hidden", FOCO)}>
+            <Pencil className="size-3.5" aria-hidden /> Corregir
+          </button>
+        )}
       </span>
       <span className="text-sm leading-[18px]">
         {estado === "declarado" ? (
@@ -614,7 +620,14 @@ function FilaMes({
             <span className="font-semibold text-aviso">Por declarar</span>
             <br />
             {estado === "listo" ? (
-              <span className="text-[13px] text-tinta-suave">PDF listo</span>
+              <>
+                <span className="text-[13px] text-tinta-suave">PDF listo</span>
+                {editor && (
+                  <button type="button" onClick={onSubir} disabled={subiendo} className="ml-1.5 inline-flex min-h-7 items-center gap-1 text-[13px] text-marca-fuerte underline lg:hidden">
+                    {subiendo ? "Subiendo…" : "Cambiar"}
+                  </button>
+                )}
+              </>
             ) : editor ? (
               <>
                 <button type="button" onClick={onSubir} disabled={subiendo} className="inline-flex min-h-7 items-center gap-1 text-[13px] text-aviso underline lg:hidden">

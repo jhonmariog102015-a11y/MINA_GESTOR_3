@@ -47,7 +47,7 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
             descripcion="Toneladas de carbón esperadas"
             accion={
               <SoloSi permitido={puedeEditarMeta}>
-                <Button variante="secundario" tamano="sm" onClick={() => setEditarMeta(true)}>
+                <Button variante="secundario" tamano="sm" className="max-sm:h-11" onClick={() => setEditarMeta(true)}>
                   <Settings className="size-3.5" aria-hidden /> {meta ? "Configurar" : "Definir meta"}
                 </Button>
               </SoloSi>

@@ -229,7 +229,7 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
                   id={id}
                   type="number"
                   inputMode="numeric"
-                  step={1000}
+                  step={1}
                   min={0}
                   value={precio}
                   disabled={!editable}
@@ -320,7 +320,7 @@ function ParametrosMargen({ mina, margen, anio, mes, editable }: { mina: Mina; m
               <Field etiqueta="Concepto">{(id) => <Input id={id} value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej. Combustible" />}</Field>
               <Field etiqueta="Valor (COP)">
                 {(id) => (
-                  <Input id={id} type="number" inputMode="numeric" min={0} step={1000} value={valor || ""} onChange={(e) => setValor(Number(e.target.value))} />
+                  <Input id={id} type="number" inputMode="numeric" min={0} step={1} value={valor || ""} onChange={(e) => setValor(Number(e.target.value))} />
                 )}
               </Field>
               <Button type="submit" disabled={concepto.trim().length < 2 || valor <= 0}>

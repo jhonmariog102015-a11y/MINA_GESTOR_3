@@ -21,6 +21,7 @@ import { RequerimientosCard } from "@/features/requerimientos/requerimientos-car
 import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
 import { NuevaMinaDialog, TituloDialog } from "./formularios";
 import { useTituloDePestana } from "@/lib/use-titulo-pestana";
+import { IconoMina } from "@/components/ui/titulo-mina";
 
 export function TituloDetalleView({ tituloId }: { tituloId: string }) {
   const datos = useDatos();
@@ -121,7 +122,10 @@ export function TituloDetalleView({ tituloId }: { tituloId: string }) {
                 <li key={mina.id}>
                   <Link href={`/minas/${mina.id}`} className="flex items-center gap-3 px-4 py-3">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{mina.nombre}</span>
+                      <span className="block truncate font-semibold">
+                        <IconoMina className="mr-1.5 inline-block -translate-y-px align-middle" />
+                        {mina.nombre}
+                      </span>
                       <span className={cn("mt-0.5 inline-flex items-center gap-1.5 text-sm font-semibold", e.tono === "exito" ? "text-emerald-800" : e.tono === "acopio" ? "text-amber-800" : "text-tinta-suave")}>
                         <span className={cn("size-2 rounded-full", e.tono === "exito" ? "bg-emerald-600" : e.tono === "acopio" ? "bg-amber-500" : "bg-stone-400")} aria-hidden />
                         {e.etiqueta}

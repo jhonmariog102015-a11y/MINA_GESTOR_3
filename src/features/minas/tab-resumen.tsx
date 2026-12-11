@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 
 import { ETIQUETA_TIPO_CARBON } from "@/lib/regalias";
 import { useState } from "react";
-import { Pencil, Target } from "lucide-react";
+import { Pencil, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, StatCard } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -48,7 +48,7 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
             accion={
               <SoloSi permitido={puedeEditarMeta}>
                 <Button variante="secundario" tamano="sm" onClick={() => setEditarMeta(true)}>
-                  <Target className="size-3.5" aria-hidden /> {meta ? "Configurar" : "Definir meta"}
+                  <Settings className="size-3.5" aria-hidden /> {meta ? "Configurar" : "Definir meta"}
                 </Button>
               </SoloSi>
             }

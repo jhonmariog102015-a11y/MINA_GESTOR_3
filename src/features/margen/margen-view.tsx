@@ -23,6 +23,7 @@ import { puedeGestionarNomina, puedeVerFinanzas } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
 import { useParametro } from "@/lib/use-parametro";
 import type { Mina } from "@/lib/types";
+import { EtiquetaTitulo, IconoMina } from "@/components/ui/titulo-mina";
 
 /** Resumen y margen por mina: ingresos por despachos − nómina + ajustes, mes a mes. */
 export function MargenView() {
@@ -302,10 +303,13 @@ function MargenCelular({
       <li>
         <Link href={`/minas/${mina.id}?pestana=nomina&mes=${mesSel}`} className={cn("flex min-h-16 items-center gap-3 px-4 py-3", FOCO)}>
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-semibold">
-              {mina.nombre.replace(" (por confirmar)", "")}
-              {porConfirmar && <span className="ml-1.5 rounded bg-stone-100 px-1.5 py-0.5 text-xs font-normal text-tinta-suave">por confirmar</span>}
-              <span className="text-sm font-normal text-tinta-suave"> · {datos.titulos.find((t) => t.id === mina.tituloId)?.codigo}</span>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span className="truncate font-semibold">
+                <IconoMina className="mr-1.5 inline-block -translate-y-px align-middle" />
+                {mina.nombre.replace(" (por confirmar)", "")}
+              </span>
+              {porConfirmar && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-xs font-normal text-tinta-suave">por confirmar</span>}
+              <EtiquetaTitulo codigo={datos.titulos.find((t) => t.id === mina.tituloId)?.codigo} pequena />
             </span>
             {pct === null ? (
               <span className="mt-0.5 block text-sm text-tinta-suave">Sin despachos en el mes</span>
@@ -429,7 +433,13 @@ function MargenCelular({
                 <li key={mina.id}>
                   <Link href={`/minas/${mina.id}?pestana=nomina&mes=${mesSel}`} className={cn("flex min-h-14 items-center gap-3 px-4 py-3", FOCO)}>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{mina.nombre.replace(" (por confirmar)", "")}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate font-semibold">
+                          <IconoMina className="mr-1.5 inline-block -translate-y-px align-middle" />
+                          {mina.nombre.replace(" (por confirmar)", "")}
+                        </span>
+                        <EtiquetaTitulo codigo={datos.titulos.find((t) => t.id === mina.tituloId)?.codigo} pequena />
+                      </span>
                       <span className="block text-sm text-tinta-suave">
                         {fmtMillones(margen.ingresos)} de ingresos · {soloLectura ? "nómina pendiente" : "subir la nómina"}
                       </span>

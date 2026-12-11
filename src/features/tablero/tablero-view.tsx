@@ -21,6 +21,7 @@ import { cn } from "@/lib/cn";
 import { situacionPlazo } from "@/lib/calculos";
 import { PlazoBadge } from "@/features/requerimientos/requerimientos-card";
 import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
+import { EtiquetaTitulo, IconoMina } from "@/components/ui/titulo-mina";
 
 export function TableroView() {
   const datos = useDatos();
@@ -325,9 +326,12 @@ function MinasCelular({ filas, codigoDe }: { filas: FilaMina[]; codigoDe: (titul
           <li key={mina.id}>
             <Link href={`/minas/${mina.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-stone-50">
               <span className="min-w-0 flex-1">
-                <span className="block truncate">
-                  <span className="font-semibold">{mina.nombre}</span>
-                  <span className="text-sm text-tinta-suave"> · {codigoDe(mina.tituloId)}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate font-semibold">
+                    <IconoMina className="mr-1.5 inline-block -translate-y-px align-middle" />
+                    {mina.nombre.replace(" (por confirmar)", "")}
+                  </span>
+                  <EtiquetaTitulo codigo={codigoDe(mina.tituloId)} pequena />
                 </span>
                 {avance ? (
                   <span className="mt-1.5 flex items-center gap-2">

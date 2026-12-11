@@ -18,6 +18,7 @@ import { useDatos } from "@/lib/datos/store";
 import { puedeEditarEmpresa } from "@/lib/permisos";
 import type { Empresa } from "@/lib/types";
 import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
+import { EtiquetaTitulo } from "@/components/ui/titulo-mina";
 
 const PORTADAS = [
   { url: "/marca/carbotrans-portada-dorada.jpg", nombre: "Versión dorada", alt: "Logo de Carbotrans Colombia en dorado sobre carbón" },
@@ -332,8 +333,8 @@ function EmpresaCelular({ onEditar, onLogo }: { onEditar: () => void; onLogo: (a
             <li key={t.id}>
               <Link href={`/titulos/${t.id}`} className={cn("flex min-h-14 items-center gap-3 px-4 py-2.5", FOCO)}>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Título {t.codigo}</span>
-                  <span className="block text-sm text-tinta-suave">{porConfirmar(t.municipio) ? "por confirmar" : t.municipio}</span>
+                  <EtiquetaTitulo codigo={t.codigo} />
+                  <span className="mt-1 block text-sm text-tinta-suave">{porConfirmar(t.municipio) ? "municipio por confirmar" : t.municipio}</span>
                 </span>
                 <span className="max-w-[45%] text-right text-sm text-tinta-suave">
                   {t.relacion === "OPERADOR" ? `Opera; titular ${partir(t.titular)[1] ?? t.titular}` : `${e.nombreCorto} es titular`}

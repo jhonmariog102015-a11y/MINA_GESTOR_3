@@ -23,6 +23,7 @@ import { puedeConsultar, puedeEditarPrecioBase } from "@/lib/permisos";
 import { cn } from "@/lib/cn";
 import { useParametro } from "@/lib/use-parametro";
 import type { Mina, Regalia, TipoCarbon } from "@/lib/types";
+import { EtiquetaTitulo, IconoMina } from "@/components/ui/titulo-mina";
 
 const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 
@@ -287,8 +288,12 @@ function ResumenCelular({ minas, anio, tipos, trimestres }: { minas: Mina[]; ani
               className={cn("flex min-h-16 items-center gap-3 px-4 py-3", FOCO)}
             >
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">
-                  {m.nombre} <span className="text-sm font-normal text-tinta-suave">· {codigo(m)}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate font-semibold">
+                    <IconoMina className="mr-1.5 inline-block -translate-y-px align-middle" />
+                    {m.nombre}
+                  </span>
+                  <EtiquetaTitulo codigo={codigo(m)} pequena />
                 </span>
                 <span className="block text-sm text-amber-800">{detalle}</span>
               </span>
@@ -315,8 +320,12 @@ function ResumenCelular({ minas, anio, tipos, trimestres }: { minas: Mina[]; ani
               {alDia.map((m) => (
                 <li key={m.id}>
                   <Link href={`/minas/${m.id}?pestana=regalias`} className={cn("flex min-h-12 items-center gap-2 px-4 py-2 text-sm", FOCO)}>
-                    <span className="flex-1">
-                      {m.nombre} <span className="text-tinta-suave">· {codigo(m)}</span>
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span className="truncate">
+                        <IconoMina className="mr-1.5 inline-block -translate-y-px align-middle" />
+                        {m.nombre}
+                      </span>
+                      <EtiquetaTitulo codigo={codigo(m)} pequena />
                     </span>
                     <ChevronRight className="size-4 text-tinta-suave" aria-hidden />
                   </Link>

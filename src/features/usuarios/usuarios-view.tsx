@@ -18,6 +18,7 @@ import { useSesion } from "@/lib/datos/sesion";
 import { DESCRIPCION_ROL, ETIQUETA_ROL, etiquetaRolDe, puedeGestionarUsuarios } from "@/lib/permisos";
 import type { EntradaUsuario } from "@/lib/entradas";
 import type { Rol, Usuario } from "@/lib/types";
+import { IconoMina } from "@/components/ui/titulo-mina";
 
 const TONO_ROL = { SUPERADMIN: "peligro", ADMIN: "marca", VISUALIZADOR: "info", OPERADOR: "acopio" } as const;
 
@@ -413,7 +414,10 @@ function UsuariosCelular({ yo, onNuevo, onAbrir }: { yo: string; onNuevo: () => 
                         <span className="block truncate text-sm text-tinta-suave">{u.email}</span>
                       </span>
                       <span className="max-w-[40%] text-right text-sm">
-                        <span className="block font-medium">{lugar(u)}</span>
+                        <span className="block font-medium">
+                          {u.rol === "OPERADOR" && u.minaId && <IconoMina className="mr-1.5 inline-block -translate-y-px align-middle" />}
+                          {lugar(u)}
+                        </span>
                         {!u.activo && <span className="block text-rose-800">desactivada</span>}
                       </span>
                       <ChevronRight className="size-4 shrink-0 text-tinta-suave" aria-hidden />

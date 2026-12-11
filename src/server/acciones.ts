@@ -564,6 +564,19 @@ export async function guardarMeta(entrada: EntradaMeta): Promise<Resultado<MetaP
   }, { accion: "Cambió la meta de producción", detalle: async (m) => `${await nombreMina(m.minaId)}: ${m.toneladas} t, ${m.periodo.toLowerCase()}` });
 }
 
+/** Deja la mina sin meta de producción (por ejemplo, mientras está en mantenimiento). */
+export async function quitarMeta(minaId: string): Promise<Resultado<string>> {
+  return conPermiso(
+    puedeEditarMeta,
+    async () => {
+      const m = id.parse(minaId);
+      await db.metaProduccion.deleteMany({ where: { minaId: m } });
+      return m;
+    },
+    { accion: "Quitó la meta de producción", detalle: async (m) => `${await nombreMina(m)}` },
+  );
+}
+
 export async function subirNomina(entrada: EntradaNomina): Promise<Resultado<NominaMes>> {
   return conPermiso(puedeGestionarNomina, async (u) => {
     const d = z
@@ -806,6 +819,30 @@ export async function editarObservacionesTrabajador(trabajadorId: string, observ
     return mapa.aTrabajador(await db.trabajador.update({ where: { id: trabajadorId }, data: { observaciones: o || null } }));
     // El texto no se copia en la actividad: puede tener datos de salud y allí no se borraría nunca.
   }, { accion: "Cambió las observaciones de un trabajador", detalle: (t) => `${t.nombre}${t.observaciones ? "" : " (las borró)"}` });
+}
+
+/** Corrige el nombre o la cédula de un trabajador (por ejemplo, un error al agregarlo). */
+export async function editarDatosTrabajador(trabajadorId: string, entrada: { nombre: string; cedula: string }): Promise<Resultado<Trabajador>> {
+  let antes = "";
+  return conPermiso(
+    puedeEditar,
+    async () => {
+      const d = z
+        .object({
+          nombre: texto("el nombre completo", 120),
+          cedula: z.string().trim().regex(/^\d{5,12}$/, "La cédula debe tener solo números (5 a 12 dígitos)."),
+        })
+        .parse(entrada);
+      const previo = await db.trabajador.findUniqueOrThrow({ where: { id: trabajadorId } });
+      antes = `${previo.nombre} (cédula ${previo.cedula})`;
+      const fila = await sinRepetidos(
+        () => db.trabajador.update({ where: { id: trabajadorId }, data: d }),
+        `Ya existe un trabajador con la cédula ${d.cedula}.`,
+      );
+      return mapa.aTrabajador(fila);
+    },
+    { accion: "Corrigió los datos de un trabajador", detalle: (t) => `${antes} → ${t.nombre} (cédula ${t.cedula})` },
+  );
 }
 
 export async function cambiarEstadoTrabajador(trabajadorId: string, estado: EstadoTrabajador): Promise<Resultado<Trabajador>> {

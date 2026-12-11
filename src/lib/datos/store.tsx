@@ -135,6 +135,8 @@ function crearAcciones(
       ),
     guardarMeta: (meta: MetaProduccion) =>
       ejecutar(() => acciones.guardarMeta(meta), (m, d) => ({ ...d, metas: reemplazar(d.metas, m, (x) => x.minaId) })),
+    quitarMeta: (minaId: string) =>
+      ejecutar(() => acciones.quitarMeta(minaId), (quitada, d) => ({ ...d, metas: d.metas.filter((x) => x.minaId !== quitada) })),
     subirNomina: (entrada: EntradaNomina) =>
       ejecutar(() => acciones.subirNomina(entrada), (n, d) => ({ ...d, nominas: reemplazar(d.nominas, n, porId) })),
     cambiarPrecio: (minaId: string, precio: number) =>
@@ -166,6 +168,8 @@ function crearAcciones(
       ejecutar(() => acciones.agregarTrabajador(entrada), (t, d) => ({ ...d, trabajadores: [...d.trabajadores, t] })),
     cambiarEstadoTrabajador: (id: string, estado: EstadoTrabajador) =>
       ejecutar(() => acciones.cambiarEstadoTrabajador(id, estado), (t, d) => ({ ...d, trabajadores: reemplazar(d.trabajadores, t, porId) })),
+    editarDatosTrabajador: (id: string, entrada: { nombre: string; cedula: string }) =>
+      ejecutar(() => acciones.editarDatosTrabajador(id, entrada), (t, d) => ({ ...d, trabajadores: reemplazar(d.trabajadores, t, porId) })),
     editarObservacionesTrabajador: (id: string, observaciones: string) =>
       ejecutar(() => acciones.editarObservacionesTrabajador(id, observaciones), (t, d) => ({ ...d, trabajadores: reemplazar(d.trabajadores, t, porId) })),
     crearUsuario: (entrada: EntradaUsuario) =>

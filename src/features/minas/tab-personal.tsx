@@ -102,7 +102,7 @@ export function TabPersonal({ mina }: { mina: Mina }) {
           <input
             type="search"
             aria-label={verObs ? "Buscar trabajador por nombre, cédula u observaciones" : "Buscar trabajador por nombre o cédula"}
-            placeholder={verObs ? "Nombre, cédula u observación" : "Nombre o cédula"}
+            placeholder="Buscar trabajador"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-tinta-suave"
@@ -498,13 +498,21 @@ function FichaTrabajador({
   const [estado, setEstado] = useState(trabajador.estado);
   const [obs, setObs] = useState(trabajador.observaciones ?? "");
   const [guardando, setGuardando] = useState(false);
+  const [nombre, setNombre] = useState(trabajador.nombre);
+  const [cedula, setCedula] = useState(trabajador.cedula);
   const cambioObs = verObs && obs.trim() !== (trabajador.observaciones ?? "");
-  const cambio = estado !== trabajador.estado || cambioObs;
+  const cambioDatos = nombre.trim() !== trabajador.nombre || cedula.trim() !== trabajador.cedula;
+  const datosValidos = nombre.trim().length > 2 && /^\d{5,12}$/.test(cedula.trim());
+  const cambio = estado !== trabajador.estado || cambioObs || cambioDatos;
 
   async function guardar() {
     setGuardando(true);
     let ok = true;
-    if (cambioObs) {
+    if (cambioDatos) {
+      ok = await datos.editarDatosTrabajador(trabajador.id, { nombre: nombre.trim(), cedula: cedula.trim() });
+      if (ok && !cambioObs && estado === trabajador.estado) avisar(`Datos de ${nombre.trim()} corregidos.`);
+    }
+    if (ok && cambioObs) {
       ok = await datos.editarObservacionesTrabajador(trabajador.id, obs.trim());
       if (ok && estado === trabajador.estado) avisar(`Observaciones de ${trabajador.nombre} guardadas.`);
     }
@@ -523,7 +531,7 @@ function FichaTrabajador({
         editor ? (
           <>
             <Button variante="secundario" onClick={onClose}>Cancelar</Button>
-            <Button disabled={!cambio || guardando} onClick={guardar}>
+            <Button disabled={!cambio || !datosValidos || guardando} onClick={guardar}>
               {guardando ? "Guardando…" : "Guardar cambios"}
             </Button>
           </>
@@ -532,6 +540,16 @@ function FichaTrabajador({
         )
       }
     >
+      {editor && (
+        <div className="mb-4 grid grid-cols-[1fr_9rem] gap-3">
+          <Field etiqueta="Nombre completo">
+            {(id) => <Input id={id} value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="off" />}
+          </Field>
+          <Field etiqueta="Cédula" ayuda={/^\d{5,12}$/.test(cedula.trim()) ? undefined : "Solo números, 5 a 12"}>
+            {(id) => <Input id={id} inputMode="numeric" value={cedula} onChange={(e) => setCedula(e.target.value.replace(/\D/g, ""))} autoComplete="off" />}
+          </Field>
+        </div>
+      )}
       <fieldset disabled={!editor}>
         <legend className="mb-2 text-sm font-medium">Estado</legend>
         <div className="grid grid-cols-2 gap-2">

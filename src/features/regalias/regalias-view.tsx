@@ -16,7 +16,7 @@ import { BANDA_TITULO, EtiquetaTitulo, IconoMina } from "@/components/ui/titulo-
 import { useAviso } from "@/components/ui/toast";
 import { ExportButtons, ExportarCelular } from "@/components/export-buttons";
 import { PageHeader, Restringido } from "@/components/layout/page-header";
-import { ETIQUETA_CORTA_TIPO_CARBON, ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON, TIPO_CARBON_EN_FRASE, nombreTrimestre, precioBaseDe } from "@/lib/regalias";
+import { ETIQUETA_CORTA_TIPO_CARBON, ETIQUETA_TIPO_CARBON, ORDEN_TIPOS_CARBON, TIPO_CARBON_EN_FRASE, nombreTrimestre, precioBaseDe, textoFuente } from "@/lib/regalias";
 import { useDatos } from "@/lib/datos/store";
 import { useSesion } from "@/lib/datos/sesion";
 import { trimestreDeMes } from "@/lib/calculos";
@@ -437,6 +437,7 @@ function ResumenCelular({ minas, anio, tipos, trimestres }: { minas: Mina[]; ani
             <Link
               key={m.id}
               href={`/minas/${m.id}?pestana=regalias`}
+              aria-label={`${m.nombre}, título ${codigo(m)}: ${fmtEntero(suma(rs))} t por declarar. ${detalle}`}
               className={cn("flex min-h-16 items-center gap-3 px-4 py-3", FOCO)}
             >
               <span className="min-w-0 flex-1">
@@ -471,7 +472,11 @@ function ResumenCelular({ minas, anio, tipos, trimestres }: { minas: Mina[]; ani
             <ul className="divide-y divide-linea border-t border-linea">
               {alDia.map((m) => (
                 <li key={m.id}>
-                  <Link href={`/minas/${m.id}?pestana=regalias`} className={cn("flex min-h-12 items-center gap-2 px-4 py-2 text-sm", FOCO)}>
+                  <Link
+                    href={`/minas/${m.id}?pestana=regalias`}
+                    aria-label={`${m.nombre}, título ${codigo(m)}: al día`}
+                    className={cn("flex min-h-12 items-center gap-2 px-4 py-2 text-sm", FOCO)}
+                  >
                     <span className="flex min-w-0 flex-1 items-center gap-1.5">
                       <span className="truncate">
                         <IconoMina className="mr-1.5 inline-block -translate-y-px align-middle" />
@@ -520,7 +525,7 @@ function ResumenCelular({ minas, anio, tipos, trimestres }: { minas: Mina[]; ani
                         {x.precio === null ? "Precio base pendiente" : `Precio base ${fmtPesos(x.precio)}/t`}
                       </p>
                       <p className="text-xs text-tinta-suave">
-                        {x.precio === null ? "la UPME no ha publicado la resolución" : `${f?.fuente ?? ""}${f && !f.confirmado ? " · por confirmar" : ""}`}
+                        {x.precio === null ? "la UPME no ha publicado la resolución" : `${textoFuente(f?.fuente ?? "")}${f && !f.confirmado ? " · por confirmar" : ""}`}
                       </p>
                     </div>
                   );
@@ -607,6 +612,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
         <button
           type="button"
           aria-expanded={listaCelular}
+          aria-label={listaCelular ? "Cerrar los precios por trimestre" : editor ? "Ajustar el precio base por tipo de carbón" : "Ver el precio base por trimestre"}
           onClick={() => setListaCelular((v) => !v)}
           className={cn("flex min-h-11 items-center gap-1.5 px-1 font-semibold text-marca-fuerte", FOCO)}
         >
@@ -666,7 +672,8 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
                     <button
                       type="button"
                       onClick={() => setEditando({ t: p.trimestre, valor: p.precio ?? 0 })}
-                      className="text-marca-fuerte hover:underline"
+                      aria-label={`Ajustar el precio base del trimestre ${p.trimestre}, carbón ${TIPO_CARBON_EN_FRASE[tipo]}`}
+                      className="min-h-11 px-1 text-marca-fuerte hover:underline"
                     >
                       Ajustar
                     </button>
@@ -675,7 +682,7 @@ function PreciosBase({ anio: ANIO, tipoInicial }: { anio: number; tipoInicial: T
               )}
             </div>
             <span className="text-xs text-tinta-suave">
-              {p.fuente}
+              {textoFuente(p.fuente)}
               {!p.confirmado && p.precio !== null && " · por confirmar"}
             </span>
           </li>

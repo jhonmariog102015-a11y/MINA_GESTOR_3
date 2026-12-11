@@ -366,7 +366,11 @@ function MinasCelular({ filas, codigoDe }: { filas: FilaMina[]; codigoDe: (titul
       <ul className="divide-y divide-linea">
         {visibles.map(({ mina, m, avance }) => (
           <li key={mina.id}>
-            <Link href={`/minas/${mina.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-stone-50">
+            <Link
+              href={`/minas/${mina.id}`}
+              aria-label={`${mina.nombre}, título ${codigoDe(mina.tituloId) ?? ""}: ${avance ? `${fmtEntero(avance.avance * 100)} % de la meta${avance.atrasada ? ", atrasada" : ""}` : "sin meta"}`}
+              className="flex items-center gap-3 px-4 py-3 active:bg-stone-50"
+            >
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-1.5">
                   <span className="truncate font-semibold">

@@ -37,9 +37,10 @@ export function UsuariosView() {
   const activos = datos.usuarios.filter((u) => u.activo).length;
   const bloqueadoPara = (u: Usuario) => u.id === yo.id || (u.rol === "SUPERADMIN" && yo.rol !== "SUPERADMIN");
 
-  async function alternarActivo(id: string, nombre: string, activo: boolean) {
+  async function alternarActivo(id: string, nombre: string, activo: boolean, yaConfirmado = false) {
     // Desactivar cierra las sesiones de la persona al instante: se confirma para no sacar a un encargado en turno.
-    if (!activo && !window.confirm(`¿Desactivar a ${nombre}? No podrá entrar y sus sesiones abiertas se cierran ya.`)) return;
+    // En el celular la confirmación va dentro de la ficha (yaConfirmado).
+    if (!activo && !yaConfirmado && !window.confirm(`¿Desactivar a ${nombre}? No podrá entrar y sus sesiones abiertas se cierran ya.`)) return;
     if (await datos.cambiarActivoUsuario(id, activo)) {
       avisar(activo ? `${nombre} puede volver a entrar.` : `${nombre} quedó inactivo: ya no puede entrar y sus sesiones se cerraron.`, "info", {
         etiqueta: "Deshacer",
@@ -142,7 +143,7 @@ export function UsuariosView() {
               esYo={u.id === yo.id}
               bloqueado={bloqueadoPara(u)}
               onClose={() => setFicha(null)}
-              onActivo={(activo) => alternarActivo(u.id, u.nombre, activo)}
+              onActivo={(activo) => alternarActivo(u.id, u.nombre, activo, true)}
               onRestablecer={() => {
                 setFicha(null);
                 setRestablecer({ id: u.id, nombre: u.nombre });
@@ -199,12 +200,14 @@ function NuevoUsuarioDialog({
   const [guardando, setGuardando] = useState(false);
   const roles = (Object.keys(ETIQUETA_ROL) as Rol[]).filter((r) => r !== "SUPERADMIN" || esSuperadmin);
   // La mina del encargado no tiene valor por defecto: si arrancara en acopio, un olvido daría acceso a los despachos de todas.
-  const valido =
-    form.nombre.trim().length > 2 &&
-    /.+@.+\..+/.test(form.email) &&
-    form.cargo.trim().length > 1 &&
-    form.password.length >= 10 &&
-    (form.rol !== "OPERADOR" || form.minaId !== "");
+  const faltan = [
+    form.nombre.trim().length <= 2 && "el nombre",
+    !/.+@.+\..+/.test(form.email) && "un correo válido",
+    form.cargo.trim().length <= 1 && "el cargo",
+    form.password.length < 10 && "una contraseña de 10 caracteres o más",
+    form.rol === "OPERADOR" && form.minaId === "" && "la mina",
+  ].filter((x): x is string => Boolean(x));
+  const valido = faltan.length === 0;
 
   async function guardar() {
     setGuardando(true);
@@ -242,7 +245,7 @@ function NuevoUsuarioDialog({
         <Field etiqueta="Correo">
           {(id) => <Input id={id} type="email" autoComplete="off" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />}
         </Field>
-        <Field etiqueta="Cargo">{(id) => <Input id={id} value={form.cargo} onChange={(e) => setForm((f) => ({ ...f, cargo: e.target.value }))} placeholder="Ej. Encargado de mina" />}</Field>
+        <Field etiqueta="Cargo">{(id) => <Input id={id} required value={form.cargo} onChange={(e) => setForm((f) => ({ ...f, cargo: e.target.value }))} placeholder="Ej. Encargado de mina" />}</Field>
         <fieldset className="sm:hidden">
           <legend className="mb-2 text-sm font-medium">Rol</legend>
           <div className="grid grid-cols-2 gap-2">
@@ -314,6 +317,11 @@ function NuevoUsuarioDialog({
             )}
           </Field>
         </div>
+        {!valido && (
+          <p className="text-sm text-tinta-suave" aria-live="polite">
+            Para crear, falta: {faltan.join(", ")}.
+          </p>
+        )}
       </div>
     </Dialog>
   );
@@ -436,6 +444,7 @@ function UsuariosCelular({ yo, onNuevo, onAbrir }: { yo: string; onNuevo: () => 
                     <button
                       type="button"
                       onClick={() => onAbrir(u.id)}
+                      aria-label={`${u.nombre}${u.id === yo ? " (usted)" : ""}, ${lugar(u)}${u.activo ? "" : ", cuenta desactivada"}. Abrir su ficha`}
                       className={cn("flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left", FOCO, !u.activo && "text-tinta-suave")}
                     >
                       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-stone-200 text-sm font-semibold text-tinta">{iniciales(u.nombre)}</span>
@@ -498,6 +507,7 @@ function FichaUsuario({
 }) {
   const datos = useDatos();
   const mina = u.minaId ? datos.minas.find((m) => m.id === u.minaId)?.nombre : null;
+  const [confirmando, setConfirmando] = useState(false);
   return (
     <Hoja abierta onClose={onClose} titulo={u.nombre} sub={u.email}>
       <dl className="grid gap-3 px-4 pt-4 text-[15px]">
@@ -527,19 +537,40 @@ function FichaUsuario({
           </p>
         ) : (
           <>
-            <label className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-linea px-4">
-              <span>
-                <span className="block font-medium">{u.activo ? "Cuenta activa" : "Cuenta desactivada"}</span>
-                <span className="block text-sm text-tinta-suave">{u.activo ? "Puede entrar a la página" : "No puede entrar"}</span>
-              </span>
-              <input
-                type="checkbox"
-                className="size-6 accent-[var(--color-tinta)]"
-                checked={u.activo}
-                onChange={(e) => onActivo(e.target.checked)}
-                aria-label={`${u.activo ? "Desactivar" : "Activar"} a ${u.nombre}`}
-              />
-            </label>
+            {confirmando ? (
+              <div role="alertdialog" aria-label={`Desactivar a ${u.nombre}`} className="rounded-lg border border-rose-200 bg-rose-50 p-4">
+                <p className="font-semibold">¿Desactivar a {u.nombre}?</p>
+                <p className="mt-1 text-sm text-tinta-suave">No podrá entrar y sus sesiones abiertas se cierran ya. Puede volver a activarla cuando quiera.</p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <Button variante="secundario" className="h-12" onClick={() => setConfirmando(false)}>
+                    Cancelar
+                  </Button>
+                  <Button
+                    className="h-12 bg-rose-800 text-white hover:bg-rose-900"
+                    onClick={() => {
+                      setConfirmando(false);
+                      onActivo(false);
+                    }}
+                  >
+                    Desactivar
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <label className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-linea px-4">
+                <span>
+                  <span className="block font-medium">{u.activo ? "Cuenta activa" : "Cuenta desactivada"}</span>
+                  <span className="block text-sm text-tinta-suave">{u.activo ? "Puede entrar a la página" : "No puede entrar"}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  className="size-6 accent-[var(--color-tinta)]"
+                  checked={u.activo}
+                  onChange={(e) => (e.target.checked ? onActivo(true) : setConfirmando(true))}
+                  aria-label={`${u.activo ? "Desactivar" : "Activar"} a ${u.nombre}`}
+                />
+              </label>
+            )}
             <Button variante="secundario" className="h-12" onClick={onRestablecer}>
               <KeyRound className="size-4" aria-hidden /> Restablecer contraseña
             </Button>

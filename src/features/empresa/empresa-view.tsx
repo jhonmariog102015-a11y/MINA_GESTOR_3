@@ -303,6 +303,7 @@ function EmpresaCelular({ onEditar, onLogo }: { onEditar: () => void; onLogo: (a
               type="file"
               accept="image/png,image/svg+xml,image/jpeg,image/webp"
               className="sr-only"
+              aria-label="Cambiar el logo de la empresa"
               onChange={(ev) => {
                 const archivo = ev.target.files?.[0];
                 ev.target.value = "";
@@ -332,6 +333,7 @@ function EmpresaCelular({ onEditar, onLogo }: { onEditar: () => void; onLogo: (a
               type="button"
               role="radio"
               aria-checked={activa}
+              aria-label={`${p.nombre}${activa ? ", en uso en el inicio de sesión" : ""}`}
               onClick={() => !activa && datos.actualizarEmpresa({ portadaUrl: p.url })}
               className={cn("grid gap-1.5 text-left", FOCO)}
             >

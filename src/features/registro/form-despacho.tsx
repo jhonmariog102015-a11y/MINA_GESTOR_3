@@ -101,7 +101,8 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
           </Field>
           <Field etiqueta="Cenizas" ayuda={cenizasMal ? undefined : "medida en el acopio"}>
             {(id) => (
-              <span className="relative">
+              <span className="block">
+                <span className="relative block">
                 <Input
                   id={id}
                   type="number"
@@ -117,6 +118,7 @@ export function FormDespacho({ minas, inicial, onEnviado }: PropsFormulario) {
                   className={cn("pr-8", cenizasMal && "border-error ring-1 ring-error")}
                 />
                 <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-tinta-suave">%</span>
+                </span>
                 {cenizasMal && (
                   <span id={`${id}-error`} className="mt-1.5 block text-sm font-medium text-error">
                     Debe estar entre 0 y 100 %

@@ -18,6 +18,7 @@ import { SoloSi } from "@/components/layout/page-header";
 import { RequerimientosCard } from "@/features/requerimientos/requerimientos-card";
 import { MOSTRAR_REQUERIMIENTOS } from "@/lib/fases";
 import { avanceDeMina, metricas } from "@/lib/datos/consultas";
+import { avanceMeta } from "@/lib/calculos";
 import { useDatos } from "@/lib/datos/store";
 import { fechaConDia, nombreMes, rangoDePeriodo } from "@/lib/fechas";
 import Link from "next/link";
@@ -144,6 +145,13 @@ export function TabResumen({ mina, tituloCodigo }: { mina: Mina; tituloCodigo: s
             if (ok) avisar("Meta actualizada. El tablero ya muestra el nuevo avance.");
             return ok;
           }}
+          onQuitar={async () => {
+            const anterior = meta;
+            const ok = await datos.quitarMeta(mina.id);
+            if (ok && anterior)
+              avisar(`${mina.nombre} quedó sin meta de producción.`, "info", { etiqueta: "Deshacer", alHacer: () => void datos.guardarMeta(anterior) });
+            return ok;
+          }}
         />
       )}
     </div>
@@ -155,15 +163,20 @@ function MetaDialog({
   actual,
   onClose,
   onGuardar,
+  onQuitar,
 }: {
   minaId: string;
   actual?: MetaProduccion;
   onClose: () => void;
   onGuardar: (m: MetaProduccion) => Promise<boolean>;
+  onQuitar: () => Promise<boolean>;
 }) {
+  const datos = useDatos();
   const [periodo, setPeriodo] = useState<PeriodoMeta>(actual?.periodo ?? "MENSUAL");
   const [toneladas, setToneladas] = useState(actual?.toneladas ?? 0);
   const [guardando, setGuardando] = useState(false);
+  // Vista previa: cómo quedaría el avance de hoy con la meta escrita.
+  const previa = toneladas > 0 ? avanceMeta({ minaId, periodo, toneladas }, datos.produccion, datos.hoy) : null;
   return (
     <Dialog
       abierto
@@ -172,7 +185,22 @@ function MetaDialog({
       descripcion="Solo el administrador y el superadministrador pueden cambiarla."
       pie={
         <>
-          <Button variante="secundario" onClick={onClose}>Cancelar</Button>
+          {actual ? (
+            <Button
+              variante="secundario"
+              disabled={guardando}
+              onClick={async () => {
+                setGuardando(true);
+                const ok = await onQuitar();
+                setGuardando(false);
+                if (ok) onClose();
+              }}
+            >
+              Sin meta
+            </Button>
+          ) : (
+            <Button variante="secundario" onClick={onClose}>Cancelar</Button>
+          )}
           <Button
             disabled={toneladas <= 0 || guardando}
             onClick={async () => {
@@ -214,6 +242,13 @@ function MetaDialog({
             />
           )}
         </Field>
+        {previa && (
+          <p className="text-sm text-tinta-suave" aria-live="polite">
+            Con {fmtUno(toneladas)} t, hoy va en <strong className="text-tinta">{fmtEntero(previa.avance * 100)} %</strong>
+            {previa.proyeccion !== null && ` y al ritmo actual cerraría en ${fmtTon(previa.proyeccion)}`}
+            {previa.atrasada ? ": no alcanzaría la meta." : "."}
+          </p>
+        )}
       </div>
     </Dialog>
   );

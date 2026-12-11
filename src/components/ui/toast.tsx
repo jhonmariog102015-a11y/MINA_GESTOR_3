@@ -56,11 +56,11 @@ export function AvisoProvider({ children }: { children: React.ReactNode }) {
   return (
     <AvisoContext.Provider value={avisar}>
       {children}
-      {/* Arriba: en el celular no tapan el botón Enviar fijo abajo; en el computador van a la derecha, bajo la barra, sin tapar la tabla. */}
+      {/* Arriba, bajo la barra: en el celular no tapan la barra ni el botón Enviar fijo abajo; en el computador van a la derecha, sin tapar la tabla. */}
       <div
         ref={capa}
         popover="manual"
-        className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-auto z-50 m-0 h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 px-4 open:flex lg:top-[calc(env(safe-area-inset-top)+4.25rem)] lg:right-6 lg:left-auto lg:items-end lg:px-0"
+        className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4rem)] bottom-auto z-50 m-0 h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 px-4 open:flex lg:top-[calc(env(safe-area-inset-top)+4.25rem)] lg:right-6 lg:left-auto lg:items-end lg:px-0"
       >
         <div aria-live="polite" className="contents">
           {avisos.filter((a) => a.tipo === "info").map((a) => (

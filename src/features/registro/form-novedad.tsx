@@ -71,7 +71,15 @@ export function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
                   tipo === t ? "border-tinta bg-tinta text-white" : "border-stone-300 bg-panel",
                 )}
               >
-                <input type="radio" name="tipo-novedad" value={t} checked={tipo === t} onChange={() => setTipo(t)} className="sr-only" />
+                <input
+                  type="radio"
+                  name="tipo-novedad"
+                  value={t}
+                  aria-label={etiquetaTipoNovedad(t)}
+                  checked={tipo === t}
+                  onChange={() => setTipo(t)}
+                  className="sr-only"
+                />
                 {etiquetaTipoNovedad(t)}
               </label>
             ))}

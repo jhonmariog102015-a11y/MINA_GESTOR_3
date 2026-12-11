@@ -1,6 +1,8 @@
 "use client";
 
-import { ClipboardList, FileSpreadsheet, Info, MessageSquareWarning, OctagonAlert, Truck, Users, Wallet, Wrench } from "lucide-react";
+import { ClipboardList, FileSpreadsheet, Info, Lock, MessageSquareWarning, OctagonAlert, Truck, Users, Wallet, Wrench } from "lucide-react";
+import { useSesion } from "@/lib/datos/sesion";
+import { puedeRegistrar } from "@/lib/permisos";
 import Link from "next/link";
 import { EtiquetaTitulo, SelloEncabezado } from "@/components/ui/titulo-mina";
 import { Tabs } from "@/components/ui/tabs";
@@ -46,6 +48,7 @@ function AvisoEstado({ estado }: { estado: EstadoMina }) {
 }
 
 export function MinaView({ minaId }: { minaId: string }) {
+  const { rol } = useSesion();
   // La pestaña queda en la dirección (?pestana=produccion): se conserva al recargar y se puede compartir.
   const [pestana, setPestana] = useParametro<Pestana>("pestana", "resumen", PESTANAS);
   const datos = useDatos();
@@ -95,6 +98,12 @@ export function MinaView({ minaId }: { minaId: string }) {
           { valor: "nomina", etiqueta: "Nómina y margen", icono: <Wallet className="size-4" aria-hidden /> },
         ]}
       />
+
+      {!puedeRegistrar(rol) && (
+        <p className="-mx-4 flex items-center gap-2 border-b border-linea bg-stone-100 px-4 py-2.5 text-sm text-tinta-suave sm:hidden">
+          <Lock className="size-4 shrink-0" aria-hidden /> Usted tiene acceso de solo consulta: puede ver y exportar, pero no cambiar datos.
+        </p>
+      )}
 
       <div className="mt-5 max-sm:mt-0">
         {pestana === "resumen" && <TabResumen mina={mina} tituloCodigo={titulo.codigo} />}

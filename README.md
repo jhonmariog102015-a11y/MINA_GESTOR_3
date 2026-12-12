@@ -119,7 +119,7 @@ Lo que ya está en el repositorio:
 - `vercel.json`: Vercel compila con `node scripts/vercel-build.mjs`, en la región `iad1` (Washington), la misma de la base en AWS `us-east-1`. Las ramas `claude/…` no se publican, y una vista previa de cualquier otra rama compila sin tocar la base: solo la producción (`main`) la cambia.
 - `scripts/vercel-build.mjs`: cambia el esquema a MySQL en la copia de Vercel (el repositorio sigue en SQLite), compara la base con el esquema (`prisma migrate diff`) y ejecuta los cambios, carga los datos de ejemplo **una sola vez** (si la base está vacía) y compila. Las tablas, columnas e índices nuevos se aplican solos; si un cambio borra o transforma columnas o tablas, la compilación se detiene y la versión anterior sigue en línea.
 - `src/server/direccion-mysql.ts`: la conexión va cifrada (TLS) cuando la dirección trae `sslaccept=strict`, como la entrega TiDB.
-- Cuentas: los mismos correos de `USUARIOS-DE-PRUEBA.md`, todas con la clave de `DEMO_CLAVE`. Las contraseñas de ese archivo no funcionan en Vercel, porque el repositorio es público.
+- Cuentas: los mismos correos de `USUARIOS-DE-PRUEBA.md`, todas con la clave de `DEMO_CLAVE`. Las contraseñas de ese archivo no funcionan en Vercel, porque el repositorio es público. Para cambiar la clave: editar `DEMO_CLAVE` en Vercel y volver a desplegar (Redeploy); el despliegue pone la clave nueva en las cuentas de prueba, cierra sus sesiones y les quita el bloqueo por intentos. Las cuentas reales creadas en la prueba no se tocan.
 
 Variables en Vercel (Settings → Environment Variables, entorno *Production*):
 

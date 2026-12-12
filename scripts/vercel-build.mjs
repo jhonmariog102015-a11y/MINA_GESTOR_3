@@ -9,7 +9,8 @@
 //     falla y la versión anterior sigue en línea. Lo demás (tablas, columnas e índices nuevos) se ejecuta tal
 //     cual (`prisma db execute`).
 //  4. Solo en producción y si existe DEMO_CLAVE: llena la base con los datos de ejemplo y las cuentas de
-//     prueba, una sola vez (si la base ya tiene usuarios, no toca nada).
+//     prueba, una sola vez. Si la base ya tiene usuarios, solo pone la clave de DEMO_CLAVE en las cuentas de
+//     prueba (así se cambia la clave editando la variable y volviendo a desplegar).
 //  5. Compila la aplicación (next build).
 //
 // Variables (Vercel → Settings → Environment Variables): DATABASE_URL y DEMO_CLAVE. Ver README.

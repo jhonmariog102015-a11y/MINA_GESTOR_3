@@ -14,7 +14,7 @@ import { crearAdaptador } from "../src/server/adaptador";
 import * as ejemplo from "./datos-ejemplo";
 import type { Revisable } from "../src/lib/types";
 import { USUARIOS_DE_PRUEBA } from "./usuarios-de-prueba";
-import { exigirBaseDePrueba } from "../src/server/guardia-semilla";
+import { exigirBaseDePrueba, motivoPorDireccion } from "../src/server/guardia-semilla";
 
 type Entidad = "PRODUCCION" | "DESPACHO" | "REGALIA" | "NOMINA";
 
@@ -26,6 +26,33 @@ function partir<T extends Revisable & { id: string }>(registros: T[], entidad: E
     r.historial.map((h) => ({ entidad, registroId: r.id, revision: h.revision, fecha: h.fecha, usuario: h.usuario, descripcion: h.descripcion })),
   );
   return { filas, cambios };
+}
+
+/**
+ * Pone la clave de DEMO_CLAVE en las cuentas de prueba que tengan otra. A esas cuentas se les cierran las
+ * sesiones y se les quita el bloqueo por intentos fallidos, para que se pueda entrar enseguida.
+ */
+async function ponerClaveDemo(db: PrismaClient, claveDemo: string) {
+  let cambiadas = 0;
+  for (const u of USUARIOS_DE_PRUEBA) {
+    const fila = await db.usuario.findUnique({ where: { email: u.email }, select: { id: true, passwordHash: true } });
+    if (!fila) {
+      console.log(`  ${u.email}: no existe en la base (no se crea de nuevo).`);
+      continue;
+    }
+    if (await bcrypt.compare(claveDemo, fila.passwordHash)) continue;
+    await db.$transaction([
+      db.usuario.update({ where: { id: fila.id }, data: { passwordHash: await bcrypt.hash(claveDemo, 10) } }),
+      db.sesion.deleteMany({ where: { usuarioId: fila.id } }),
+      db.intentoIngreso.deleteMany({ where: { OR: [{ clave: `correo:${u.email}` }, { clave: { startsWith: `correo-ip:${u.email}|` } }] } }),
+    ]);
+    cambiadas++;
+  }
+  console.log(
+    cambiadas > 0
+      ? `La base ya tenía datos. Se puso la clave de DEMO_CLAVE en ${cambiadas} ${cambiadas === 1 ? "cuenta" : "cuentas"} de prueba.`
+      : "La base ya tenía datos y las cuentas de prueba ya usan la clave de DEMO_CLAVE; no se cambió nada.",
+  );
 }
 
 async function main() {
@@ -54,6 +81,15 @@ async function main() {
   const db = new PrismaClient({ adapter: crearAdaptador(url) });
 
   try {
+    // Prueba en Vercel con la base ya llena: no se cargan datos; solo se pone la clave de DEMO_CLAVE en las
+    // cuentas de prueba. Así, cambiar DEMO_CLAVE en Vercel y volver a desplegar cambia la clave de entrada.
+    // Las cuentas reales que se hayan creado en la prueba no se tocan.
+    if (demo && (await db.usuario.count()) > 0) {
+      const porDireccion = motivoPorDireccion(url, process.env.SEMILLA_BASE);
+      if (porDireccion) throw new Error(porDireccion);
+      await ponerClaveDemo(db, claveDemo);
+      return;
+    }
     // MySQL en localhost (como Hostinger) solo con SEMILLA_BASE, y nunca sobre una base con usuarios reales.
     await exigirBaseDePrueba(db, url);
     if ((await db.usuario.count()) > 0) {

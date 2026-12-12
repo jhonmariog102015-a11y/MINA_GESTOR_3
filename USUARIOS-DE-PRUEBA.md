@@ -17,7 +17,7 @@ Cuentas que crea la semilla de la base de datos local (`npm run db:seed`). Los n
 
 Las mismas cuentas están definidas en `prisma/usuarios-de-prueba.ts`.
 
-**En la prueba de Vercel** (ver README, "Prueba gratis en Vercel") existen los mismos correos, pero **todas las cuentas usan la clave de la variable `DEMO_CLAVE`**, no las de esta tabla: el repositorio es público y estas contraseñas las puede leer cualquiera.
+**En la prueba de Vercel** (ver README, "Prueba gratis en Vercel") existen los mismos correos, pero **todas las cuentas usan la clave de la variable `DEMO_CLAVE`**, no las de esta tabla: el repositorio es público y estas contraseñas las puede leer cualquiera. Si se cambia `DEMO_CLAVE` en Vercel, la clave nueva vale después de volver a desplegar.
 
 ## Volver a empezar
 

@@ -94,7 +94,7 @@ function conLimite<T>(promesa: Promise<T>): Promise<T | typeof SIN_RESPUESTA> {
 }
 
 function crearAcciones(
-  ejecutar: <T>(llamada: () => Promise<Resultado<T>>, aplicar: (dato: T, d: DatosApp) => DatosApp) => Promise<boolean>,
+  ejecutar: <T>(llamada: () => Promise<Resultado<T>>, aplicar: (dato: T, d: DatosApp) => DatosApp, sinAviso?: boolean) => Promise<boolean>,
 ) {
   return {
     registrarProduccion: (entrada: EntradaProduccion) =>
@@ -111,13 +111,32 @@ function crearAcciones(
       ejecutar(() => acciones.borrarNovedad(id, motivo), (borrada, d) => ({ ...d, novedades: d.novedades.filter((n) => n.id !== borrada) })),
     corregirRegalia: (id: string, cambios: { toneladasDeclaradas: number }, motivo: string) =>
       ejecutar(() => acciones.corregirRegalia(id, cambios, motivo), (r, d) => ({ ...d, regalias: reemplazar(d.regalias, r, porId) })),
-    subirSoporteRegalia: (regaliaId: string, formulario: FormData) =>
-      ejecutar(() => acciones.subirSoporteRegalia(regaliaId, formulario), (s, d) => ({
-        ...d,
-        regalias: d.regalias.map((r) => (r.id === s.regaliaId ? { ...r, soporte: s.nombre } : r)),
-      })),
+    /** `sinAviso`: la pantalla muestra el error en su sitio (no se repite en el aviso general). */
+    cambiarEstadoRegalias: (ids: string[], estado: "DECLARADO" | "PENDIENTE", sinAviso = false) =>
+      ejecutar(
+        () => acciones.cambiarEstadoRegalias(ids, estado),
+        (r, d) => ({
+          ...d,
+          regalias: d.regalias.map((x) => {
+            const c = r.cambios.find((y) => y.id === x.id);
+            return c ? { ...x, estado: c.estado } : x;
+          }),
+        }),
+        sinAviso,
+      ),
+    subirSoporteRegalia: (regaliaId: string, formulario: FormData, sinAviso = false) =>
+      ejecutar(
+        () => acciones.subirSoporteRegalia(regaliaId, formulario),
+        (s, d) => ({
+          ...d,
+          regalias: d.regalias.map((r) => (r.id === s.regaliaId ? { ...r, soporte: s.nombre } : r)),
+        }),
+        sinAviso,
+      ),
     guardarMeta: (meta: MetaProduccion) =>
       ejecutar(() => acciones.guardarMeta(meta), (m, d) => ({ ...d, metas: reemplazar(d.metas, m, (x) => x.minaId) })),
+    quitarMeta: (minaId: string) =>
+      ejecutar(() => acciones.quitarMeta(minaId), (quitada, d) => ({ ...d, metas: d.metas.filter((x) => x.minaId !== quitada) })),
     subirNomina: (entrada: EntradaNomina) =>
       ejecutar(() => acciones.subirNomina(entrada), (n, d) => ({ ...d, nominas: reemplazar(d.nominas, n, porId) })),
     cambiarPrecio: (minaId: string, precio: number) =>
@@ -149,6 +168,8 @@ function crearAcciones(
       ejecutar(() => acciones.agregarTrabajador(entrada), (t, d) => ({ ...d, trabajadores: [...d.trabajadores, t] })),
     cambiarEstadoTrabajador: (id: string, estado: EstadoTrabajador) =>
       ejecutar(() => acciones.cambiarEstadoTrabajador(id, estado), (t, d) => ({ ...d, trabajadores: reemplazar(d.trabajadores, t, porId) })),
+    editarDatosTrabajador: (id: string, entrada: { nombre: string; cedula: string }) =>
+      ejecutar(() => acciones.editarDatosTrabajador(id, entrada), (t, d) => ({ ...d, trabajadores: reemplazar(d.trabajadores, t, porId) })),
     editarObservacionesTrabajador: (id: string, observaciones: string) =>
       ejecutar(() => acciones.editarObservacionesTrabajador(id, observaciones), (t, d) => ({ ...d, trabajadores: reemplazar(d.trabajadores, t, porId) })),
     crearUsuario: (entrada: EntradaUsuario) =>
@@ -217,17 +238,18 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
   const router = useRouter();
 
   const ejecutar = useCallback(
-    async <T,>(llamada: () => Promise<Resultado<T>>, aplicar: (dato: T, d: DatosApp) => DatosApp) => {
+    async <T,>(llamada: () => Promise<Resultado<T>>, aplicar: (dato: T, d: DatosApp) => DatosApp, sinAviso = false) => {
       let resultado: Resultado<T>;
       try {
         resultado = await llamada();
       } catch {
-        avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.", "error");
+        if (!sinAviso) avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.", "error");
         return false;
       }
       if (!resultado.ok) {
-        avisar(resultado.error, "error");
-        if (resultado.error.startsWith("Su sesión terminó")) router.push("/?sesion=expirada");
+        const expirada = resultado.error.startsWith("Su sesión terminó");
+        if (!sinAviso || expirada) avisar(resultado.error, "error");
+        if (expirada) router.push("/?sesion=expirada");
         return false;
       }
       const dato = resultado.dato;
@@ -262,7 +284,9 @@ export function DatosProvider({ inicial, children }: { inicial: DatosApp; childr
   // Actualización automática
   // Los datos llegan una vez al entrar. Para que el tablero no se quede viejo mientras está abierto,
   // se vuelven a pedir cada pocos minutos (solo con la página a la vista) y al volver a la pestaña.
-  const [actualizadoEn, setActualizadoEn] = useState(() => Date.now());
+  // Arranca con la hora del servidor, no con la del navegador: si no, un cambio de minuto entre que el servidor
+  // pinta la página y el navegador la retoma hace que no coincidan (la hora de la campana) y React la vuelve a pintar.
+  const [actualizadoEn, setActualizadoEn] = useState(inicial.generadoEn);
   const [actualizando, setActualizando] = useState(false);
   const actualizandoRef = useRef(false);
   const actualizar = useCallback(async () => {

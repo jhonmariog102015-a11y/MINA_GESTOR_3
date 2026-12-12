@@ -10,6 +10,11 @@ export function hoyEnColombia(ahora: Date = new Date()): string {
   }).format(ahora);
 }
 
+/** Hora del día en Colombia (0 a 23) de un instante en milisegundos. */
+export function horaEnColombia(ms: number): number {
+  return Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Bogota", hour: "numeric", hourCycle: "h23" }).format(ms));
+}
+
 const DIA_MS = 86_400_000;
 
 export function aDia(fecha: string): number {
@@ -24,6 +29,9 @@ export function deDia(dia: number): string {
 export function sumarDias(fecha: string, dias: number): string {
   return deDia(aDia(fecha) + dias);
 }
+
+/** Nombre del día de la semana, del domingo (0) al sábado (6). */
+export const NOMBRES_DIA = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"] as const;
 
 export function diaSemana(fecha: string): number {
   return new Date(aDia(fecha) * DIA_MS).getUTCDay();
@@ -169,4 +177,26 @@ export function inicioCargaInicial(hoy: string, meses = MESES_CARGA_INICIAL): st
 /** El mes anterior al de `hoy`: el último mes cerrado. */
 export function mesAnterior(hoy: string): AnioMes {
   return mesesRecientes(hoy, 2)[1];
+}
+
+const DIAS_CORTOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+
+/** "mar 8 dic": la fecha de una fila de tabla, con el día de la semana (un domingo sin registro se entiende solo). */
+export function fechaConDia(fecha: string): string {
+  return `${DIAS_CORTOS[diaSemana(fecha)]} ${fechaCorta(fecha)}`;
+}
+
+/** "hoy, 7:47 a. m.", "ayer, 9:35 p. m." o "9 dic, 9:35 p. m.": cuándo pasó algo, en la hora de Colombia. */
+export function momentoCorto(iso: string, hoy: string): string {
+  const d = new Date(iso);
+  const dia = hoyEnColombia(d);
+  const hora = d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
+  const cuando = dia === hoy ? "hoy" : dia === sumarDias(hoy, -1) ? "ayer" : `${fechaCorta(dia)}${dia.slice(0, 4) === hoy.slice(0, 4) ? "" : ` ${dia.slice(0, 4)}`}`;
+  return `${cuando}, ${hora}`;
+}
+
+/** "Hoy · jueves 10 dic", "Ayer · miércoles 9 dic" o "lunes 7 dic": encabezado de un grupo de filas por día. */
+export function encabezadoDia(dia: string, hoy: string): string {
+  const largo = `${["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][diaSemana(dia)]} ${fechaCorta(dia)}`;
+  return dia === hoy ? `Hoy · ${largo}` : dia === sumarDias(hoy, -1) ? `Ayer · ${largo}` : largo;
 }

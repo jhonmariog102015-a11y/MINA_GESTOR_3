@@ -2,16 +2,24 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Info, X } from "lucide-react";
+import { cn } from "@/lib/cn";
 
 type TipoAviso = "info" | "error";
+
+/** Una acción en el aviso, por ejemplo "Deshacer" después de un cambio de un clic. */
+interface AccionAviso {
+  etiqueta: string;
+  alHacer: () => void;
+}
 
 interface Aviso {
   id: number;
   texto: string;
   tipo: TipoAviso;
+  accion?: AccionAviso;
 }
 
-type Avisar = (texto: string, tipo?: TipoAviso) => void;
+type Avisar = (texto: string, tipo?: TipoAviso, accion?: AccionAviso) => void;
 
 const AvisoContext = createContext<Avisar | null>(null);
 
@@ -36,10 +44,11 @@ export function AvisoProvider({ children }: { children: React.ReactNode }) {
 
   const quitar = useCallback((id: number) => setAvisos((a) => a.filter((x) => x.id !== id)), []);
   const avisar = useCallback<Avisar>(
-    (texto, tipo = "info") => {
+    (texto, tipo = "info", accion) => {
       const id = siguienteId++;
-      setAvisos((a) => [...a, { id, texto, tipo }]);
-      setTimeout(() => quitar(id), DURACION[tipo]);
+      setAvisos((a) => [...a, { id, texto, tipo, accion }]);
+      // Con "Deshacer" dura más: hay que alcanzar a leerlo y decidir.
+      setTimeout(() => quitar(id), accion ? 12_000 : DURACION[tipo]);
     },
     [quitar],
   );
@@ -47,30 +56,42 @@ export function AvisoProvider({ children }: { children: React.ReactNode }) {
   return (
     <AvisoContext.Provider value={avisar}>
       {children}
-      {/* En el celular van arriba, para no tapar el botón Enviar fijo abajo. */}
+      {/* Arriba, bajo la barra: en el celular no tapan la barra ni el botón Enviar fijo abajo; en el computador van a la derecha, sin tapar la tabla. */}
       <div
         ref={capa}
         popover="manual"
-        className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-auto z-50 m-0 h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 px-4 open:flex lg:top-auto lg:bottom-6"
+        className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4rem)] bottom-auto z-50 m-0 h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 px-4 open:flex lg:top-[calc(env(safe-area-inset-top)+4.25rem)] lg:right-6 lg:left-auto lg:items-end lg:px-0"
       >
         <div aria-live="polite" className="contents">
           {avisos.filter((a) => a.tipo === "info").map((a) => (
-            <div key={a.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl bg-tinta px-4 py-3 text-sm text-white shadow-lg">
-              <Info className="mt-0.5 size-4 shrink-0 text-marca-suave" aria-hidden />
-              <span>{a.texto}</span>
+            <div key={a.id} className={cn("pointer-events-auto flex max-w-md items-start gap-2 rounded-xl bg-tinta px-4 py-3 text-sm text-white shadow-lg", a.accion && "items-center py-1.5 pr-1.5")}>
+              <Info className={cn("size-4 shrink-0 text-marca-suave", !a.accion && "mt-0.5")} aria-hidden />
+              <span className="flex-1">{a.texto}</span>
+              {a.accion && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    a.accion?.alHacer();
+                    quitar(a.id);
+                  }}
+                  className="h-11 shrink-0 rounded-lg px-3 font-bold text-marca-claro hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-marca-claro"
+                >
+                  {a.accion.etiqueta}
+                </button>
+              )}
             </div>
           ))}
         </div>
         <div role="alert" className="contents">
           {avisos.filter((a) => a.tipo === "error").map((a) => (
-            <div key={a.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl bg-rose-700 py-3 pr-2 pl-4 text-sm text-white shadow-lg">
+            <div key={a.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl border border-error-borde bg-error-suave py-3 pr-2 pl-4 text-sm text-error shadow-lg">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span className="flex-1">{a.texto}</span>
               <button
                 type="button"
                 onClick={() => quitar(a.id)}
                 aria-label="Cerrar el aviso"
-                className="-my-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-rose-800 focus-visible:outline-2 focus-visible:outline-white"
+                className="-my-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-error-borde/50 focus-visible:outline-2 focus-visible:outline-error"
               >
                 <X className="size-4" aria-hidden />
               </button>

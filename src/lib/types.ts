@@ -236,6 +236,11 @@ export interface DatosApp {
   /** Fecha de hoy en Colombia (YYYY-MM-DD) según el servidor. */
   hoy: string;
   /**
+   * Cuándo armó el servidor estos datos (milisegundos). La página arranca con esta hora como "actualizado"
+   * para que el servidor y el navegador pinten lo mismo (la hora de la campana, por ejemplo).
+   */
+  generadoEn: number;
+  /**
    * Primera fecha de producción y despachos cargada. Al entrar se cargan solo los últimos meses;
    * el histórico anterior se pide al servidor cuando alguien elige un período más largo.
    */

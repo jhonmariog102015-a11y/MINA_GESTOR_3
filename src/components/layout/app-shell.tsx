@@ -1,24 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useCerrarDetalles } from "@/lib/use-cerrar-detalles";
 import { usePathname } from "next/navigation";
-import { Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
+import { ChevronDown, ChevronLeft, Fingerprint, KeyRound, LogOut, Menu } from "lucide-react";
 import { CambiarContrasenaDialog } from "@/components/contrasena-dialogs";
 import { HuellaDialog } from "@/components/huella-dialog";
 import { useSesion } from "@/lib/datos/sesion";
-import { etiquetaRolDe, puedeConsultar } from "@/lib/permisos";
+import { etiquetaRolDe, puedeConsultar, puedeRegistrar } from "@/lib/permisos";
 import { cerrarSesion } from "@/server/acciones-sesion";
-import { Actualizado } from "./actualizado";
+import { Actualizado, AvisoSinSenal, LineaActualizado, useEnLinea } from "./actualizado";
+import { ProveedorBarra, useBarra } from "./barra-titulo";
+import { CampanaRegistro } from "./campana-registro";
 import { LogoEmpresa } from "./logo-empresa";
 import { Logotipo } from "./logotipo";
 import { MenuMas } from "./menu-mas";
 import { cn } from "@/lib/cn";
 import { FOCO } from "@/components/ui/fields";
 import { leerPendientes } from "@/lib/datos/pendientes";
+import { completarRecordado } from "@/lib/recordar-ingreso";
 import { esActiva, navDeRol } from "./nav";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <ProveedorBarra>
+      <Marco>{children}</Marco>
+    </ProveedorBarra>
+  );
+}
+
+function Marco({ children }: { children: React.ReactNode }) {
+  const barra = useBarra();
+  const enLinea = useEnLinea();
   const pathname = usePathname();
   const { usuario, rol } = useSesion();
   const items = navDeRol(rol);
@@ -31,6 +45,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [huella, setHuella] = useState(false);
   const [mas, setMas] = useState(false);
   const masActivo = enMas.some((n) => esActiva(pathname, n.href));
+  // Si este celular recuerda el correo de quien entró, guarda su nombre para saludarlo en el inicio.
+  useEffect(() => completarRecordado(usuario.email, usuario.nombre), [usuario.email, usuario.nombre]);
 
   return (
     <div
@@ -71,50 +87,65 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Barra superior */}
-      <header className="sticky top-0 z-20 border-b border-linea bg-panel/90 backdrop-blur pt-[env(safe-area-inset-top)] print:hidden">
+      {/* Marco en carbón y oro: la barra superior es oscura, como el riel lateral. */}
+      <header className="sticky top-0 z-20 bg-riel pt-[env(safe-area-inset-top)] text-stone-100 print:hidden">
         <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
-          <div className="lg:hidden">
-            <Marca compacta />
+          {/* Celular y tableta: flecha para volver (en una mina o un título) o el logo, y el título de la página. */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+            {barra?.atras ? (
+              <Link
+                href={barra.atras.href}
+                aria-label={`Volver a ${barra.atras.etiqueta}`}
+                className={cn("-ml-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/10", FOCO)}
+              >
+                <ChevronLeft className="size-6" aria-hidden />
+              </Link>
+            ) : (
+              <Marca compacta />
+            )}
+            {barra && (
+              <div aria-hidden className="min-w-0 leading-tight">
+                <p className="truncate font-display text-base font-bold">{barra.titulo}</p>
+                {barra.subtitulo && enLinea !== false ? (
+                  <p className="truncate text-xs text-marca-claro">{barra.subtitulo}</p>
+                ) : (
+                  (puedeConsultar(rol) || enLinea === false) && <LineaActualizado enBarra className="truncate" />
+                )}
+              </div>
+            )}
           </div>
-          <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
+            {puedeConsultar(rol) && <CampanaRegistro />}
             {puedeConsultar(rol) && <Actualizado />}
+            {/* Encargados, en el celular: sus iniciales abren la hoja con la huella, la contraseña y la salida. */}
+            {!conBarra && (
+              <button
+                type="button"
+                onClick={() => setMas(true)}
+                aria-haspopup="dialog"
+                aria-label={`Cuenta de ${usuario.nombre}`}
+                className={cn("ml-1 grid size-11 place-items-center rounded-full lg:hidden", FOCO)}
+              >
+                <span className="grid size-9 place-items-center rounded-full bg-marca/20 text-sm font-bold text-marca-claro">{iniciales(usuario.nombre)}</span>
+              </button>
+            )}
             {/* Con barra inferior, en el celular el nombre, la contraseña y la salida están en "Más". */}
-            <div className={cn("min-w-0 text-right leading-tight", conBarra && "hidden lg:block")}>
-              <p className="truncate text-sm font-semibold">{usuario.nombre}</p>
-              <p className="truncate text-xs text-tinta-suave">{etiquetaRolDe(rol, usuario.minaId)}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setHuella(true)}
-              aria-label="Entrar con huella"
-              title="Entrar con huella"
-              className={cn(
-                "size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta",
-                FOCO,
-                conBarra ? "hidden lg:grid" : "grid",
-              )}
-            >
-              <Fingerprint className="size-[18px]" aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCambiarClave(true)}
-              aria-label="Cambiar contraseña"
-              title="Cambiar contraseña"
-              className={cn(
-                "size-11 place-items-center rounded-lg text-tinta-suave hover:bg-stone-100 hover:text-tinta",
-                FOCO,
-                conBarra ? "hidden lg:grid" : "grid",
-              )}
-            >
-              <KeyRound className="size-[18px]" aria-hidden />
-            </button>
-            <BotonSalir usuarioId={usuario.id} className={cn("ml-2", conBarra ? "hidden lg:flex" : "flex")} />
+            {/* Computador: nombre, huella, contraseña y salida van juntos en el menú del usuario. */}
+            <MenuUsuario
+              nombre={usuario.nombre}
+              rol={etiquetaRolDe(rol, usuario.minaId)}
+              onHuella={() => setHuella(true)}
+              onClave={() => setCambiarClave(true)}
+              salir={<BotonSalir usuarioId={usuario.id} enMenu />}
+            />
           </div>
         </div>
       </header>
 
-      <main className={cn("mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6", conBarra ? "pb-28 lg:pb-10" : "pb-10")}>{children}</main>
+      <main className={cn("mx-auto w-full max-w-7xl px-4 pt-5 sm:px-6", conBarra ? "pb-28 lg:pb-10" : "pb-10")}>
+        <AvisoSinSenal registra={puedeRegistrar(rol)} />
+        {children}
+      </main>
       {cambiarClave && <CambiarContrasenaDialog onClose={() => setCambiarClave(false)} />}
       {huella && <HuellaDialog onClose={() => setHuella(false)} />}
 
@@ -122,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {conBarra && (
         <nav
           aria-label="Principal"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 bg-riel pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
         >
           <ul className="flex">
             {enBarra.map((n) => {
@@ -133,10 +164,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     href={n.href}
                     aria-current={activa ? "page" : undefined}
                     className={cn(
-                      "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium",
-                      activa ? "text-marca-fuerte" : "text-tinta-suave",
+                      "relative flex h-16 flex-col items-center justify-center gap-1 text-xs",
+                      activa ? "font-semibold text-marca-claro" : "font-medium text-stone-300",
                     )}
                   >
+                    {activa && <span aria-hidden className="absolute top-0 left-1/2 h-[3px] w-7 -translate-x-1/2 bg-marca-claro" />}
                     <n.icono className="size-5" aria-hidden />
                     {n.corta}
                   </Link>
@@ -149,10 +181,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setMas(true)}
                 aria-haspopup="dialog"
                 className={cn(
-                  "flex h-16 w-full flex-col items-center justify-center gap-1 text-xs font-medium",
-                  masActivo ? "text-marca-fuerte" : "text-tinta-suave",
+                  "relative flex h-16 w-full flex-col items-center justify-center gap-1 text-xs",
+                  masActivo ? "font-semibold text-marca-claro" : "font-medium text-stone-300",
                 )}
               >
+                {masActivo && <span aria-hidden className="absolute top-0 left-1/2 h-[3px] w-7 -translate-x-1/2 bg-marca-claro" />}
                 <Menu className="size-5" aria-hidden />
                 Más
               </button>
@@ -160,7 +193,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </ul>
         </nav>
       )}
-      {conBarra && (
+      {(
         <MenuMas
           abierto={mas}
           onClose={() => setMas(false)}
@@ -177,6 +210,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       )}
     </div>
+  );
+}
+
+/** Menú del usuario en el computador: un clic en el nombre muestra las acciones con su nombre escrito (no solo iconos). */
+function MenuUsuario({ nombre, rol, onHuella, onClave, salir }: { nombre: string; rol: string; onHuella: () => void; onClave: () => void; salir: React.ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useCerrarDetalles(ref);
+  const item = "flex h-11 w-full items-center gap-3 rounded-lg px-3 text-[15px] text-tinta hover:bg-stone-50";
+  const cerrarY = (f: () => void) => () => {
+    if (ref.current) ref.current.open = false;
+    f();
+  };
+  return (
+    <details ref={ref} className="group relative hidden lg:block">
+      <summary
+        className={cn(
+          "flex h-11 cursor-pointer list-none items-center gap-2 rounded-lg pr-2 pl-3 text-right leading-tight hover:bg-white/10 group-open:bg-white/10 [&::-webkit-details-marker]:hidden",
+          FOCO,
+        )}
+      >
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{nombre}</span>
+          <span className="block truncate text-xs text-marca-claro">{rol}</span>
+        </span>
+        <ChevronDown className="size-4 text-stone-400 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="absolute top-full right-0 z-30 mt-2 w-72 rounded-xl bg-panel p-1.5 text-tinta shadow-[0_18px_48px_rgb(0_0_0/0.28),0_0_0_1px_rgb(0_0_0/0.06)]">
+        <button type="button" onClick={cerrarY(onHuella)} className={item}>
+          <Fingerprint className="size-5 text-tinta-suave" aria-hidden /> Usar huella en este equipo
+        </button>
+        <button type="button" onClick={cerrarY(onClave)} className={item}>
+          <KeyRound className="size-5 text-tinta-suave" aria-hidden /> Cambiar contraseña
+        </button>
+        <div className="my-1 border-t border-linea" />
+        {salir}
+      </div>
+    </details>
   );
 }
 
@@ -197,15 +267,15 @@ function BotonSalir({ usuarioId, className, enMenu }: { usuarioId: string; class
       }}
     >
       {enMenu ? (
-        <button type="submit" className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-base text-tinta hover:bg-stone-50">
-          <LogOut className="size-5 text-tinta-suave" aria-hidden />
+        <button type="submit" className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-base font-medium text-error hover:bg-error-suave">
+          <LogOut className="size-5" aria-hidden />
           Cerrar sesión
         </button>
       ) : (
         <button
           type="submit"
           aria-label="Cerrar sesión"
-          className={cn("h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-tinta-suave hover:bg-stone-100 hover:text-tinta", FOCO, className)}
+          className={cn("h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-stone-300 hover:bg-white/10 hover:text-white", FOCO, className)}
         >
           <LogOut className="size-4" aria-hidden />
           <span className="hidden sm:inline" aria-hidden>
@@ -224,11 +294,21 @@ function Marca({ compacta }: { compacta?: boolean }) {
       <LogoEmpresa className={compacta ? "size-9" : "size-11 rounded-xl"} />
       {compacta ? (
         <span className="hidden sm:block">
-          <Logotipo conSubtitulo={false} className="text-[17px]" />
+          <Logotipo sobreOscuro conSubtitulo={false} className="text-[17px]" />
         </span>
       ) : (
         <Logotipo sobreOscuro className="text-[19px]" />
       )}
     </Link>
   );
+}
+
+/** Las iniciales del nombre (dos letras), para el botón de la cuenta. */
+function iniciales(nombre: string) {
+  return nombre
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
 }

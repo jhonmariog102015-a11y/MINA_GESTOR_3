@@ -13,15 +13,17 @@ export const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focu
 export function Field({
   etiqueta,
   ayuda,
+  className,
   children,
 }: {
   etiqueta: string;
   ayuda?: string;
+  className?: string;
   children: (id: string) => React.ReactNode;
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn("flex flex-col gap-1.5", className)}>
       <label htmlFor={id} className="text-sm font-medium">
         {etiqueta}
       </label>
@@ -37,7 +39,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
 
 export function Select({ className, children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(CAMPO, "cursor-pointer pr-8", className)} {...props}>
+    <select className={cn(CAMPO, "select-flecha cursor-pointer pr-9", className)} {...props}>
       {children}
     </select>
   );
@@ -74,7 +76,7 @@ export function Segmented<T extends string>({
     (e.currentTarget.parentElement?.children[sig] as HTMLElement | undefined)?.focus();
   }
   return (
-    <div role="radiogroup" aria-label={etiqueta} className="inline-flex rounded-lg border border-borde-campo bg-stone-100 p-0.5">
+    <div role="radiogroup" aria-label={etiqueta} className={cn("inline-flex rounded-lg border border-borde-campo bg-stone-100 p-0.5", grande && "lg:flex lg:w-full")}>
       {opciones.map((o, i) => (
         <button
           key={o.valor}
@@ -85,7 +87,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.valor)}
           onKeyDown={(e) => alTeclado(e, i)}
           className={cn(
-            "rounded-md px-3 text-sm font-medium transition-colors",
+            "rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors",
             FOCO,
             grande ? "h-12 min-w-12 flex-1 px-4 text-base" : "h-9",
             valor === o.valor ? "bg-tinta text-white shadow-sm" : "text-tinta-suave hover:text-tinta",

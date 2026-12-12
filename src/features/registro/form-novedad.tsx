@@ -5,6 +5,7 @@ import { porEnviar } from "@/lib/datos/pendientes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Segmented, Select, Textarea } from "@/components/ui/fields";
+import { cn } from "@/lib/cn";
 import { useDatos } from "@/lib/datos/store";
 import { ORDEN_TIPOS_NOVEDAD, etiquetaTipoNovedad } from "@/lib/tipo-novedad";
 import { fechaLarga } from "@/lib/fechas";
@@ -32,9 +33,9 @@ export function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
   const valido = descripcion.trim().length >= 3 && tipo !== "";
 
   return (
-    <Card className="p-4 sm:p-6">
+    <Card className="p-4 sm:p-6 max-sm:border-t-0">
       <form
-        className="grid gap-5"
+        className="grid gap-5 lg:grid-cols-2 lg:items-start lg:gap-8"
         onSubmit={async (e) => {
           e.preventDefault();
           if (tipo === "") return;
@@ -49,14 +50,60 @@ export function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
           }
         }}
       >
+        <div className="grid gap-5">
         <SelectMina minas={minas} valor={mina.id} onChange={setMinaId} />
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
           <CampoFecha valor={fecha} onChange={setFecha} />
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Turno</span>
             <Segmented grande etiqueta="Turno" valor={turno} onChange={setTurno} opciones={TURNOS.map((t) => ({ valor: t, etiqueta: `Turno ${t}` }))} />
           </div>
         </div>
+        {/* Celular: los tipos como botones grandes, sin abrir una lista. */}
+        <fieldset className="sm:hidden">
+          <legend className="mb-2 text-sm font-medium">Tipo de novedad</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {ORDEN_TIPOS_NOVEDAD.map((t) => (
+              <label
+                key={t}
+                className={cn(
+                  "flex min-h-12 cursor-pointer items-center justify-center rounded-lg border px-2 py-1.5 text-center text-sm leading-tight font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-marca-fuerte",
+                  tipo === t ? "border-tinta bg-tinta text-white" : "border-stone-300 bg-panel",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="tipo-novedad"
+                  value={t}
+                  aria-label={etiquetaTipoNovedad(t)}
+                  checked={tipo === t}
+                  onChange={() => setTipo(t)}
+                  className="sr-only"
+                />
+                {etiquetaTipoNovedad(t)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {/* Computador: los tipos como fichas a la vista. */}
+        <fieldset className="hidden lg:block">
+          <legend className="mb-1.5 text-sm font-medium">Tipo de novedad</legend>
+          <div className="flex flex-wrap gap-2">
+            {ORDEN_TIPOS_NOVEDAD.map((t) => (
+              <label
+                key={t}
+                className={cn(
+                  "inline-flex h-10 cursor-pointer items-center rounded-lg border px-3.5 text-sm font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-marca",
+                  tipo === t ? "border-riel bg-riel text-white" : "border-borde-campo bg-panel hover:bg-stone-50",
+                )}
+              >
+                <input type="radio" name="tipo-novedad-escritorio" value={t} checked={tipo === t} onChange={() => setTipo(t)} className="sr-only" />
+                {etiquetaTipoNovedad(t)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="max-sm:hidden lg:hidden">
         <Field etiqueta="Tipo de novedad">
           {(id) => (
             <Select id={id} value={tipo} onChange={(e) => setTipo(e.target.value as TipoNovedad)} required>
@@ -71,11 +118,15 @@ export function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
             </Select>
           )}
         </Field>
-        <Field etiqueta="¿Qué pasó?">
+        </div>
+        </div>
+        <div className="grid gap-5 lg:sticky lg:top-20">
+        <Field etiqueta="¿Qué pasó?" ayuda="Queda en la pestaña Novedades de la mina.">
           {(id) => (
             <Textarea
               id={id}
               rows={4}
+              className="lg:min-h-36"
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               maxLength={1000}
@@ -91,7 +142,7 @@ export function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
               {delDia.map((n) => (
                 <li key={n.id}>
                   Turno {n.turno} · {etiquetaTipoNovedad(n.tipo)}: {n.descripcion}
-                  {"pendiente" in n && <span className="ml-1 text-amber-700">(sin enviar)</span>}
+                  {"pendiente" in n && <span className="ml-1 text-aviso">(sin enviar)</span>}
                 </li>
               ))}
             </ul>
@@ -100,9 +151,10 @@ export function FormNovedad({ minas, inicial, onEnviado }: PropsFormulario) {
         <BarraEnviar>
           <Falta items={[tipo === "" && "el tipo de novedad", descripcion.trim().length < 3 && "contar qué pasó"]} />
           <Button type="submit" tamano="lg" className="w-full" disabled={!valido || guardando}>
-            {guardando ? "Guardando…" : "Enviar novedad"}
+            {guardando ? "Guardando…" : `Enviar novedad del turno ${turno}`}
           </Button>
         </BarraEnviar>
+        </div>
       </form>
     </Card>
   );

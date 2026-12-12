@@ -19,8 +19,9 @@ export function RevisionBadge({ registro, titulo }: { registro: Revisable; titul
         onClick={() => setAbierto(true)}
         aria-label={`Revisión ${registro.revision} de ${titulo}. Ver historial`}
         className={cn(
-          "inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium tabular-nums transition-colors",
-          corregido ? "bg-sky-50 text-sky-700 hover:bg-sky-100" : "bg-stone-100 text-stone-600 hover:bg-stone-200",
+          "inline-flex h-6 items-center gap-1 rounded-full text-xs font-medium tabular-nums transition-colors",
+          // Solo la corregida se destaca (dorado oscuro sobre crema); la primera es texto simple.
+          corregido ? "bg-aviso-suave px-2 font-semibold text-aviso hover:bg-[#ebdfbf]" : "text-[13px] text-tinta-suave underline decoration-dotted underline-offset-2 hover:text-tinta hover:decoration-solid",
         )}
       >
         {corregido && <History className="size-3" aria-hidden />}
@@ -30,9 +31,15 @@ export function RevisionBadge({ registro, titulo }: { registro: Revisable; titul
         abierto={abierto}
         onClose={() => setAbierto(false)}
         titulo={`Historial · ${titulo}`}
-        descripcion={`Revisión actual: ${registro.revision}`}
+        descripcion={corregido ? `Revisión actual: ${registro.revision}` : "Así está desde que se registró"}
         pie={<Button variante="secundario" onClick={() => setAbierto(false)}>Cerrar</Button>}
       >
+        {registro.historial.length === 0 ? (
+          <div className="grid gap-1 text-sm">
+            <p className="font-semibold">Revisión 1 · registro original</p>
+            <p className="text-tinta-suave">Sin correcciones desde que se creó. Si alguien lo corrige, aquí queda quién, cuándo y por qué.</p>
+          </div>
+        ) : (
         <ol className="relative grid gap-4 border-l border-linea pl-5">
           {[...registro.historial].reverse().map((c) => (
             <li key={c.revision} className="relative">
@@ -51,6 +58,7 @@ export function RevisionBadge({ registro, titulo }: { registro: Revisable; titul
             </li>
           ))}
         </ol>
+        )}
       </Dialog>
     </>
   );

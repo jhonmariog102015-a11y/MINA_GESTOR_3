@@ -8,6 +8,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { useAviso } from "@/components/ui/toast";
 import { mensajeErrorHuella } from "@/lib/huella";
 import { useHuellaDisponible } from "@/lib/use-huella";
+import { useSesion } from "@/lib/datos/sesion";
+import { completarRecordado } from "@/lib/recordar-ingreso";
 import { empezarActivarHuella, misLlaves, quitarHuella, terminarActivarHuella, type LlaveDeUsuario } from "@/server/acciones-llaves";
 
 const fecha = (iso: string) =>
@@ -16,6 +18,7 @@ const fecha = (iso: string) =>
 /** El usuario activa o quita la entrada con huella (o cara) en sus aparatos. */
 export function HuellaDialog({ onClose }: { onClose: () => void }) {
   const avisar = useAviso();
+  const { usuario } = useSesion();
   const [llaves, setLlaves] = useState<LlaveDeUsuario[] | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const soportada = useHuellaDisponible();
@@ -40,7 +43,9 @@ export function HuellaDialog({ onClose }: { onClose: () => void }) {
       const r = await terminarActivarHuella(respuesta);
       if (!r.ok) return avisar(r.error, "error");
       setLlaves(r.dato);
-      avisar("Listo. La próxima vez toque «Entrar con huella» en la pantalla de inicio.");
+      // Este celular ya tiene huella: la próxima vez el inicio saluda y ofrece entrar con ella primero.
+      completarRecordado(usuario.email, usuario.nombre, true);
+      avisar("Listo. La próxima vez use «Entrar con huella» en la pantalla de inicio.");
     } catch {
       avisar("No hubo conexión con el servidor. Revise el internet e intente de nuevo.", "error");
     } finally {
@@ -80,7 +85,7 @@ export function HuellaDialog({ onClose }: { onClose: () => void }) {
       }
     >
       {!soportada && (
-        <p role="alert" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p role="alert" className="mb-3 rounded-lg bg-aviso-suave/60 px-3 py-2 text-sm text-aviso">
           Este navegador no permite entrar con huella. Pruebe con Chrome o Safari actualizados.
         </p>
       )}
@@ -88,7 +93,7 @@ export function HuellaDialog({ onClose }: { onClose: () => void }) {
       {llaves === null ? (
         <p className="mt-2 text-sm text-tinta-suave">Cargando…</p>
       ) : llaves.length === 0 ? (
-        <p className="mt-2 text-sm text-tinta-suave">Ninguno todavía. Toque «Activar en este aparato» y siga lo que pida el celular.</p>
+        <p className="mt-2 text-sm text-tinta-suave">Ninguno todavía. Elija «Activar en este aparato» y siga lo que pida el aparato.</p>
       ) : (
         <ul className="mt-2 divide-y divide-linea rounded-lg border border-linea">
           {llaves.map((l) => (

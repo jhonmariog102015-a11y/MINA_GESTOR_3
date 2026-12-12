@@ -42,6 +42,7 @@ export async function cargarDatos(usuario: UsuarioSesion): Promise<DatosApp> {
 
   const base: DatosApp = {
     hoy,
+    generadoEn: Date.now(),
     cargadoDesde: desde,
     empresa,
     titulos: titulos.map(mapa.aTitulo),

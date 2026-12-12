@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Input, Select, Textarea } from "@/components/ui/fields";
+import { Field, Select, Textarea } from "@/components/ui/fields";
+import { FechaEscrita } from "@/components/ui/fecha-escrita";
 import { useDatos } from "@/lib/datos/store";
 import { permite } from "@/lib/estado-mina";
 import { ORDEN_TIPOS_NOVEDAD, etiquetaTipoNovedad } from "@/lib/tipo-novedad";
@@ -23,6 +24,7 @@ export function CorregirNovedadDialog({ novedad, onClose }: { novedad: NovedadTu
   const [descripcion, setDescripcion] = useState(novedad.descripcion);
   const [motivo, setMotivo] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [confirmarBorrar, setConfirmarBorrar] = useState(false);
   const cambio =
     minaId !== novedad.minaId || fecha !== novedad.fecha || turno !== novedad.turno || tipo !== novedad.tipo || descripcion.trim() !== novedad.descripcion;
   const motivoListo = motivo.trim().length >= 3;
@@ -41,31 +43,41 @@ export function CorregirNovedadDialog({ novedad, onClose }: { novedad: NovedadTu
       titulo="Corregir novedad de turno"
       descripcion="Lo que había antes y el motivo quedan en el registro de actividad."
       pie={
-        <>
-          <Button
-            variante="peligro"
-            className="mr-auto"
-            disabled={!motivoListo || guardando}
-            onClick={() => {
-              if (window.confirm("¿Borrar esta novedad? No se puede deshacer; el texto y el motivo quedan en el registro de actividad.")) {
-                void guardar(() => datos.borrarNovedad(novedad.id, motivo.trim()));
+        confirmarBorrar ? (
+          // Confirmar el borrado ocupa todo el pie: no se mezcla con Guardar.
+          <div className="flex w-full flex-wrap items-center gap-2">
+            <span className="mr-auto text-sm font-medium text-error">¿Borrar esta novedad? No se puede deshacer.</span>
+            <Button variante="secundario" onClick={() => setConfirmarBorrar(false)}>
+              No, volver
+            </Button>
+            <Button variante="peligro" disabled={guardando} onClick={() => void guardar(() => datos.borrarNovedad(novedad.id, motivo.trim()))}>
+              {guardando ? "Borrando…" : "Sí, borrar"}
+            </Button>
+          </div>
+        ) : (
+          <>
+            <Button
+              variante="secundario"
+              className="mr-auto text-error"
+              disabled={!motivoListo || guardando}
+              title={motivoListo ? undefined : "Escriba primero el motivo"}
+              onClick={() => setConfirmarBorrar(true)}
+            >
+              Borrar…
+            </Button>
+            <Button variante="secundario" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={!cambio || !motivoListo || descripcion.trim().length < 3 || guardando}
+              onClick={() =>
+                guardar(() => datos.corregirNovedad(novedad.id, { minaId, fecha, turno, tipo, descripcion: descripcion.trim() }, motivo.trim()))
               }
-            }}
-          >
-            Borrar
-          </Button>
-          <Button variante="secundario" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button
-            disabled={!cambio || !motivoListo || descripcion.trim().length < 3 || guardando}
-            onClick={() =>
-              guardar(() => datos.corregirNovedad(novedad.id, { minaId, fecha, turno, tipo, descripcion: descripcion.trim() }, motivo.trim()))
-            }
-          >
-            {guardando ? "Guardando…" : "Guardar corrección"}
-          </Button>
-        </>
+            >
+              {guardando ? "Guardando…" : "Guardar corrección"}
+            </Button>
+          </>
+        )
       }
     >
       <div className="grid gap-4">
@@ -81,9 +93,7 @@ export function CorregirNovedadDialog({ novedad, onClose }: { novedad: NovedadTu
           )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field etiqueta="Fecha">
-            {(id) => <Input id={id} type="date" value={fecha} max={datos.hoy} onChange={(e) => setFecha(e.target.value)} />}
-          </Field>
+          <FechaEscrita etiqueta="Fecha" valor={fecha} max={datos.hoy} hoy={datos.hoy} onChange={setFecha} />
           <Field etiqueta="Turno">
             {(id) => (
               <Select id={id} value={turno} onChange={(e) => setTurno(Number(e.target.value) as 1 | 2 | 3)}>

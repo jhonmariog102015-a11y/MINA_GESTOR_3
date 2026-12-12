@@ -14,7 +14,7 @@ export function MetaProgreso({ avance }: { avance: AvanceMeta }) {
           Meta {ETIQUETA_PERIODO_META[avance.periodo]}: <strong className="text-tinta">{fmtTon(avance.meta)}</strong>
           {diaria && " por día"}
         </p>
-        <p className={cn("text-2xl font-semibold tabular-nums", avance.atrasada ? "text-amber-700" : "text-emerald-700")}>
+        <p className={cn("text-2xl font-semibold tabular-nums", avance.atrasada ? "text-aviso" : "text-bien")}>
           {fmtEntero(pct)} %
         </p>
       </div>
@@ -27,7 +27,7 @@ export function MetaProgreso({ avance }: { avance: AvanceMeta }) {
         aria-label="Avance de la meta"
       >
         <div
-          className={cn("h-full rounded-full", avance.atrasada ? "bg-acopio" : "bg-emerald-600")}
+          className={cn("h-full rounded-full", avance.atrasada ? "bg-aviso-punto" : "bg-bien")}
           style={{ width: `${Math.min(pct, 100)}%` }}
         />
       </div>
@@ -37,7 +37,7 @@ export function MetaProgreso({ avance }: { avance: AvanceMeta }) {
           : `${fmtTon(avance.logrado)} del ${fechaCorta(avance.rango.desde)} al ${fechaCorta(avance.rango.hasta)}`}
         {avance.proyeccion !== null && ` · proyección al cierre: ${fmtTon(avance.proyeccion)}`}
       </p>
-      <p className={cn("mt-1 text-xs font-medium", avance.atrasada ? "text-amber-700" : "text-emerald-700")}>
+      <p className={cn("mt-1 text-xs font-medium", avance.atrasada ? "text-aviso" : "text-bien")}>
         {avance.atrasada ? "Al ritmo actual no se alcanza la meta" : "Al ritmo actual se cumple la meta"}
       </p>
     </div>

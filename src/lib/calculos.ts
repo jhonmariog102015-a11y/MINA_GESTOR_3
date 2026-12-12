@@ -278,6 +278,22 @@ export function minasSinRegistro<M extends { id: string; estado: EstadoMina }>(
   return minas.filter((m) => permite(m.estado, "produce") && !conRegistro.has(m.id));
 }
 
+/**
+ * Días hábiles (sin domingos) entre `desde` y `hasta` en los que no hay ningún turno registrado.
+ * No mira antes del primer registro de la mina: antes de eso la mina no estaba en el sistema.
+ */
+export function diasSinRegistro(fechasConRegistro: string[], desde: string, hasta: string): string[] {
+  if (fechasConRegistro.length === 0) return [];
+  const con = new Set(fechasConRegistro);
+  const primero = fechasConRegistro.reduce((a, b) => (b < a ? b : a));
+  const inicio = desde > primero ? desde : primero;
+  const faltan: string[] = [];
+  for (let f = inicio; f <= hasta; f = sumarDias(f, 1)) {
+    if (diaSemana(f) !== 0 && !con.has(f)) faltan.push(f);
+  }
+  return faltan;
+}
+
 /** Último día hábil antes de `hoy` (las minas no registran los domingos: el lunes mira el sábado). */
 export function diaHabilAnterior(hoy: string): string {
   const ayer = sumarDias(hoy, -1);

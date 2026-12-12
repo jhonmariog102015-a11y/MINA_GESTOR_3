@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/fields";
+import { EtiquetaTitulo, IconoMina } from "@/components/ui/titulo-mina";
 import { useAviso } from "@/components/ui/toast";
 import { useDatos } from "@/lib/datos/store";
 import { ORDEN_ESTADOS_MINA, etiquetaEstadoMina, permite } from "@/lib/estado-mina";
@@ -23,6 +24,11 @@ const MODALIDADES = [
   "Contrato especial de concesión (formalización)",
 ];
 
+// "Por confirmar" es un dato faltante, no un valor: el campo se ve vacío (o sin la nota) y la nota va debajo.
+const faltante = (v: string) => /^\s*\(?por confirmar\)?\s*$/i.test(v);
+const conNota = (v: string) => /\(por confirmar\)\s*$/i.test(v);
+const sinNota = (v: string) => (faltante(v) ? "" : v.replace(/\s*\(por confirmar\)\s*$/i, ""));
+
 /** Crear un título nuevo o editar uno existente (si se pasa `titulo`). */
 export function TituloDialog({ onClose, titulo }: { onClose: () => void; titulo?: Titulo }) {
   const datos = useDatos();
@@ -30,16 +36,21 @@ export function TituloDialog({ onClose, titulo }: { onClose: () => void; titulo?
   const [guardando, setGuardando] = useState(false);
   const [form, setForm] = useState<EntradaTitulo>(
     titulo
-      ? { codigo: titulo.codigo, modalidad: titulo.modalidad ?? "", municipio: titulo.municipio, titular: titulo.titular, relacion: titulo.relacion }
+      ? { codigo: titulo.codigo, modalidad: titulo.modalidad ?? "", municipio: sinNota(titulo.municipio), titular: sinNota(titulo.titular), relacion: titulo.relacion }
       : { codigo: "", modalidad: "", municipio: "", titular: datos.empresa.razonSocial, relacion: "TITULAR" },
   );
   const cambiar = (k: keyof EntradaTitulo) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
-  const valido = form.codigo.trim() && form.modalidad.trim() && form.municipio.trim() && form.titular.trim();
+  // Si un dato por confirmar se deja como estaba, se guarda como estaba (con su nota).
+  const final = (k: "municipio" | "titular") =>
+    titulo && (faltante(titulo[k]) || conNota(titulo[k])) && form[k].trim() === sinNota(titulo[k]) ? titulo[k] : form[k];
+  const pendiente = (k: "municipio" | "titular") => Boolean(titulo && (faltante(titulo[k]) || conNota(titulo[k])) && form[k].trim() === sinNota(titulo[k]));
+  const valido = form.codigo.trim() && form.modalidad.trim() && final("municipio").trim() && final("titular").trim();
 
   async function guardar() {
     setGuardando(true);
-    const ok = titulo ? await datos.editarTitulo(titulo.id, form) : await datos.crearTitulo(form);
+    const datosFinales = { ...form, municipio: final("municipio"), titular: final("titular") };
+    const ok = titulo ? await datos.editarTitulo(titulo.id, datosFinales) : await datos.crearTitulo(datosFinales);
     setGuardando(false);
     if (ok) {
       avisar(titulo ? `Datos del título ${form.codigo.trim()} actualizados.` : `Título ${form.codigo.trim()} creado.`);
@@ -76,8 +87,12 @@ export function TituloDialog({ onClose, titulo }: { onClose: () => void; titulo?
             </>
           )}
         </Field>
-        <Field etiqueta="Municipio">{(id) => <Input id={id} value={form.municipio} onChange={cambiar("municipio")} placeholder="Ej. Sogamoso" />}</Field>
-        <Field etiqueta="Titular del contrato">{(id) => <Input id={id} value={form.titular} onChange={cambiar("titular")} />}</Field>
+        <Field etiqueta="Municipio" ayuda={pendiente("municipio") ? "Por confirmar con el cliente" : undefined}>
+          {(id) => <Input id={id} value={form.municipio} onChange={cambiar("municipio")} placeholder={titulo ? "Sin dato todavía" : "Ej. Sogamoso"} />}
+        </Field>
+        <Field etiqueta="Titular del contrato" ayuda={pendiente("titular") ? "Por confirmar con el cliente" : undefined}>
+          {(id) => <Input id={id} value={form.titular} onChange={cambiar("titular")} placeholder="Sin dato todavía" />}
+        </Field>
         <Field etiqueta="Relación de la empresa con el título">
           {(id) => (
             <Select id={id} value={form.relacion} onChange={cambiar("relacion")}>
@@ -128,7 +143,15 @@ export function MinaDialog({
     <Dialog
       abierto
       onClose={onClose}
-      titulo={mina ? "Editar datos de la mina" : `Nueva mina en el título ${tituloCodigo}`}
+      titulo={
+        mina ? (
+          "Editar datos de la mina"
+        ) : (
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <IconoMina className="size-4" /> Nueva mina en el <EtiquetaTitulo codigo={tituloCodigo} />
+          </span>
+        )
+      }
       pie={
         <>
           <Button variante="secundario" onClick={onClose}>Cancelar</Button>

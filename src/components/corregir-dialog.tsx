@@ -44,6 +44,10 @@ export function CorregirDialog({
   const [valores, setValores] = useState<Record<string, number>>(() =>
     Object.fromEntries(campos.map((c) => [c.clave, c.valor])),
   );
+  // Las cifras se escriben con coma decimal, como en el resto de la app («49,6», no «49.6»).
+  const [crudos, setCrudos] = useState<Record<string, string>>(() =>
+    Object.fromEntries(campos.map((c) => [c.clave, c.valor.toLocaleString("es-CO", { maximumFractionDigits: 3, useGrouping: false })])),
+  );
   const [valoresTexto, setValoresTexto] = useState<Record<string, string>>(() => Object.fromEntries(textos.map((c) => [c.clave, c.valor])));
   const [motivo, setMotivo] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -82,12 +86,15 @@ export function CorregirDialog({
               {(id) => (
                 <Input
                   id={id}
-                  type="number"
-                  inputMode="decimal"
-                  step={c.paso ?? 1}
-                  min={0}
-                  value={valores[c.clave]}
-                  onChange={(e) => setValores((v) => ({ ...v, [c.clave]: Number(e.target.value) }))}
+                  type="text"
+                  inputMode={(c.paso ?? 1) < 1 ? "decimal" : "numeric"}
+                  value={crudos[c.clave]}
+                  onChange={(e) => {
+                    const limpio = e.target.value.replace(/[^\d,.]/g, "").replace(".", ",");
+                    setCrudos((v) => ({ ...v, [c.clave]: limpio }));
+                    setValores((v) => ({ ...v, [c.clave]: Number(limpio.replace(",", ".")) || 0 }));
+                  }}
+                  className="tabular-nums"
                 />
               )}
             </Field>

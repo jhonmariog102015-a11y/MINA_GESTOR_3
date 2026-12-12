@@ -8,6 +8,10 @@ import { db } from "./db";
 export interface EstadoIngreso {
   error?: string;
   email?: string;
+  /** Intentos que quedan antes de la pausa de 10 minutos (se cuenta igual exista o no el correo). */
+  intentosRestantes?: number;
+  /** Fin de la pausa por intentos fallidos, en ISO. */
+  pausaHasta?: string;
 }
 
 export async function iniciarSesion(_previo: EstadoIngreso, formData: FormData): Promise<EstadoIngreso> {
@@ -18,9 +22,9 @@ export async function iniciarSesion(_previo: EstadoIngreso, formData: FormData):
   const resultado = await verificarCredenciales(email, password);
   if (!resultado.ok) {
     // Bloqueado: no se anota cada intento, para que nadie haga crecer el registro de actividad sin límite.
-    if (resultado.bloqueado) return { error: resultado.error, email };
+    if (resultado.bloqueado) return { error: resultado.error, email, pausaHasta: resultado.hasta };
     await anotar(null, "Intento fallido de inicio de sesión", `Correo: ${email.slice(0, 120)} · IP: ${await ipDelCliente()}`);
-    return { error: resultado.error, email };
+    return { error: resultado.error, email, intentosRestantes: resultado.intentosRestantes };
   }
 
   await crearSesion(resultado.usuarioId);

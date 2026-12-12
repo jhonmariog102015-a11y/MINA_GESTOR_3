@@ -4,7 +4,7 @@ export const ETIQUETA_ROL: Record<Rol, string> = {
   SUPERADMIN: "Superadministrador",
   ADMIN: "Administrador",
   VISUALIZADOR: "Solo consulta",
-  OPERADOR: "Encargado de registro",
+  OPERADOR: "Encargado de mina o de acopio",
 };
 
 /** Nombre del rol de una persona: el encargado se nombra como se dice en la mina (de mina o de acopio). */

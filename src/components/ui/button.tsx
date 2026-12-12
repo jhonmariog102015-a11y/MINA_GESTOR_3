@@ -7,7 +7,7 @@ const VARIANTES: Record<Variante, string> = {
   primario: "bg-marca font-semibold text-riel hover:bg-marca-hover",
   secundario: "bg-panel text-tinta border border-borde-campo hover:bg-stone-50",
   fantasma: "text-tinta-suave hover:bg-stone-100 hover:text-tinta",
-  peligro: "bg-rose-600 text-white hover:bg-rose-700",
+  peligro: "bg-error text-white hover:bg-error-hover",
 };
 
 const TAMANOS: Record<Tamano, string> = {

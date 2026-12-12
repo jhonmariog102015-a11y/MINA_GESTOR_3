@@ -16,7 +16,7 @@ export function PantallaError({ error, retry }: { error: unknown; retry: () => v
   const codigo = error instanceof Error && "digest" in error ? String((error as Error & { digest?: string }).digest ?? "") : "";
   return (
     <div className="mx-auto mt-16 max-w-sm px-4 text-center">
-      <TriangleAlert className="mx-auto size-8 text-amber-600" aria-hidden />
+      <TriangleAlert className="mx-auto size-8 text-aviso-punto" aria-hidden />
       <h1 className="mt-3 font-display text-lg font-bold">No se pudo mostrar esta pantalla</h1>
       <p className="mt-1 text-sm text-tinta-suave">
         Puede ser la conexión o un problema del servidor. Lo registrado no se perdió. Intente de nuevo en un momento.

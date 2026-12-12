@@ -1,4 +1,5 @@
 import type { TipoCarbon } from "@/lib/types";
+import { mesCorto } from "@/lib/fechas";
 
 export const ORDEN_TIPOS_CARBON: TipoCarbon[] = ["TERMICO", "METALURGICO", "ANTRACITA"];
 
@@ -26,4 +27,17 @@ export function precioBaseDe(
   tipo: TipoCarbon,
 ): number | null {
   return precios.find((p) => p.anio === anio && p.trimestre === trimestre && p.tipoCarbon === tipo)?.precio ?? null;
+}
+
+/** "1.er trimestre", "2.º trimestre": como se escriben los trimestres en los formularios. */
+export function nombreTrimestre(t: 1 | 2 | 3 | 4): string {
+  return `${t}.${t === 1 || t === 3 ? "er" : "º"} trimestre`;
+}
+
+/** "Ajustado por Ana el 2026-12-11" → "Ajustado por Ana el 11 dic 2026": las fechas guardadas en la fuente se leen como fecha. */
+export function textoFuente(fuente: string): string {
+  return fuente.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, a: string, m: string, d: string) => {
+    const mes = Number(m) >= 1 && Number(m) <= 12 ? mesCorto(Number(m)) : null;
+    return mes ? `${Number(d)} ${mes} ${a}` : `${a}-${m}-${d}`;
+  });
 }

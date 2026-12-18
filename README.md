@@ -16,6 +16,30 @@ npm run dev
 
 Abrir <http://localhost:3000> y entrar con una de las cuentas de `USUARIOS-DE-PRUEBA.md`.
 
+`npm install` funciona aunque todavía no exista el `.env` (solo genera el cliente de Prisma); las migraciones, la semilla y la página sí necesitan `DATABASE_URL`.
+
+### Trabajar en la nube (Claude Code en la web u otro entorno nuevo)
+
+Todo lo necesario está en el repositorio; el `.env` no se sube y se crea desde la plantilla. En un clon nuevo:
+
+```bash
+npm ci
+cp .env.example .env        # SQLite local, no necesita claves
+npx prisma migrate deploy   # crea prisma/dev.db con las migraciones del repositorio
+npm run db:seed             # datos de ejemplo y usuarios de prueba
+npm test && npm run lint && npm run build
+```
+
+Variables de entorno que usa la aplicación (ninguna clave va en el repositorio):
+
+| Variable | Dónde | Para qué |
+| --- | --- | --- |
+| `DATABASE_URL` | `.env` en local; Vercel o el hosting en producción | Base de datos: SQLite en local, MySQL/TiDB en Vercel y Hostinger |
+| `DEMO_CLAVE` | Solo en Vercel | Clave de las cuentas de prueba (ver "Prueba gratis en Vercel") |
+| `ORIGEN_PUBLICO` | Opcional | Dirección pública para la entrada con huella si un proxy la cambia |
+| `PROXIES_DE_CONFIANZA` | Opcional, en el hosting | Cuántos proxies hay delante de la página (1 por defecto) |
+| `SEMILLA_BASE` | Solo para sembrar un MySQL local | Nombre de la base, como protección contra sembrar la base equivocada |
+
 ## Pruebas automáticas
 
 ```bash
